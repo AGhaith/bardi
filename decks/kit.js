@@ -10,6 +10,11 @@
 (() => {
   // thumbnail inside the menu: no tools, and the slide shows finished instead of mid-animation
   if (window.top !== window) { document.documentElement.classList.add('kit-embed'); return; }
+// shortcut labels say Ctrl; on a Mac the same keys are Cmd, so show \u2318 there
+  if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walker.nextNode());) n.nodeValue = n.nodeValue.replaceAll('Ctrl+', '\u2318');
+}
 
   // the browser's Back button always leads to the menu. Opened from the menu, plain history already
   // does that. Opened any other way, a guard entry sits under the deck, added once (not on reloads,
