@@ -59,7 +59,7 @@ A deck opens in edit mode. Click to select, drag to move, double-click to change
 **Export HTML** in the sidebar gives you one file to send. It opens in any browser, offline, without Bardi.
 
 > [!IMPORTANT]
-> Close a deck's browser tab before your agent edits that deck. An open tab can save its older version over the agent's work.
+> If your agent changes a deck you have open, reload the tab to see it. Until you do, the editor refuses to save, so your tab cannot overwrite the agent's work.
 
 ## Good to know
 

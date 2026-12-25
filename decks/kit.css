@@ -108,7 +108,7 @@
 @media (hover: hover) and (pointer: fine) {
   .kit-bar button:not(.is-on):hover, .kit-bar a:hover,
   .kit-side a:hover, .kit-side button:not(.is-on):not(:disabled):not(.kit-save):hover { background: var(--kit-hover); color: var(--kit-fg); }
-  .kit-side .kit-save:hover { background: #cdf27a; }
+  .kit-side .kit-save:hover { background: #f3d08f; }
 }
 
 /* ---------- toasts ---------- */
@@ -229,7 +229,7 @@
 .kit-status[data-state="saved"] svg { color: var(--kit-accent); }
 .kit-status[data-state="saving"] svg { color: var(--kit-accent); animation: kitSpin .8s linear infinite; }
 .kit-status[data-state="paused"] svg, .kit-status[data-state="local"] svg { color: var(--kit-warn); }
-.kit-status[data-state="error"] svg { color: var(--kit-error); }
+.kit-status[data-state="error"] svg, .kit-status[data-state="conflict"] svg { color: var(--kit-error); }
 @keyframes kitSpin { to { transform: rotate(360deg); } }
 
 .kit-bar button:disabled { opacity: .5; cursor: wait; }

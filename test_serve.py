@@ -1,0 +1,61 @@
+"""Checks the rules for saving decks. Run it with `python3 test_serve.py`."""
+import http.client
+import http.server
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+import serve
+
+
+class SaveTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        serve.ROOT = Path(folder.name).resolve()
+        serve.DECKS = serve.ROOT / "decks"
+        serve.DECKS.mkdir()
+        self.deck = serve.DECKS / "a.html"
+        self.deck.write_text("first")
+        (serve.ROOT / "index.html").write_text("menu")
+        serve.Handler.log_message = lambda *args: None
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), serve.Handler)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.host = f"127.0.0.1:{server.server_port}"
+        serve.HOSTS = {self.host}
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+
+    def ask(self, method, path="/decks/a.html", body=None, **headers):
+        connection = http.client.HTTPConnection(self.host, timeout=5)
+        self.addCleanup(connection.close)
+        connection.request(method, path, body, {k.replace("_", "-"): v for k, v in headers.items()})
+        response = connection.getresponse()
+        response.read()
+        return response.status, response.getheader("ETag")
+
+    def test_saves_in_a_row(self):
+        _, version = self.ask("HEAD")
+        status, version = self.ask("PUT", body="second", If_Match=version)
+        self.assertEqual(status, 204)
+        self.assertEqual(self.ask("PUT", body="third", If_Match=version)[0], 204)
+        self.assertEqual(self.deck.read_text(), "third")
+
+    def test_out_of_date_tab_cannot_overwrite(self):
+        _, version = self.ask("HEAD")
+        self.deck.write_text("agent's work")
+        self.assertEqual(self.ask("PUT", body="old tab", If_Match=version)[0], 412)
+        self.assertEqual(self.ask("PUT", body="old tab")[0], 412)
+        self.assertEqual(self.deck.read_text(), "agent's work")
+
+    def test_only_decks_from_this_computer(self):
+        self.assertEqual(self.ask("PUT", "/index.html", "x")[0], 403)
+        self.assertEqual(self.ask("PUT", "/decks/new.html", "x")[0], 403)
+        _, version = self.ask("HEAD")
+        self.assertEqual(self.ask("PUT", body="x", If_Match=version, Host="evil.example")[0], 403)
+        self.assertEqual(self.deck.read_text(), "first")
+
+
+if __name__ == "__main__":
+    unittest.main()
