@@ -1,0 +1,76 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/bardi-on-dark.svg">
+    <img src="docs/bardi-on-light.svg" alt="Bardi" width="320">
+  </picture>
+</p>
+
+<p align="center">Tell your coding agent about your talk. Present the slides it builds.</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/editor-dark.jpg">
+    <img src="docs/editor-light.jpg" alt="The Bardi editor: tools on the left, the current slide in the middle, all slides in a strip below" width="860">
+  </picture>
+</p>
+
+Bardi is a repo you clone and hand to an agent such as Claude Code, Codex or Antigravity. The agent reads [AGENTS.md](AGENTS.md), which explains how decks are built, and writes yours as plain HTML. You present it in the browser and fix the details by hand in the built-in editor.
+
+Slides are real web pages, so anything a browser can animate, a slide can: diagrams that draw themselves, numbers that count up, a solar eclipse that plays out behind your heading. Open the **Welcome** deck to see eight examples, each with the kind of prompt you would use to ask for it.
+
+*Bardi* (بردي) is Arabic for papyrus.
+
+## Quick start
+
+You need Python 3 and a desktop Chromium browser (Chrome, Edge, Brave). There is nothing to install.
+
+```bash
+git clone https://github.com/AGhaith/bardi.git
+cd bardi
+```
+
+Open your agent in that folder and ask for a deck:
+
+> Read AGENTS.md, then build a 10-slide deck about how coffee is made, for people who have only ever had instant.
+
+Then start the server, which opens the menu at http://127.0.0.1:8765:
+
+```bash
+python3 serve.py
+```
+
+On Windows, double-click `start.bat` instead.
+
+## Presenting and editing
+
+A deck opens in edit mode. Click to select, drag to move, double-click to change text. Changes save into the deck's file as you make them.
+
+| Key | Action |
+| --- | --- |
+| `P` | Present in full screen |
+| `←` `→` | Previous or next slide |
+| `D` | Switch between light and dark |
+| `O` | See and reorder all slides |
+| `T` | Add a text box |
+| `A` | Replay the slide's animations |
+| `Ctrl+Z` | Undo |
+| `M` | Back to the menu |
+
+**Export HTML** in the sidebar gives you one file to send. It opens in any browser, offline, without Bardi.
+
+> [!IMPORTANT]
+> Close a deck's browser tab before your agent edits that deck. An open tab can save its older version over the agent's work.
+
+## Good to know
+
+- Slides are built for laptops and projectors. There is no phone layout.
+- The server only listens on your own computer.
+- Your decks live in `decks/`. If they are private, keep them in a private copy of this repo.
+
+## Contributing
+
+Editor improvements, tooling, translations and example decks are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the code works.
+
+## License
+
+[MIT](LICENSE). The bundled fonts, Bricolage Grotesque and JetBrains Mono, use the [SIL Open Font License](decks/fonts/OFL.txt).

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="deck-version" content="1">
+<title>Building blocks</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="kit.css">
+<script src="kit.js" defer></script>
+<style>
+  /* deck-local styles only: anything reusable belongs in theme.css */
+  .cover h1 { font-size: 168px; }
+  .cover .lead { margin-top: 40px; font-size: 40px; max-width: 30ch; }
+  .cover .hint { margin-top: 72px; }
+  .made { position: relative; aspect-ratio: 16 / 9; padding: 48px 52px; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--bg); display: grid; align-content: center; gap: 26px; }
+  .made strong { font: 800 46px/1.05 var(--display); letter-spacing: -.03em; }
+  .made ol { list-style: none; padding: 0; display: grid; gap: 12px; }
+  .made ol span { display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--line); font-size: 26px; }
+  .made ol b { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .flowline { display: block; width: 100%; margin: 24px 0 32px; overflow: visible; }
+  .is-active .steps.bare div::before { display: none; }
+  .steps.bare div { border: 0; padding: 0; }
+  .keys td:first-child { color: var(--accent); }
+  .keys td:last-child { font-family: var(--body); font-size: 26px; }
+</style>
+</head>
+<body>
+<div class="aurora" id="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="stage">
+
+<section class="slide cover" aria-label="Slide 1: Building blocks">
+  <div class="wrap">
+    <h1 data-a style="--i:0">Building <span class="hl">blocks</span></h1>
+    <p class="lead" data-a style="--i:4">The layouts every deck can use, one per slide. Agents copy from here.</p>
+    <p class="hint" data-a style="--i:6"><kbd>→</kbd> next slide <kbd style="margin-left:18px">P</kbd> full screen</p>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 2: From idea to slides">
+  <div class="wrap">
+    <h2 data-a>From idea to slides</h2>
+    <svg class="graph flowline" viewBox="0 0 1580 60" aria-hidden="true">
+      <path pathLength="1" stroke="var(--accent)" d="M14 30H1580" style="--d:.4s"/>
+      <circle cx="14" cy="30" r="14" fill="var(--accent)" style="--d:.4s"/>
+      <circle cx="554" cy="30" r="14" fill="var(--accent)" style="--d:.8s"/>
+      <circle cx="1094" cy="30" r="14" fill="var(--accent)" style="--d:1.2s"/>
+      <circle class="ring" cx="1094" cy="30" r="14"/>
+      <circle class="packet" r="7"><animateMotion dur="4s" begin="2s" repeatCount="indefinite" path="M14 30H1580"/></circle>
+    </svg>
+    <div class="steps bare">
+      <div data-a style="--i:6"><h3>Clone the repo</h3><p>Nothing to install besides Python 3. Fonts are included, so it works offline.</p></div>
+      <div data-a style="--i:7"><h3>Brief your agent</h3><p>It reads <code>AGENTS.md</code> and learns the layout blocks, the rules and the checks.</p></div>
+      <div data-a style="--i:8"><h3>Fix it by hand</h3><p>Move, resize and rewrite anything in the browser. Changes save into the file.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 3: You write the brief, not the slides">
+  <div class="wrap">
+    <h2 data-a>You write the brief, not the slides</h2>
+    <div class="cols">
+      <div class="term" data-a style="--i:3">
+        <div class="term-bar"><i></i><i></i><i></i><span>your agent</span></div>
+<pre class="type"><span style="--i:1"><span class="p">&gt;</span> Read AGENTS.md, then add a slide</span><span style="--i:2">  to my coffee talk. Show how long</span><span style="--i:3">  each brew takes, fastest first.</span><span style="--i:4"> </span><span style="--i:6"><span class="c">Added slide 4 to decks/coffee.html</span></span><span style="--i:7"><span class="c">Checked: no overflow, no cut-off code</span><i class="cursor"></i></span></pre>
+      </div>
+      <div class="made" data-a style="--i:12">
+        <strong>How long is a cup?</strong>
+        <ol>
+          <li><span>Espresso <b>30 sec</b></span></li>
+          <li><span>Pour-over <b>3 min</b></span></li>
+          <li><span>French press <b>4 min</b></span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 4: A slide is plain HTML">
+  <div class="wrap">
+    <h2 data-a>A slide is <span class="hl">plain HTML</span></h2>
+    <div class="cols">
+      <div class="term" data-a style="--i:3">
+        <div class="term-bar"><i></i><i></i><i></i><span>decks/coffee.html</span></div>
+<pre><span class="k">&lt;section</span> <span class="n">class</span>=<span class="s">"slide"</span>
+  <span class="n">aria-label</span>=<span class="s">"Slide 2: Brewing"</span><span class="k">&gt;</span>
+  <span class="k">&lt;div</span> <span class="n">class</span>=<span class="s">"wrap"</span><span class="k">&gt;</span>
+    <span class="k">&lt;h2</span> <span class="n">data-a</span><span class="k">&gt;</span>Brewing<span class="k">&lt;/h2&gt;</span>
+    <span class="k">&lt;p</span> <span class="n">data-a</span> <span class="n">style</span>=<span class="s">"--i:2"</span><span class="k">&gt;</span>
+      Grind just before you pour.
+    <span class="k">&lt;/p&gt;</span>
+  <span class="k">&lt;/div&gt;</span>
+<span class="k">&lt;/section&gt;</span></pre>
+      </div>
+      <div class="why">
+        <div data-a style="--i:5"><h3>A fixed canvas</h3><p>Every slide is 1920 by 1080 pixels and scales to fit, so it looks the same on any screen.</p></div>
+        <div data-a style="--i:6"><h3>Motion in one attribute</h3><p><code>data-a</code> animates a block in. <code>--i</code> sets its turn.</p></div>
+        <div data-a style="--i:7"><h3>No build step</h3><p>Save the file and refresh. There is nothing to compile.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 5: The keys worth knowing">
+  <div class="wrap">
+    <h2 data-a>The keys worth knowing</h2>
+    <div class="table-wrap keys" data-a style="--i:2">
+      <table>
+        <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr style="--i:1"><td>P</td><td>Present in full screen</td></tr>
+          <tr style="--i:2"><td>O</td><td>See every slide at once, and drag to reorder them</td></tr>
+          <tr style="--i:3"><td>T</td><td>Add a text box</td></tr>
+          <tr style="--i:4"><td>A</td><td>Replay the animations on this slide</td></tr>
+          <tr style="--i:5"><td>Ctrl+Z</td><td>Undo, up to 200 steps</td></tr>
+          <tr style="--i:6"><td>D</td><td>Switch between light and dark</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 6: Agent or editor?">
+  <div class="wrap">
+    <h2 data-a>Agent or editor?</h2>
+    <div class="vs">
+      <div>
+        <h3 class="hl">Ask the agent</h3>
+        <p>For new slides, diagrams, restructuring, or a change that repeats across the deck.</p>
+        <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>prompt</span></div><pre>Turn slide 5 into a diagram.</pre></div>
+      </div>
+      <div class="vs-mid"></div>
+      <div>
+        <h3 class="hl-2">Use the editor</h3>
+        <p>For a typo, a nudge to the left, or a slide you want to drop five minutes before the talk.</p>
+        <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>keyboard</span></div><pre>Double-click, type, done.</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 7: Now make yours">
+  <div class="wrap">
+    <h2 data-a>Now make yours</h2>
+    <ul class="recap">
+      <li data-a style="--i:2"><b>Start</b><p>Ask your agent: “Read AGENTS.md, then build a deck about…”</p></li>
+      <li data-a style="--i:3"><b>Adjust</b><p>Open it from the menu and fix the details in edit mode.</p></li>
+      <li data-a style="--i:4"><b>Share</b><p>Export one HTML file that opens anywhere, even offline.</p></li>
+    </ul>
+  </div>
+</section>
+
+  <div class="brand" aria-hidden="true">Bardi</div>
+  <div class="counter" aria-live="polite"><b id="cur">01</b> / <span id="tot">07</span></div>
+  <div class="progress" id="bar"></div>
+</div>
+<script src="deck.js"></script>
+</body>
+</html>

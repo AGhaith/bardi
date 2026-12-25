@@ -1,0 +1,1006 @@
+// Shared present/edit toolkit. Loaded by every deck after its own script.
+// The slides in the page are the document: every edit changes them directly, and a snapshot of
+// all slides is what gets autosaved, undone, redone, and written back by "Save to file".
+//
+// Edit mode: click to select (Shift adds), drag on empty space to box-select, drag to move (snaps to
+// alignment and equal spacing, Ctrl = free), corner handles scale, side handles set width,
+// double-click edits text, T adds a text box, Ctrl+D duplicates, Delete removes, Ctrl+Z / Ctrl+Shift+Z.
+// D switches between light and dark.
+// O opens the slide overview: click to jump; in edit mode drag to reorder, duplicate or delete slides.
+(() => {
+  // thumbnail inside the menu: no tools, and the slide shows finished instead of mid-animation
+  if (window.top !== window) { document.documentElement.classList.add('kit-embed'); return; }
+
+  // the browser's Back button always leads to the menu. Opened from the menu, plain history already
+  // does that. Opened any other way, a guard entry sits under the deck, added once (not on reloads,
+  // or quick Back/Forward lands on stale guard entries before this script runs)
+  const menu = new URL('../', location.href).pathname;
+  const fromMenu = document.referrer && new URL(document.referrer).pathname.replace(/index\.html$/, '') === menu;
+  if (!fromMenu && !history.state?.kit) {
+    history.replaceState({ kit: 'guard' }, '', location.href);
+    history.pushState({ kit: 'deck' }, '', location.href);
+  }
+  addEventListener('popstate', e => { if (e.state?.kit === 'guard') location.replace('../index.html'); });
+
+  const SEL = 'h1,h2,h3,p,li,.big,.term,.pr,.table-wrap,.graph,.logo-lockup,.steps>div,.terms>div,.why>div,.rules>div,.vs>div:not(.vs-mid),.recap li,.kit-text';
+  const SNAP = 6; // px
+  const version = document.querySelector('meta[name="deck-version"]')?.content || '1';
+  // a saved snapshot is tied to the deck version; bump deck-version when a deck's source changes
+  const KEY = `deck-doc:${location.pathname}:v${version}`;
+  const body = document.body;
+  const slidesNow = () => [...document.querySelectorAll('.slide')];
+  const cur = () => slidesNow().findIndex(s => s.classList.contains('is-active'));
+  const go = n => window.show?.(n);
+  const mark = () => slidesNow().forEach(s => s.querySelectorAll(SEL).forEach(el => el.setAttribute('data-kit', '')));
+  try { Object.keys(localStorage).filter(k => k.startsWith('deck-edits:')).forEach(k => localStorage.removeItem(k)); } catch {}
+
+  // ---------- document state: snapshot, load, history ----------
+  const clean = root => {
+    [root, ...root.querySelectorAll('*')].forEach(n => {
+      n.classList?.remove('is-active', 'is-past', 'kit-sel');
+      if (n === root) n.removeAttribute('aria-hidden'); // set by show(); inside a slide it is the author's
+      n.removeAttribute('data-kit');
+      n.removeAttribute('contenteditable');
+      if (n.tagName === 'PRE') n.style.removeProperty('font-size'); // set at runtime by the deck's fitCode()
+      if (n.getAttribute('class') === '') n.removeAttribute('class');
+      if (n.getAttribute('style') === '') n.removeAttribute('style');
+    });
+    return root;
+  };
+  const snapshot = () => slidesNow().map(s => clean(s.cloneNode(true)).outerHTML).join('\n');
+  const load = (html, at) => {
+    const old = slidesNow();
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    old[0].before(tpl.content);
+    old.forEach(s => s.remove());
+    mark();
+    go(Math.min(at, slidesNow().length - 1));
+    window.fitCode?.();
+  };
+
+  const orig = snapshot();
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch {}
+  if (saved && saved !== orig) load(saved, cur());
+  mark();
+
+  let last = snapshot();
+  const past = [], future = [];
+  let onCommit = () => {}, onPersist = () => {};
+  const persist = () => {
+    try { last === orig ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, last); } catch {}
+    onPersist();
+  };
+  // call after any change to the slides
+  const commit = () => {
+    const now = snapshot();
+    if (now === last) return;
+    past.push(last);
+    if (past.length > 200) past.shift();
+    future.length = 0;
+    last = now;
+    persist();
+    onCommit();
+  };
+  const step = (from, to, word) => {
+    if (!from.length) return toast(`Nothing to ${word}`);
+    stopTyping();
+    select([]);
+    to.push(last);
+    last = from.pop();
+    load(last, cur());
+    persist();
+    if (!ov.hidden) build();
+  };
+  const undo = () => step(past, future, 'undo');
+  const redo = () => step(future, past, 'redo');
+
+  // ---------- small helpers ----------
+  const getT = el => {
+    const m = (el.style.translate || '').match(/^(-?[\d.]+)(px|vw)(?:\s+(-?[\d.]+)(px|vh))?$/);
+    return m ? [parseFloat(m[1]) * (m[2] === 'vw' ? 19.2 : 1), (parseFloat(m[3]) || 0) * (m[4] === 'vh' ? 10.8 : 1)] : [0, 0];
+  };
+  const place = (el, x, y) => { el.style.translate = `${x.toFixed(2)}px ${y.toFixed(2)}px`; };
+  // dx/dy in screen pixels
+  const nudgePx = (el, dx, dy) => { const [x, y] = getT(el), k = K(); place(el, x + dx / k, y + dy / k); };
+  const hidden = el => el.style.visibility === 'hidden';
+  const visibleItems = () => [...(slidesNow()[cur()]?.querySelectorAll('[data-kit]') || [])].filter(el => !hidden(el));
+  // when a group and its children are both picked, keep only the group so nothing moves twice
+  const outermost = els => els.filter(el => !els.some(o => o !== el && o.contains(el)));
+  const touches = (q, l, t, r, b) => q.width && !(q.right < l || q.left > r || q.bottom < t || q.top > b);
+  const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const I = {
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    present: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    text: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+    dot: '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
+    spin: '<path d="M21 12a9 9 0 1 1-6.2-8.56"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    warn: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
+    play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"/>',
+    slides: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    export: '<path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/>',
+    theme: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
+    save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+  };
+
+  // ---------- chrome ----------
+  // present mode: a small pill that hides itself; edit mode: a sidebar beside a shrunken slide
+  const SIDE = 252, STRIP = 150; // px kept free for the sidebar and the slide strip in edit mode
+  const bar = document.createElement('div');
+  bar.className = 'kit-bar';
+  bar.innerHTML = `
+    <a href="../index.html" title="All presentations (M)" aria-label="All presentations">${icon(I.grid)}</a>
+    <button data-act="slides" title="All slides (O)" aria-label="All slides">${icon(I.slides)}</button>
+    <button data-act="theme" title="Light or dark (D)" aria-label="Switch between light and dark">${icon(I.theme)}</button>
+    <button data-act="edit" title="Edit (E)" aria-label="Edit">${icon(I.edit)}</button>
+    <button data-act="export" title="Export HTML · one file, works offline" aria-label="Export HTML">${icon(I.export)}</button>
+    <button data-act="full" title="Full screen (F)" aria-label="Full screen">${icon(I.present)}</button>`;
+  const key = k => `<kbd>${k}</kbd>`;
+  const side = document.createElement('aside');
+  side.className = 'kit-side';
+  side.innerHTML = `
+    <a class="kit-back" href="../index.html">${icon(I.grid)}Presentations</a>
+    <div class="kit-seg">
+      <button data-mode="present" title="Present full screen (P)">${icon(I.present)}Present</button>
+      <button data-mode="edit" title="Edit (E)">${icon(I.edit)}Edit</button>
+    </div>
+    <button class="kit-row" data-act="slides">${icon(I.slides)}<span>All slides</span>${key('O')}</button>
+    <button class="kit-row" data-act="play">${icon(I.play)}<span>Play animations</span>${key('A')}</button>
+    <button class="kit-row" data-act="theme">${icon(I.theme)}<span>Light or dark</span>${key('D')}</button>
+    <h4>History</h4>
+    <div class="kit-pair">
+      <button class="kit-row" data-act="undo">${icon(I.undo)}<span>Undo</span></button>
+      <button class="kit-row" data-act="redo">${icon(I.redo)}<span>Redo</span></button>
+    </div>
+    <h4>Insert</h4>
+    <button class="kit-row" data-act="text">${icon(I.text)}<span>Text box</span>${key('T')}</button>
+    <h4>Selection</h4>
+    <p class="kit-sel-info">Nothing selected</p>
+    <button class="kit-row" data-act="dup" disabled>${icon(I.copy)}<span>Duplicate</span>${key('Ctrl D')}</button>
+    <button class="kit-row" data-act="delete" disabled>${icon(I.trash)}<span>Delete</span>${key('Del')}</button>
+    <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
+    <div class="kit-status" role="status" aria-live="polite"></div>
+    <button class="kit-save" data-act="save">${icon(I.save)}<span>Save to file</span> ${key('Ctrl S')}</button>`;
+  const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
+  const selInfo = side.querySelector('.kit-sel-info');
+  // screen pixels map to stage pixels through the deck's single scale
+  const K = () => parseFloat(document.documentElement.style.getPropertyValue('--stage-k')) || 1;
+  const marquee = document.createElement('div');
+  marquee.className = 'kit-marquee';
+  const guideX = document.createElement('div'), guideY = document.createElement('div');
+  guideX.className = 'kit-guide kit-guide-x';
+  guideY.className = 'kit-guide kit-guide-y';
+  const gaps = ['up', 'down', 'left', 'right'].map(() => {
+    const g = document.createElement('div');
+    g.className = 'kit-gap';
+    g.innerHTML = '<span></span>';
+    return g;
+  });
+  const box = document.createElement('div');
+  box.className = 'kit-box';
+  box.innerHTML = ['nw', 'ne', 'sw', 'se', 'w', 'e'].map(h => `<i data-h="${h}"></i>`).join('');
+  const ov = document.createElement('div');
+  ov.className = 'kit-overview';
+  ov.hidden = true;
+  body.append(bar, side, marquee, guideX, guideY, ...gaps, box, ov);
+
+  const toast = msg => {
+    const t = document.createElement('div');
+    t.className = 'kit-toast';
+    t.setAttribute('role', 'status');
+    t.textContent = msg;
+    body.append(t);
+    setTimeout(() => t.remove(), 2400);
+  };
+
+  // ---------- selection ----------
+  let mode = 'edit', idle, typing = null;
+  const sel = new Set();
+  const positionBox = () => {
+    const one = sel.size === 1 && mode === 'edit' && !typing && ov.hidden ? [...sel][0] : null;
+    if (!one || !one.isConnected) { box.style.display = 'none'; return; }
+    const q = one.getBoundingClientRect();
+    Object.assign(box.style, { display: 'block', left: q.left - 4 + 'px', top: q.top - 4 + 'px', width: q.width + 8 + 'px', height: q.height + 8 + 'px' });
+  };
+  const select = (els, add = false) => {
+    if (!add) { sel.forEach(el => el.classList.remove('kit-sel')); sel.clear(); }
+    for (const el of els) { sel.add(el); el.classList.add('kit-sel'); }
+    needsSel.forEach(b => { b.disabled = !sel.size; });
+    selInfo.textContent = sel.size ? `${sel.size} ${sel.size === 1 ? 'item' : 'items'} selected` : 'Nothing selected';
+    positionBox();
+  };
+  const unselect = el => { el.classList.remove('kit-sel'); sel.delete(el); select([...sel]); };
+
+  const wake = () => {
+    bar.classList.remove('is-hidden');
+    body.classList.remove('kit-idle');
+    clearTimeout(idle);
+    if (mode === 'present' && ov.hidden) idle = setTimeout(() => { bar.classList.add('is-hidden'); body.classList.add('kit-idle'); }, 2500);
+  };
+  const setMode = m => {
+    mode = m;
+    body.classList.toggle('kit-edit', m === 'edit');
+    window.stageArea = m === 'edit'
+      ? () => [SIDE, 12, Math.max(1, innerWidth - SIDE - 12), Math.max(1, innerHeight - STRIP - 12)]
+      : () => [0, 0, innerWidth, innerHeight];
+    window.fitStage?.();
+    document.querySelectorAll('.kit-bar [data-mode], .kit-side [data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === m));
+    if (m === 'present') { stopTyping(); select([]); }
+    build();
+    wake();
+  };
+  const present = async () => {
+    closeOverview();
+    if (document.fullscreenElement) return;
+    try {
+      await document.documentElement.requestFullscreen();
+    } catch (err) {
+      console.error('Could not enter full screen:', err);
+      toast('Could not enter full screen. Click Present to try again.');
+    }
+  };
+  const editDeck = async () => {
+    closeOverview();
+    if (!document.fullscreenElement) return;
+    try {
+      await document.exitFullscreen();
+    } catch (err) {
+      console.error('Could not leave full screen:', err);
+      toast('Could not leave full screen. Press Esc to edit.');
+    }
+  };
+  const toggleFullscreen = () => document.fullscreenElement ? editDeck() : present();
+  document.addEventListener('fullscreenchange', () => {
+    closeOverview();
+    setMode(document.fullscreenElement ? 'present' : 'edit');
+  });
+
+  // ---------- replay the current slide's animations once, then freeze again ----------
+  let playTimer;
+  const play = () => {
+    stopTyping();
+    select([]);
+    clearTimeout(playTimer);
+    body.classList.add('kit-play');
+    requestAnimationFrame(() => {
+      const anims = slidesNow()[cur()].getAnimations({ subtree: true });
+      anims.forEach(a => { a.cancel(); a.play(); });
+      // ponytail: looping effects stop wherever they are when the replay ends
+      const end = Math.max(0, ...anims.map(a => a.effect.getComputedTiming().endTime).filter(Number.isFinite));
+      playTimer = setTimeout(() => body.classList.remove('kit-play'), Math.min(end, 6000) + 200);
+    });
+  };
+
+  // ---------- add, duplicate, delete items ----------
+  const addText = () => {
+    const t = document.createElement('p');
+    t.className = 'kit-text';
+    t.textContent = 'New text';
+    Object.assign(t.style, { left: '800px', top: '475px' });
+    slidesNow()[cur()].append(t);
+    mark();
+    commit();
+    select([t]);
+    startTyping(t, true);
+  };
+  const duplicate = () => {
+    if (!sel.size) return;
+    const copies = outermost([...sel]).map(el => {
+      const c = el.cloneNode(true);
+      c.classList.remove('kit-sel');
+      el.after(c);
+      if (getComputedStyle(el).position === 'absolute') nudgePx(c, 24, 24);
+      return c;
+    });
+    mark();
+    commit();
+    select(copies);
+  };
+  const remove = () => {
+    if (!sel.size) return;
+    const n = sel.size;
+    // flowing items stay in place, invisible, so nothing else jumps; free text boxes really go
+    for (const el of sel) el.classList.contains('kit-text') ? el.remove() : (el.style.visibility = 'hidden');
+    select([]);
+    commit();
+    toast(`Deleted ${n} ${n === 1 ? 'item' : 'items'}. Ctrl+Z brings it back.`);
+  };
+
+  // ---------- text editing ----------
+  const startTyping = (el, selectAll) => {
+    stopTyping();
+    typing = { el, html: el.innerHTML };
+    el.setAttribute('contenteditable', 'plaintext-only');
+    el.focus();
+    if (selectAll) getSelection().selectAllChildren(el);
+    positionBox();
+  };
+  function stopTyping() {
+    if (!typing) return;
+    const { el } = typing;
+    typing = null;
+    el.removeAttribute('contenteditable');
+    commit();
+    positionBox();
+  }
+  document.addEventListener('dblclick', e => {
+    if (mode !== 'edit') return;
+    const el = e.target.closest('.slide.is-active [data-kit]');
+    if (!el) return;
+    select([el]);
+    startTyping(el);
+  });
+  document.addEventListener('focusout', e => { if (typing && e.target === typing.el) stopTyping(); });
+
+  const track = (onMove, onUp) => {
+    addEventListener('pointermove', onMove);
+    addEventListener('pointerup', () => { removeEventListener('pointermove', onMove); onUp(); }, { once: true });
+  };
+
+  // ---------- box select ----------
+  const boxSelect = e => {
+    const sx = e.clientX, sy = e.clientY, base = e.shiftKey ? [...sel] : [];
+    const pool = visibleItems();
+    select(base);
+    track(ev => {
+      const l = Math.min(sx, ev.clientX), t = Math.min(sy, ev.clientY), r = Math.max(sx, ev.clientX), b = Math.max(sy, ev.clientY);
+      Object.assign(marquee.style, { display: 'block', left: l + 'px', top: t + 'px', width: r - l + 'px', height: b - t + 'px' });
+      // whole groups when fully covered, otherwise the innermost items the box touches
+      const hit = pool.filter(el => {
+        const q = el.getBoundingClientRect();
+        if (!touches(q, l, t, r, b)) return false;
+        const covered = q.left >= l && q.right <= r && q.top >= t && q.bottom <= b;
+        return covered || !pool.some(c => c !== el && el.contains(c) && touches(c.getBoundingClientRect(), l, t, r, b));
+      });
+      select(outermost([...base, ...hit]));
+    }, () => { marquee.style.display = 'none'; });
+  };
+
+  // ---------- guides: alignment and spacing ----------
+  const overlap = (a1, a2, b1, b2) => a1 < b2 - 1 && b1 < a2 - 1;
+  // nearest item above, below, left and right of a box
+  const near = (b, rects) => {
+    let up, down, left, right;
+    for (const q of rects) {
+      if (overlap(b.l, b.r, q.left, q.right)) {
+        if (q.bottom <= b.t + 1 && (!up || q.bottom > up.bottom)) up = q;
+        if (q.top >= b.b - 1 && (!down || q.top < down.top)) down = q;
+      }
+      if (overlap(b.t, b.b, q.top, q.bottom)) {
+        if (q.right <= b.l + 1 && (!left || q.right > left.right)) left = q;
+        if (q.left >= b.r - 1 && (!right || q.left < right.left)) right = q;
+      }
+    }
+    return { up, down, left, right };
+  };
+  const closest = (shifts) => shifts.filter(s => Math.abs(s.d) <= SNAP).sort((p, q) => Math.abs(p.d) - Math.abs(q.d))[0];
+  const showGuide = (g, at, prop) => {
+    g.style.display = at == null ? 'none' : 'block';
+    if (at != null) g.style[prop] = at + 'px';
+  };
+  const showGaps = (b, rects, equal) => {
+    const n = near(b, rects);
+    const spec = [
+      n.up && { x: (Math.max(b.l, n.up.left) + Math.min(b.r, n.up.right)) / 2, y: n.up.bottom, len: b.t - n.up.bottom, v: true, eq: equal.y },
+      n.down && { x: (Math.max(b.l, n.down.left) + Math.min(b.r, n.down.right)) / 2, y: b.b, len: n.down.top - b.b, v: true, eq: equal.y },
+      n.left && { x: n.left.right, y: (Math.max(b.t, n.left.top) + Math.min(b.b, n.left.bottom)) / 2, len: b.l - n.left.right, v: false, eq: equal.x },
+      n.right && { x: b.r, y: (Math.max(b.t, n.right.top) + Math.min(b.b, n.right.bottom)) / 2, len: n.right.left - b.r, v: false, eq: equal.x },
+    ];
+    gaps.forEach((g, k) => {
+      const s = spec[k];
+      if (!s || s.len < 2 || s.len > 400) { g.style.display = 'none'; return; }
+      g.className = `kit-gap ${s.v ? 'is-v' : 'is-h'}${s.eq ? ' is-equal' : ''}`;
+      Object.assign(g.style, s.v
+        ? { display: 'block', left: s.x + 'px', top: s.y + 'px', width: '1px', height: s.len + 'px' }
+        : { display: 'block', left: s.x + 'px', top: s.y + 'px', width: s.len + 'px', height: '1px' });
+      g.firstChild.textContent = Math.round(s.len / K());
+    });
+  };
+  const hideGuides = () => {
+    showGuide(guideX, null);
+    showGuide(guideY, null);
+    gaps.forEach(g => { g.style.display = 'none'; });
+  };
+
+  // ---------- move ----------
+  const drag = e => {
+    const sx = e.clientX, sy = e.clientY;
+    const els = outermost([...sel]);
+    const start = els.map(el => getT(el));
+    const qs = els.map(el => el.getBoundingClientRect());
+    const b0 = { l: Math.min(...qs.map(q => q.left)), r: Math.max(...qs.map(q => q.right)), t: Math.min(...qs.map(q => q.top)), b: Math.max(...qs.map(q => q.bottom)) };
+    const rects = visibleItems()
+      .filter(el => !els.some(m => m === el || m.contains(el) || el.contains(m)))
+      .map(el => el.getBoundingClientRect()).filter(q => q.width);
+    const wrap = slidesNow()[cur()].querySelector('.wrap')?.getBoundingClientRect();
+    const stage = document.querySelector('.stage').getBoundingClientRect();
+    const xs = [stage.left + stage.width / 2, ...(wrap ? [wrap.left, wrap.right] : [])], ys = [stage.top + stage.height / 2];
+    rects.forEach(q => { xs.push(q.left, q.left + q.width / 2, q.right); ys.push(q.top, q.top + q.height / 2, q.bottom); });
+    // gaps already used between other items, for equal-spacing snaps
+    const gapV = [], gapH = [];
+    rects.forEach(q => {
+      const n = near({ l: q.left, r: q.right, t: q.top, b: q.bottom }, rects.filter(o => o !== q));
+      if (n.down) gapV.push(n.down.top - q.bottom);
+      if (n.right) gapH.push(n.right.left - q.right);
+    });
+    let moved = false;
+    body.classList.add('kit-dragging');
+    box.style.display = 'none';
+    track(ev => {
+      let dx = ev.clientX - sx, dy = ev.clientY - sy;
+      let gx = null, gy = null;
+      const equal = { x: false, y: false };
+      if (!ev.ctrlKey && !ev.metaKey) {
+        const b = { l: b0.l + dx, r: b0.r + dx, t: b0.t + dy, b: b0.b + dy };
+        const ax = closest(xs.flatMap(t => [b.l, (b.l + b.r) / 2, b.r].map(e => ({ d: t - e, at: t }))));
+        const ay = closest(ys.flatMap(t => [b.t, (b.t + b.b) / 2, b.b].map(e => ({ d: t - e, at: t }))));
+        if (ax) { dx += ax.d; gx = ax.at; }
+        if (ay) { dy += ay.d; gy = ay.at; }
+        const n = near(b, rects);
+        if (!ay) {
+          const opts = [
+            ...(n.up ? gapV.map(g => ({ d: n.up.bottom + g - b.t })) : []),
+            ...(n.down ? gapV.map(g => ({ d: n.down.top - g - b.b })) : []),
+            ...(n.up && n.down ? [{ d: (n.up.bottom + n.down.top - (b.b - b.t)) / 2 - b.t }] : []),
+          ];
+          const s = closest(opts);
+          if (s) { dy += s.d; equal.y = true; }
+        }
+        if (!ax) {
+          const opts = [
+            ...(n.left ? gapH.map(g => ({ d: n.left.right + g - b.l })) : []),
+            ...(n.right ? gapH.map(g => ({ d: n.right.left - g - b.r })) : []),
+            ...(n.left && n.right ? [{ d: (n.left.right + n.right.left - (b.r - b.l)) / 2 - b.l }] : []),
+          ];
+          const s = closest(opts);
+          if (s) { dx += s.d; equal.x = true; }
+        }
+      }
+      showGuide(guideX, gx, 'left');
+      showGuide(guideY, gy, 'top');
+      showGaps({ l: b0.l + dx, r: b0.r + dx, t: b0.t + dy, b: b0.b + dy }, rects, equal);
+      moved = true;
+      const k0 = K();
+      els.forEach((el, k) => place(el, start[k][0] + dx / k0, start[k][1] + dy / k0));
+    }, () => {
+      body.classList.remove('kit-dragging');
+      hideGuides();
+      if (moved) commit();
+      positionBox();
+    });
+  };
+
+  // ---------- resize ----------
+  // re-anchor scaling at a corner without the element visibly jumping
+  const setOrigin = (el, o) => {
+    const before = el.getBoundingClientRect();
+    el.style.transformOrigin = o;
+    const after = el.getBoundingClientRect();
+    nudgePx(el, before.left - after.left, before.top - after.top);
+  };
+  box.addEventListener('pointerdown', e => {
+    const h = e.target.dataset?.h;
+    const el = [...sel][0];
+    if (!h || !el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    body.classList.add('kit-dragging');
+    const sx = e.clientX;
+    if (h.length === 2) {
+      // corners: scale, the opposite corner stays put
+      setOrigin(el, `${h.includes('w') ? 'right' : 'left'} ${h.includes('n') ? 'bottom' : 'top'}`);
+      const q = el.getBoundingClientRect(), s0 = parseFloat(el.style.scale) || 1;
+      const ax = h.includes('w') ? q.right : q.left, ay = h.includes('n') ? q.bottom : q.top;
+      const ux = h.includes('w') ? -q.width : q.width, uy = h.includes('n') ? -q.height : q.height;
+      track(ev => {
+        const f = ((ev.clientX - ax) * ux + (ev.clientY - ay) * uy) / (ux * ux + uy * uy);
+        el.style.scale = Math.max(.15, s0 * f).toFixed(3);
+        positionBox();
+      }, done);
+    } else {
+      // sides: width, text re-wraps; the opposite side stays put
+      setOrigin(el, 'left top');
+      const s = parseFloat(el.style.scale) || 1, k0 = K(), w0 = el.getBoundingClientRect().width / s / k0, [tx] = getT(el);
+      track(ev => {
+        const d = (ev.clientX - sx) / s / k0;
+        const w = Math.max(40, h === 'e' ? w0 + d : w0 - d);
+        el.style.maxWidth = 'none';
+        el.style.width = w.toFixed(2) + 'px';
+        if (h === 'w') place(el, tx + (w0 - w) * s, getT(el)[1]);
+        positionBox();
+      }, done);
+    }
+    function done() { body.classList.remove('kit-dragging'); commit(); positionBox(); }
+  });
+
+  // ---------- pointer on the slide ----------
+  document.addEventListener('pointerdown', e => {
+    if (mode !== 'edit' || e.button !== 0 || e.target.closest('.kit-bar, .kit-side, .kit-box, .kit-overview, .kit-strip')) return;
+    let el = e.target.closest('.slide.is-active [data-kit]');
+    if (el?.isContentEditable) return; // let the caret move
+    stopTyping();
+    e.preventDefault();
+    if (!el) return boxSelect(e);
+    if (e.altKey) while (el.parentElement.closest('[data-kit]')) el = el.parentElement.closest('[data-kit]');
+    if (e.shiftKey) return sel.has(el) ? unselect(el) : select(outermost([...sel, el]));
+    if (!sel.has(el)) select([el]);
+    drag(e);
+  });
+  addEventListener('resize', () => { positionBox(); build(); });
+
+  // ---------- slide thumbnails: overview (O) and the strip along the bottom in edit mode ----------
+  const tileFor = (s, k, at, edit) => {
+    const tile = document.createElement('div');
+    tile.className = 'kit-tile' + (k === at ? ' is-current' : '');
+    tile.tabIndex = 0;
+    tile.dataset.i = k;
+    tile.draggable = edit;
+    tile.setAttribute('aria-label', `Slide ${k + 1}`);
+    tile.innerHTML = `<div class="kit-thumb"><div class="kit-stage"></div></div>
+      <div class="kit-tile-foot"><span>${String(k + 1).padStart(2, '0')}</span>
+      ${edit ? `<button data-ov="dup" title="Duplicate slide" aria-label="Duplicate slide">${icon(I.copy)}</button><button data-ov="del" title="Delete slide" aria-label="Delete slide">${icon(I.trash)}</button>` : ''}</div>`;
+    const stage = tile.querySelector('.kit-stage');
+    Object.assign(stage.style, { width: '1920px', height: '1080px', background: 'var(--bg)' });
+    const cs = getComputedStyle(s);
+    const c = clean(s.cloneNode(true));
+    c.classList.remove('slide');
+    c.classList.add('is-active', 'kit-thumb-slide');
+    c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    Object.assign(c.style, { display: cs.display, alignContent: cs.alignContent, padding: cs.padding });
+    // fixed 16:9 stage, with the deck's background decor (glows, logo) behind the slide
+    const decor = [...document.querySelectorAll('body > [aria-hidden="true"]:not(.slide), .stage > [aria-hidden="true"]:not(.slide)')].map(n => {
+      const d = n.cloneNode(true);
+      d.removeAttribute('id');
+      return d;
+    });
+    stage.append(...decor, c);
+    return tile;
+  };
+  const fill = (grid, edit) => {
+    const list = slidesNow(), at = cur();
+    grid.replaceChildren(...list.map((s, k) => tileFor(s, k, at, edit)));
+    requestAnimationFrame(() => grid.querySelectorAll('.kit-thumb').forEach(t => { t.firstElementChild.style.transform = `scale(${t.clientWidth / 1920})`; }));
+  };
+  const buildOverview = () => {
+    const edit = mode === 'edit';
+    ov.innerHTML = `
+      <div class="kit-ov-head">
+        <h2>Slides</h2><span>${slidesNow().length} slides</span>
+        <p>${edit ? 'Drag to reorder · Ctrl+D duplicates · Delete removes · Enter opens' : 'Click a slide to jump to it'}</p>
+        ${edit ? '<button data-ov="reset">Reset all edits</button>' : ''}
+        <button data-ov="close">Close <kbd>Esc</kbd></button>
+      </div>
+      <div class="kit-ov-grid"></div>`;
+    fill(ov.querySelector('.kit-ov-grid'), edit);
+  };
+  const strip = document.createElement('div');
+  strip.className = 'kit-strip';
+  strip.setAttribute('aria-label', 'Slides');
+  body.append(strip);
+  const buildStrip = () => {
+    if (mode !== 'edit') return;
+    const keep = strip.scrollLeft;
+    fill(strip, true);
+    strip.scrollLeft = keep;
+  };
+  // rebuild whatever slide lists are showing
+  function build() {
+    if (!ov.hidden) buildOverview();
+    buildStrip();
+  }
+  let stripQueued = false;
+  onCommit = () => {
+    if (stripQueued || mode !== 'edit') return;
+    stripQueued = true;
+    requestAnimationFrame(() => { stripQueued = false; buildStrip(); });
+  };
+  // keep the highlighted thumbnail in step with the slide on screen
+  const deckShow = window.show;
+  window.show = n => {
+    deckShow?.(n);
+    const at = cur();
+    document.querySelectorAll('.kit-strip .kit-tile, .kit-overview .kit-tile').forEach(t => t.classList.toggle('is-current', Number(t.dataset.i) === at));
+    strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  };
+  strip.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { strip.scrollLeft += e.deltaY; e.preventDefault(); }
+  }, { passive: false });
+
+  const tiles = (root = ov) => [...root.querySelectorAll('.kit-tile')];
+  const focusTile = (k, root = ov) => tiles(root)[Math.max(0, Math.min(tiles(root).length - 1, k))]?.focus();
+  const openOverview = () => {
+    stopTyping();
+    select([]);
+    ov.hidden = false;
+    buildOverview();
+    body.classList.add('kit-ov-open');
+    wake();
+    focusTile(cur());
+  };
+  function closeOverview() {
+    if (ov.hidden) return;
+    ov.hidden = true;
+    body.classList.remove('kit-ov-open');
+    wake();
+  }
+  const keepActive = fn => {
+    const active = slidesNow()[cur()];
+    const result = fn();
+    const n = slidesNow().indexOf(active);
+    go(n > -1 ? n : Math.min(result ?? 0, slidesNow().length - 1));
+    commit();
+    build();
+  };
+  const moveSlide = (from, to, root) => {
+    if (from === to) return;
+    const list = slidesNow(), node = list[from];
+    keepActive(() => (from < to ? list[to].after(node) : list[to].before(node)));
+    focusTile(to, root);
+  };
+  const dupSlide = (k, root) => {
+    keepActive(() => { const c = clean(slidesNow()[k].cloneNode(true)); slidesNow()[k].after(c); mark(); });
+    focusTile(k + 1, root);
+  };
+  const delSlide = (k, root) => {
+    if (slidesNow().length === 1) return toast('A deck needs at least one slide');
+    keepActive(() => { slidesNow()[k].remove(); return k; });
+    focusTile(k, root);
+    toast('Slide deleted. Ctrl+Z brings it back.');
+  };
+  const resetAll = () => {
+    if (last === orig) return toast('No edits to reset');
+    past.push(last);
+    future.length = 0;
+    last = orig;
+    load(orig, cur());
+    persist();
+    build();
+    toast('All edits reset. Ctrl+Z brings them back.');
+  };
+
+  let dragFrom = null;
+  for (const root of [ov, strip]) {
+    root.addEventListener('click', e => {
+      const b = e.target.closest('button'), tile = e.target.closest('.kit-tile');
+      if (b?.dataset.ov === 'close') return closeOverview();
+      if (b?.dataset.ov === 'reset') return resetAll();
+      if (!tile) return;
+      const k = Number(tile.dataset.i);
+      if (b?.dataset.ov === 'dup') return dupSlide(k, root);
+      if (b?.dataset.ov === 'del') return delSlide(k, root);
+      stopTyping();
+      select([]);
+      go(k);
+      closeOverview();
+    });
+    root.addEventListener('dragstart', e => {
+      const tile = e.target.closest('.kit-tile');
+      if (!tile) return;
+      dragFrom = Number(tile.dataset.i);
+      e.dataTransfer.effectAllowed = 'move';
+      tile.classList.add('is-lifted');
+    });
+    root.addEventListener('dragover', e => {
+      const tile = e.target.closest('.kit-tile');
+      if (dragFrom == null || !tile) return;
+      e.preventDefault();
+      tiles(root).forEach(t => t.classList.toggle('is-target', t === tile && Number(t.dataset.i) !== dragFrom));
+    });
+    root.addEventListener('drop', e => {
+      const tile = e.target.closest('.kit-tile');
+      e.preventDefault();
+      if (tile && dragFrom != null) moveSlide(dragFrom, Number(tile.dataset.i), root);
+    });
+    root.addEventListener('dragend', () => {
+      dragFrom = null;
+      tiles(root).forEach(t => t.classList.remove('is-target', 'is-lifted'));
+    });
+  }
+  const overviewKeys = e => {
+    const t = document.activeElement?.closest?.('.kit-tile'), k = t ? Number(t.dataset.i) : cur();
+    const cols = tiles().filter(x => x.offsetTop === tiles()[0].offsetTop).length || 1;
+    const key = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey, edit = mode === 'edit';
+    if (e.key === 'Tab') return;
+    if (key === 'escape' || (key === 'o' && !mod)) closeOverview();
+    else if (e.key === 'ArrowRight') focusTile(k + 1);
+    else if (e.key === 'ArrowLeft') focusTile(k - 1);
+    else if (e.key === 'ArrowDown') focusTile(k + cols);
+    else if (e.key === 'ArrowUp') focusTile(k - cols);
+    else if (e.key === 'Enter' && t) { go(k); closeOverview(); }
+    else if (edit && (e.key === 'Delete' || e.key === 'Backspace') && t) delSlide(k);
+    else if (edit && mod && key === 'd' && t) dupSlide(k);
+    else if (edit && mod && (key === 'z' || key === 'y')) (key === 'y' || e.shiftKey ? redo : undo)();
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+
+  // ---------- keys: run before the deck's own navigation ----------
+  addEventListener('keydown', e => {
+    if (e.target.isContentEditable) {
+      if (e.key === 'Escape') { e.target.blur(); e.preventDefault(); }
+      e.stopImmediatePropagation();
+      return;
+    }
+    const key = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey, edit = mode === 'edit';
+    const done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (!mod && !e.altKey) {
+      if (e.key === 'Escape' && document.fullscreenElement) return done(), editDeck();
+      if (key === 'e') return done(), editDeck();
+      if (key === 'p') return done(), present();
+      if (key === 'f') return done(), toggleFullscreen();
+    }
+    if (!ov.hidden) return overviewKeys(e);
+    if (mod && key === 's') return done(), save();
+    if (edit && mod && (key === 'z' || key === 'y')) return done(), (key === 'y' || e.shiftKey ? redo : undo)();
+    if (edit && mod && key === 'd' && !strip.contains(document.activeElement)) return done(), duplicate();
+    // a focused thumbnail in the strip: keys act on that slide
+    const st = document.activeElement?.closest?.('.kit-strip .kit-tile');
+    if (edit && st) {
+      const k = Number(st.dataset.i);
+      if (e.key === 'Delete' || e.key === 'Backspace') return done(), delSlide(k, strip);
+      if (mod && key === 'd') return done(), dupSlide(k, strip);
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const n = Math.max(0, Math.min(tiles(strip).length - 1, k + (e.key === 'ArrowLeft' ? -1 : 1)));
+        return done(), go(n), focusTile(n, strip);
+      }
+    }
+    if (mod || e.altKey) return;
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (edit && sel.size && arrows[e.key]) {
+      const n = e.shiftKey ? 32 : 4, [dx, dy] = arrows[e.key];
+      outermost([...sel]).forEach(el => { const [x, y] = getT(el); place(el, x + dx * n, y + dy * n); });
+      commit();
+      positionBox();
+    } else if (edit && sel.size && (e.key === 'Delete' || e.key === 'Backspace')) remove();
+    else if (e.key === 'Escape' && sel.size) select([]);
+    else if (key === 'o') openOverview();
+    else if (edit && key === 't') addText();
+    else if (edit && key === 'a') play();
+    else if (key === 'd' && !mod) toggleTheme();
+    else if (key === 'm') location.href = '../index.html';
+    else { if (sel.size && e.key.startsWith('Arrow')) select([]); return; }
+    done();
+  }, true);
+
+  const onTool = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const a = b.dataset.act;
+    if (b.dataset.mode === 'present') present();
+    else if (b.dataset.mode === 'edit') editDeck();
+    else if (a === 'slides') ov.hidden ? openOverview() : closeOverview();
+    else if (a === 'edit') editDeck();
+    else if (a === 'full') toggleFullscreen();
+    else if (a === 'theme') toggleTheme();
+    else if (a === 'play') play();
+    else if (a === 'undo') undo();
+    else if (a === 'redo') redo();
+    else if (a === 'text') { closeOverview(); addText(); }
+    else if (a === 'dup') duplicate();
+    else if (a === 'delete') remove();
+    else if (a === 'save') save();
+    else if (a === 'export') exportHTML();
+  };
+  bar.addEventListener('click', onTool);
+  side.addEventListener('click', onTool);
+
+  // ---------- save into the .html ----------
+  // ---------- save into the .html, then keep it saved ----------
+  const serialize = () => {
+    const doc = document.documentElement.cloneNode(true);
+    // everything the toolkit added at runtime goes; the deck's own decor (aria-hidden layers) stays
+    doc.querySelectorAll('body > [class^="kit-"], body > [class*=" kit-"]').forEach(n => n.remove());
+    doc.querySelectorAll('.slide').forEach(clean);
+    const b = doc.querySelector('body');
+    b.classList.remove('kit-edit', 'kit-idle', 'kit-dragging', 'kit-ov-open', 'kit-play');
+    if (!b.classList.length) b.removeAttribute('class');
+    doc.removeAttribute('style');
+    doc.removeAttribute('data-theme'); // the viewer's choice, not part of the deck
+    doc.querySelectorAll('#aurora, #bar').forEach(n => n.removeAttribute('style'));
+    return '<!doctype html>\n' + doc.outerHTML;
+  };
+  const fileName = decodeURIComponent(location.pathname.split('/').pop()) || 'deck.html';
+
+  // ---------- single-file copy for presenting without the editor ----------
+  const assetDataURL = blob => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  const fetchAsset = async url => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Could not load ${url}: ${response.status}`);
+    return response;
+  };
+  const embeddedURL = async (ref, base, assets) => {
+    if (ref.startsWith('#') || ref.startsWith('data:')) return ref;
+    const url = new URL(ref, base).href;
+    if (!assets.has(url)) assets.set(url, (async () => {
+      const response = await fetchAsset(url);
+      const blob = new URL(url).pathname.endsWith('.css')
+        ? new Blob([await inlineCSS(await response.text(), url, assets)], { type: 'text/css' })
+        : await response.blob();
+      return assetDataURL(blob);
+    })());
+    return assets.get(url);
+  };
+  const inlineCSS = async (css, base, assets) => {
+    const pattern = /url\(\s*(['"]?)(.*?)\1\s*\)/gi;
+    const urls = await Promise.all([...css.matchAll(pattern)].map(async match =>
+      `url("${await embeddedURL(match[2].trim(), base, assets)}")`));
+    let index = 0;
+    return css.replace(pattern, () => urls[index++]);
+  };
+  const inlineStyles = async (doc, assets) => {
+    for (const style of doc.querySelectorAll('style')) {
+      style.textContent = await inlineCSS(style.textContent, document.baseURI, assets);
+    }
+    for (const node of doc.querySelectorAll('[style]')) {
+      node.setAttribute('style', await inlineCSS(node.getAttribute('style'), document.baseURI, assets));
+    }
+    for (const link of doc.querySelectorAll('link[rel="stylesheet"]')) {
+      const url = new URL(link.getAttribute('href'), document.baseURI).href;
+      const style = doc.createElement('style');
+      style.textContent = await inlineCSS(await (await fetchAsset(url)).text(), url, assets);
+      link.replaceWith(style);
+    }
+  };
+  const inlineScripts = async doc => {
+    for (const script of doc.querySelectorAll('script[src]')) {
+      const url = new URL(script.getAttribute('src'), document.baseURI);
+      if (/\/(kit|theme)\.js$/.test(url.pathname)) { script.remove(); continue; }
+      script.textContent = (await (await fetchAsset(url)).text()).replace(/<\/script/gi, '<\\/script');
+      script.removeAttribute('src');
+      script.removeAttribute('defer');
+    }
+  };
+  const presentationKeys = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || !['f', 'p'].includes(e.key.toLowerCase())) return;
+    e.preventDefault();
+    const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    request.catch(err => console.warn('Full screen unavailable:', err.message));
+  };
+  const portableHTML = async () => {
+    const doc = new DOMParser().parseFromString(serialize(), 'text/html');
+    doc.documentElement.dataset.theme = document.documentElement.dataset.theme; // export looks the way it does now
+    const assets = new Map();
+    await inlineStyles(doc, assets);
+    await inlineScripts(doc);
+    for (const image of doc.querySelectorAll('img[src]')) {
+      image.setAttribute('src', await embeddedURL(image.getAttribute('src'), document.baseURI, assets));
+    }
+    const fullscreen = doc.createElement('script');
+    fullscreen.textContent = `document.addEventListener('keydown', ${presentationKeys});`;
+    doc.body.append(fullscreen);
+    doc.querySelector('#cur').textContent = '01';
+    doc.querySelector('#tot').textContent = String(doc.querySelectorAll('.stage > .slide').length).padStart(2, '0');
+    return '<!doctype html>\n' + doc.documentElement.outerHTML;
+  };
+  async function exportHTML() {
+    const buttons = [...document.querySelectorAll('[data-act="export"]')];
+    buttons.forEach(b => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
+    const label = side.querySelector('[data-act="export"] span');
+    label.textContent = 'Exporting…';
+    stopTyping();
+    toast('Preparing HTML…');
+    try {
+      const html = await portableHTML();
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      const link = Object.assign(document.createElement('a'), { href: url, download: fileName.replace(/\.html$/i, '') + '-presentation.html' });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      toast('HTML exported. Send the downloaded file.');
+    } catch (err) {
+      console.error('HTML export failed:', err);
+      toast('Export failed. Open the deck through serve.py and try again.');
+    } finally {
+      buttons.forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); });
+      label.textContent = 'Export HTML';
+    }
+  }
+
+  // the linked file is remembered per deck (IndexedDB can store file handles; localStorage cannot)
+  const handles = (mode, fn) => new Promise((resolve, reject) => {
+    const open = indexedDB.open('deck-kit', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('handles');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('handles', mode);
+      const req = fn(tx.objectStore('handles'));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+  let file = null, saveTimer = null;
+  const status = side.querySelector('.kit-status');
+  const saveLabel = side.querySelector('.kit-save span');
+  const STATES = {
+    local: [I.dot, 'Saved in this browser', 'Run serve.py to save straight into the file.'],
+    saving: [I.spin, 'Saving…', ''],
+    saved: [I.check, 'All changes saved', ''],
+    paused: [I.dot, 'Auto-save paused', 'Click Save to file to resume.'],
+    error: [I.warn, 'Could not save', ''],
+  };
+  const setSave = (state, note = '') => {
+    const [ic, label, help] = STATES[state];
+    status.dataset.state = state;
+    status.innerHTML = `${icon(ic)}<span><b>${label}</b>${note || help ? `<small>${note || help}</small>` : ''}</span>`;
+    saveLabel.textContent = served || file ? 'Save now' : 'Save to file';
+  };
+  // opened through serve.py: the server writes this very file, no dialog needed
+  const served = location.protocol.startsWith('http');
+  const write = async () => {
+    clearTimeout(saveTimer);
+    if (served) {
+      setSave('saving');
+      try {
+        const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html' }, body: serialize() });
+        if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+        return setSave('saved', `to ${fileName}`);
+      } catch (err) {
+        return setSave('error', `${err.message}. Is serve.py still running?`);
+      }
+    }
+    if (!file) return setSave('local');
+    try {
+      if (await file.queryPermission({ mode: 'readwrite' }) !== 'granted'
+        && await file.requestPermission({ mode: 'readwrite' }) !== 'granted') return setSave('paused');
+      setSave('saving');
+      const w = await file.createWritable();
+      await w.write(serialize());
+      await w.close();
+      setSave('saved', `to ${file.name}`);
+    } catch (err) {
+      // no user gesture to grant permission yet: wait for the next click on Save
+      if (err.name === 'SecurityError' || err.name === 'NotAllowedError') setSave('paused');
+      else setSave('error', err.message);
+    }
+  };
+  onPersist = () => {
+    if (!served && !file) return setSave('local');
+    setSave('saving');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(write, 800);
+  };
+  // Save button: link a file the first time, then save straight into it
+  async function save() {
+    stopTyping();
+    if (!served && !file) {
+      if (!window.showSaveFilePicker) {
+        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([serialize()], { type: 'text/html' })), download: fileName });
+        a.click();
+        return toast('Downloaded. Replace the original file with it.');
+      }
+      try {
+        file = await showSaveFilePicker({ suggestedName: fileName, types: [{ description: 'Presentation', accept: { 'text/html': ['.html'] } }] });
+      } catch (err) {
+        if (err.name !== 'AbortError') setSave('error', err.message);
+        return;
+      }
+      try { await handles('readwrite', st => st.put(file, location.pathname)); } catch {}
+      toast(`Auto-save is on: changes go straight into ${file.name}`);
+    }
+    await write();
+  }
+  if (served) {
+    // edits made earlier that only reached the browser get written now
+    setSave('saved', `to ${fileName}`);
+    if (last !== orig) write();
+  } else {
+    setSave('local');
+    handles('readonly', st => st.get(location.pathname))
+      .then(h => { if (h) { file = h; setSave(last === orig ? 'saved' : 'paused', last === orig ? `to ${h.name}` : ''); } })
+      .catch(() => {});
+  }
+
+  addEventListener('pointermove', wake);
+  setMode(document.fullscreenElement ? 'present' : 'edit');
+})();

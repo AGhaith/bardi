@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bardi</title>
+<script src="decks/theme.js"></script>
+<link rel="stylesheet" href="decks/fonts/fonts.css">
+<style>
+  :root {
+    --bg: #151513;
+    --surface: #1e1e1b;
+    --line: #3a3a35;
+    --fg: #fdfcf9;
+    --muted: #b0afa5;
+    --accent: #beeb5a;
+    --shadow: #000;
+    --glow-1: #beeb5a0f;
+    --glow-2: #2a2a26;
+    --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  [data-theme="light"] {
+    --bg: #fdfcf9;
+    --surface: #f6f4ec;
+    --line: #dad7cb;
+    --fg: #191917;
+    --muted: #5f5e55;
+    --accent: #486608;
+    --shadow: #4a463859;
+    --glow-1: #beeb5a38;
+    --glow-2: #f3f0e4;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; background: var(--bg); color: var(--fg);
+    font: 400 1rem/1.55 "Bricolage Grotesque", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased; overflow-x: hidden;
+  }
+  ::selection { background: #beeb5a; color: #191917; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+  /* slow navy and lime glows */
+  .glow { position: fixed; inset: -20%; pointer-events: none; z-index: 0; }
+  .glow i { position: absolute; width: 65vmax; height: 65vmax; border-radius: 50%; }
+  .glow i:nth-child(1) { left: 50%; top: -20%; background: radial-gradient(circle, var(--glow-1) 0%, transparent 60%); animation: driftA 26s ease-in-out infinite alternate; }
+  .glow i:nth-child(2) { left: -15%; top: 40%; background: radial-gradient(circle, var(--glow-2) 0%, transparent 62%); animation: driftB 32s ease-in-out infinite alternate; }
+  @keyframes driftA { to { transform: translate(-20vw, 18vh) scale(1.2); } }
+  @keyframes driftB { to { transform: translate(24vw, -14vh) scale(.85); } }
+
+  main { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 72px 48px 96px; }
+  h1 { margin-bottom: 28px; line-height: 0; }
+  h1 img { width: 360px; height: auto; }
+  [data-theme="light"] .on-dark, [data-theme="dark"] .on-light { display: none; }
+  .theme { position: absolute; right: 48px; top: 72px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--fg); cursor: pointer; }
+  .theme:hover { border-color: var(--accent); }
+  .theme svg { width: 20px; height: 20px; }
+  .sub { color: var(--muted); max-width: 60ch; }
+  .keys { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 22px; font: 400 .8rem "JetBrains Mono", monospace; color: var(--muted); }
+  kbd { font: inherit; color: var(--accent); margin-right: 8px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 40px 32px; margin-top: 56px; list-style: none; padding: 0; }
+  .deck { display: block; color: inherit; text-decoration: none; animation: rise .8s var(--ease) both; animation-delay: calc(var(--i) * 70ms + 150ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+  .thumb {
+    position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--surface);
+    box-shadow: 0 24px 50px -24px var(--shadow);
+    transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease);
+  }
+  .thumb iframe { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .meta { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-top: 18px; }
+  .meta h2 { font: 700 1.2rem/1.3 "Bricolage Grotesque", sans-serif; letter-spacing: -.01em; }
+  .meta span { font: 400 .8rem "JetBrains Mono", monospace; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .deck p { color: var(--muted); font-size: .95rem; margin-top: 6px; }
+  .deck:focus-visible { outline: none; }
+  .deck:focus-visible .thumb { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 24px 50px -24px var(--shadow); }
+  @media (hover: hover) and (pointer: fine) {
+    .deck:hover .thumb { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 32px 60px -24px var(--shadow); }
+    .deck:hover h2 { color: var(--accent); }
+  }
+  /* light and dark cross-fade, started by theme.js */
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="glow" aria-hidden="true"><i></i><i></i></div>
+<main>
+  <h1><img class="on-dark" src="docs/bardi-on-dark.svg" alt="Bardi" width="734" height="241"><img class="on-light" src="docs/bardi-on-light.svg" alt="Bardi" width="734" height="241"></h1>
+  <button class="theme" id="theme" title="Light or dark (D)" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button>
+  <p class="sub" id="count"></p>
+  <p class="keys"><span><kbd>P</kbd>present</span><span><kbd>E</kbd>edit</span><span><kbd>M</kbd>menu</span><span><kbd>D</kbd>light or dark</span></p>
+  <ul class="grid" id="grid"></ul>
+</main>
+
+<script src="decks/list.js"></script>
+<script>
+  const grid = document.getElementById('grid');
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  document.getElementById('count').textContent = DECKS.length === 1 ? '1 deck. Click it to open.' : `${DECKS.length} decks. Pick one to open it.`;
+  grid.innerHTML = DECKS.map((d, i) => `
+    <li><a class="deck" href="${esc(d.file)}" style="--i:${i}">
+      <div class="thumb"><iframe src="${esc(d.file)}" tabindex="-1" loading="lazy" title="Preview of ${esc(d.title)}" aria-hidden="true"></iframe></div>
+      <div class="meta"><h2>${esc(d.title)}</h2><span>${d.session ? esc(d.session) + " · " : ""}${d.slides} slides</span></div>
+      <p>${esc(d.about)}</p>
+    </a></li>`).join('');
+
+  document.getElementById('theme').onclick = toggleTheme;
+  addEventListener('keydown', e => { if (e.key.toLowerCase() === 'd' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleTheme(); });
+
+  // scale each 1920x1080 preview to its card
+  const fit = new ResizeObserver(entries => entries.forEach(e => {
+    e.target.querySelector('iframe').style.transform = `scale(${e.contentRect.width / 1920})`;
+  }));
+  document.querySelectorAll('.thumb').forEach(t => fit.observe(t));
+</script>
+</body>
+</html>

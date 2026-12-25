@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="deck-version" content="2">
+<title>Welcome to Bardi</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="kit.css">
+<script src="kit.js" defer></script>
+<style>
+  /* Everything here is CSS and SVG. Each animation ends on the finished picture, so thumbnails,
+     edit mode and reduced motion all show a complete slide. */
+  .slide { overflow: hidden; }
+  .ask, .weave, .ground, .tower, .sky, .stars, .halo, .corona, .sun, .moon, .bead, .layers, .world, .blind, .fill { position: absolute; }
+  p.ask { left: 170px; bottom: 92px; max-width: none; font: 400 26px/1.3 var(--mono); color: var(--muted); }
+  .ask b { color: var(--accent); font-weight: 400; }
+  @property --count { syntax: "<integer>"; inherits: true; initial-value: 0; }
+
+  /* 1. weave */
+  .cover h1 { font-size: 208px; line-height: .98; }
+  .cover h1 span span { display: inline-block; }
+  .cover .lead { margin-top: 44px; font-size: 40px; max-width: 24ch; }
+  .is-active.cover h1 span span { animation: letter .9s var(--ease) both; animation-delay: calc(var(--n) * 45ms + 250ms); }
+  @keyframes letter { from { opacity: 0; transform: translateY(.7em) rotate(9deg); } }
+  .weave { right: 0; top: 0; width: 900px; height: 1080px; }
+  .weave path { fill: none; stroke-width: 70; }
+  .weave .gap { stroke: var(--bg); stroke-width: 84; }
+  .t0 { stroke: var(--strip-1); } .t1 { stroke: var(--strip-2); } .t2 { stroke: var(--strip-3); }
+  .weave .lit { stroke: var(--accent-fill); }
+  .weave > path:not(.glint) { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .is-active .weave > path:not(.glint) { animation: draw 1.1s var(--ease-io) both; animation-delay: var(--d); }
+  .is-active .weave .over { animation: fade .7s ease 2.5s both; }
+  .weave .over { opacity: 0; }
+  .weave .glint { stroke: #fff; stroke-width: 70; stroke-dasharray: .05 1.2; stroke-dashoffset: .06; opacity: .55; }
+  .is-active .weave .glint { animation: glint 5s var(--ease-io) 3.4s infinite; }
+  @keyframes glint { 45%, 100% { stroke-dashoffset: -1.05; } }
+  :root { --strip-1: #35352f; --strip-2: #3e3e37; --strip-3: #2d2d28; }
+  [data-theme="light"] { --strip-1: #e2dcc6; --strip-2: #d8d1b8; --strip-3: #eae5d3; }
+
+  /* 2. type: the font is variable, so weight itself can move */
+  .loud h2 { margin: 0; font-size: 130px; font-weight: 200; }
+  .loud .big-word { display: flex; height: 600px; align-items: flex-end; margin-left: -18px; font: 800 640px/.8 var(--display); letter-spacing: -.045em; color: var(--accent); }
+  [data-theme="light"] .big-word { color: var(--fg); }
+  .big-word span { transform-origin: 50% 82%; }
+  .is-active .big-word span { animation: swell 1.5s ease-in-out infinite alternate-reverse; animation-delay: calc(var(--n) * 150ms); }
+  @keyframes swell { from { font-weight: 200; transform: scaleY(.62); } to { font-weight: 800; transform: scaleY(1.12); } }
+
+  /* 3. towers, drawn to one scale */
+  .tall h2 { position: absolute; left: 170px; top: 120px; max-width: 9ch; font-size: 112px; }
+  .ground { left: 0; right: 0; bottom: 210px; height: 2px; background: var(--panel-line); transform-origin: left; }
+  .is-active .ground { animation: ground 1.2s var(--ease-io) both; }
+  @keyframes ground { from { transform: scaleX(0); } }
+  .tower { left: calc(var(--x) + 60px); bottom: 212px; width: var(--w); height: var(--h); }
+  .tower svg { display: block; width: 100%; height: 100%; fill: var(--panel-line); }
+  .tower:last-of-type svg { fill: var(--accent-fill); }
+  .is-active .tower svg { animation: tower var(--t) var(--ease-io) both; animation-delay: var(--d); }
+  @keyframes tower { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+  .tower p { position: absolute; left: 50%; translate: -50% 0; white-space: nowrap; }
+  .tower .name { top: calc(100% + 20px); font-size: 26px; }
+  .tower .metres { bottom: calc(100% + 12px); color: var(--fg); font: 700 40px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .metres b { font-weight: inherit; }
+  .tower .metres { --count: var(--m); counter-reset: m var(--count); }
+  .metres b::before { content: counter(m); }
+  .is-active .metres { animation: metres var(--t) var(--ease-io) both; animation-delay: var(--d); }
+  @keyframes metres { from { --count: 0; transform: translateY(var(--h)); opacity: 0; } 12% { opacity: 1; } to { --count: var(--m); } }
+
+  /* 4. eclipse */
+  .eclipse .sky, .eclipse .stars { inset: 0; }
+  .eclipse .sky { background: #0b0b0a; }
+  .is-active .sky { animation: dusk 6s ease-in both; }
+  @keyframes dusk { 0%, 30% { background: #ecd9a6; } 70% { background: #7d6538; } 100% { background: #0b0b0a; } }
+  .stars { fill: #fff; }
+  .is-active .stars { animation: stars 2.5s ease 5.4s both; }
+  @keyframes stars { from { opacity: 0; } }
+  .eclipse .wrap { position: relative; z-index: 1; }
+  .eclipse h2 { max-width: 8ch; font-size: 128px; color: #fdfcf9; }
+  .eclipse .lead { max-width: 24ch; color: #dcd9cc; }
+  .eclipse .ask { color: #b9b8af; z-index: 1; }
+  .eclipse .ask b { color: #beeb5a; }
+  .is-active.eclipse h2 { animation: surface 1s var(--ease) .26s backwards, ink 6s ease-in both; }
+  @keyframes ink { 0%, 48% { color: #191917; } 74%, 100% { color: #fdfcf9; } }
+  .is-active.eclipse .lead, .is-active.eclipse .ask { animation-delay: 5.6s; }
+  .sun, .corona, .moon, .bead { left: 1330px; top: 540px; border-radius: 50%; translate: -50% -50%; }
+  .sun { width: 420px; height: 420px; background: #fffbe8; box-shadow: 0 0 120px 50px #fff3c0; }
+  .is-active .sun { animation: sun 6s ease-in both; }
+  @keyframes sun { 0%, 60% { box-shadow: 0 0 120px 50px #fff3c0; } 100% { box-shadow: 0 0 46px 10px #fff8dc; } }
+  .eclipse .sun { box-shadow: 0 0 46px 10px #fff8dc; }
+  .moon { width: 428px; height: 428px; background: #0b0b0a; }
+  .is-active .moon { animation: moon 6s cubic-bezier(.3, 0, .5, 1) both; }
+  @keyframes moon { from { transform: translate(640px, -330px); background: #e3cf9b; } 35% { background: #a98e55; } 80% { background: #1c1912; } to { transform: none; } }
+  .halo { inset: 0; overflow: hidden; }
+  .corona { width: 1180px; height: 1180px; background: conic-gradient(from 20deg, #fff0, #fffc 8%, #fff2 15%, #fff9 24%, #fff1 33%, #fffd 45%, #fff2 54%, #fffa 63%, #fff1 72%, #fffc 84%, #fff1 93%, #fff0); mask: radial-gradient(circle, #000 34%, #0006 44%, transparent 68%); filter: blur(16px); opacity: .8; }
+  .is-active .corona { animation: corona 1.6s var(--ease) 5.5s both, turn 90s linear infinite; }
+  @keyframes corona { from { opacity: 0; scale: .6; } }
+  @keyframes turn { to { rotate: 360deg; } }
+  .bead { width: 60px; height: 60px; margin: -148px 0 0 148px; background: #fff; box-shadow: 0 0 90px 50px #fff, 0 0 220px 110px #fff8; opacity: 0; }
+  .is-active .bead { animation: bead 1.5s ease 5.2s both; }
+  @keyframes bead { 25% { opacity: 1; transform: scale(1.3); } to { opacity: 0; transform: scale(.2); } }
+  .stage:has(.eclipse.is-active) :is(.counter, .counter b, .brand) { color: #b9b8af; }
+
+  /* 5. code that builds the thing beside it */
+  .build .cols { align-items: center; grid-template-columns: 1.05fr 1fr; }
+  .build .term { font-size: 30px; }
+  .build pre { padding: 28px 32px; }
+  .is-active.build .type > span { animation-delay: calc(var(--i) * 1.15s + .5s); }
+  .bench { position: relative; height: 620px; }
+  .bench::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: 40px; height: 2px; background: var(--panel-line); }
+  .drop { position: absolute; left: 50%; bottom: 42px; margin-left: -150px; width: 300px; height: 300px; transform-origin: 50% 100%; }
+  .ball { width: 100%; height: 100%; border: 4px solid var(--fg); border-radius: 50%; background: var(--accent-fill); box-shadow: inset -34px -34px 70px #3d5a0099, inset 26px 26px 60px #ffffffa0; }
+  .is-active .ball { animation: b-in .6s var(--ease) 1.65s backwards, b-round .8s var(--ease) 2.8s backwards, b-fill .7s ease 3.95s backwards, b-shade .8s ease 5.1s both; }
+  @keyframes b-in { from { transform: scale(0); } }
+  @keyframes b-round { from { border-radius: 0; } }
+  @keyframes b-fill { from { background: transparent; } }
+  @keyframes b-shade { from { box-shadow: none; border-color: var(--fg); } to { border-color: transparent; } }
+  .is-active .drop { animation: bounce .62s cubic-bezier(.2, .7, .4, 1) 6.4s infinite alternate; }
+  @keyframes bounce { from { transform: scale(1.12, .84); } 18% { transform: scale(.95, 1.06); } to { transform: translateY(-250px); } }
+
+  /* 6. a slide taken apart */
+  .layers { right: 120px; top: 150px; width: 1000px; height: 780px; perspective: 2600px; }
+  .pile, .pile > div { position: absolute; transform-style: preserve-3d; }
+  .pile { inset: 170px 80px 0 120px; transform: rotateX(56deg) rotateZ(-36deg); }
+  .is-active .pile { animation: tip 1.6s var(--ease-io) .5s backwards, sway 9s ease-in-out 3.4s infinite alternate; }
+  @keyframes tip { from { transform: none; } }
+  @keyframes sway { from { transform: rotateX(56deg) rotateZ(-36deg); } to { transform: rotateX(50deg) rotateZ(-22deg); } }
+  .pile > div { inset: 0 0 auto 0; height: 450px; border-radius: 14px; border: 3px solid color-mix(in srgb, var(--muted) 55%, transparent); transform: translateZ(calc(var(--z) * 130px)); }
+  .is-active .pile > div { animation: lift 1.4s var(--ease) both; animation-delay: calc(var(--z) * 140ms + 1.7s); }
+  @keyframes lift { from { transform: translateZ(0); } }
+  .l-page { background: linear-gradient(135deg, var(--bg-2), var(--panel)); box-shadow: 0 40px 90px var(--shadow); }
+  .l-grid { background: linear-gradient(var(--panel-line), var(--panel-line)) 50% 0 / 3px 100% no-repeat, repeating-linear-gradient(0deg, transparent 0 87px, var(--panel-line) 87px 90px); }
+  .l-words { padding: 60px; font: 800 92px/1 var(--display); letter-spacing: -.03em; }
+  .l-motion { border-color: var(--accent) !important; }
+  .l-motion svg { width: 100%; height: 100%; overflow: visible; }
+  .l-motion path { fill: none; stroke: var(--accent-fill); stroke-width: 16; stroke-linecap: round; stroke-dasharray: 1; }
+  .is-active .l-motion path { animation: draw 2.6s var(--ease-io) 2.8s infinite alternate both; }
+  .apart .wrap { position: relative; }
+  .apart h2 { max-width: 7ch; font-size: 112px; }
+  .apart ol { list-style: none; padding: 0; display: grid; gap: 14px; font-size: 34px; font-weight: 600; }
+  .apart li:first-child { color: var(--accent); }
+
+  /* 7. one long canvas, and a camera */
+  .world { left: 0; top: 0; width: 6400px; height: 1080px; transform: translateX(-4480px); }
+  .is-active .world { animation: pan 13s linear both; }
+  @keyframes pan {
+    0%, 14% { transform: none; animation-timing-function: var(--ease-io); }
+    27%, 41% { transform: translateX(-1500px); animation-timing-function: var(--ease-io); }
+    54%, 68% { transform: translateX(-3000px); animation-timing-function: var(--ease-io); }
+    84%, 100% { transform: translateX(-4480px); }
+  }
+  .stop { position: absolute; top: 250px; left: calc(var(--s) * 1500px + 170px); width: 1200px; }
+  .stop h2 { margin: 0 0 24px; font-size: 300px; line-height: .9; white-space: nowrap; }
+  .stop p { max-width: 26ch; font-size: 44px; line-height: 1.3; color: var(--fg); }
+  .world svg { position: absolute; left: 0; top: 0; width: 6400px; height: 1080px; }
+  .world path { fill: none; stroke: var(--accent-fill); stroke-width: 22; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+  .is-active .world path { animation: draw 11.4s cubic-bezier(.35, 0, .4, 1) .3s both; }
+
+  /* 8. finale */
+  .fin .blind { left: 0; right: 0; height: 135px; top: calc(var(--n) * 135px); background: #beeb5a; transform-origin: 0 50%; }
+  .fin .blind:nth-child(even) { transform-origin: 100% 50%; }
+  .is-active .blind { animation: blind .9s var(--ease-io) both; animation-delay: calc(var(--n) * 70ms); }
+  @keyframes blind { from { transform: scaleX(0); } }
+  .fill { inset: 0; background: #beeb5a; }
+  .is-active .fill { animation: fill-in .2s linear 1.5s both; }
+  @keyframes fill-in { from { opacity: 0; } }
+  .fin .wrap { position: relative; color: #191917; }
+  .fin h2 { font-size: 300px; line-height: .9; margin-bottom: 72px; }
+  .is-active.fin h2 { animation-delay: .8s; }
+  .fin .line { display: flex; max-width: none; font: 400 40px/64px var(--mono); color: #191917; }
+  .is-active.fin .line { animation-delay: 1.3s; }
+  .topics { display: inline-block; height: 64px; overflow: hidden; margin-left: .6em; }
+  .topics span { display: block; font-weight: 400; background: #191917; color: #beeb5a; padding: 0 18px; width: fit-content; }
+  .is-active .topics span { animation: roll 10s var(--ease-io) 2.4s infinite; }
+  @keyframes roll { 0%, 18% { transform: none; } 23%, 41% { transform: translateY(-64px); } 46%, 64% { transform: translateY(-128px); } 69%, 92% { transform: translateY(-192px); } 100% { transform: translateY(-256px); } }
+  .stage:has(.fin.is-active) :is(.counter, .counter b, .brand) { color: #191917; }
+</style>
+</head>
+<body>
+<div class="aurora" id="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="stage">
+
+<section class="slide cover" aria-label="Slide 1: Tell it. Show it.">
+  <svg class="weave" viewBox="0 0 900 1080" aria-hidden="true">
+    <path pathLength="1" class="gap" d="M60 -30V1110" style="--d:0.10s"/>
+    <path pathLength="1" class="v t0" d="M60 -30V1110" style="--d:0.10s"/>
+    <path pathLength="1" class="gap" d="M156 1110V-30" style="--d:0.16s"/>
+    <path pathLength="1" class="v t1" d="M156 1110V-30" style="--d:0.16s"/>
+    <path pathLength="1" class="gap" d="M252 -30V1110" style="--d:0.22s"/>
+    <path pathLength="1" class="v t2" d="M252 -30V1110" style="--d:0.22s"/>
+    <path pathLength="1" class="gap" d="M348 1110V-30" style="--d:0.28s"/>
+    <path pathLength="1" class="v t0" d="M348 1110V-30" style="--d:0.28s"/>
+    <path pathLength="1" class="gap" d="M444 -30V1110" style="--d:0.34s"/>
+    <path pathLength="1" class="v t1" d="M444 -30V1110" style="--d:0.34s"/>
+    <path pathLength="1" class="gap" d="M540 1110V-30" style="--d:0.40s"/>
+    <path pathLength="1" class="v t2" d="M540 1110V-30" style="--d:0.40s"/>
+    <path pathLength="1" class="gap" d="M636 -30V1110" style="--d:0.46s"/>
+    <path pathLength="1" class="v t0" d="M636 -30V1110" style="--d:0.46s"/>
+    <path pathLength="1" class="gap" d="M732 1110V-30" style="--d:0.52s"/>
+    <path pathLength="1" class="v t1" d="M732 1110V-30" style="--d:0.52s"/>
+    <path pathLength="1" class="gap" d="M828 -30V1110" style="--d:0.58s"/>
+    <path pathLength="1" class="v t2" d="M828 -30V1110" style="--d:0.58s"/>
+    <path pathLength="1" class="gap" d="M920 -6H-20" style="--d:1.05s"/>
+    <path pathLength="1" class="h t1" d="M920 -6H-20" style="--d:1.05s"/>
+    <path pathLength="1" class="gap" d="M-20 103H920" style="--d:0.98s"/>
+    <path pathLength="1" class="h t2" d="M-20 103H920" style="--d:0.98s"/>
+    <path pathLength="1" class="gap" d="M920 212H-20" style="--d:0.91s"/>
+    <path pathLength="1" class="h t0" d="M920 212H-20" style="--d:0.91s"/>
+    <path pathLength="1" class="gap" d="M-20 322H920" style="--d:0.84s"/>
+    <path pathLength="1" class="h t1" d="M-20 322H920" style="--d:0.84s"/>
+    <path pathLength="1" class="gap" d="M920 431H-20" style="--d:0.77s"/>
+    <path pathLength="1" class="h t2" d="M920 431H-20" style="--d:0.77s"/>
+    <path pathLength="1" class="gap" d="M-20 540H920" style="--d:1.75s"/>
+    <path pathLength="1" class="h lit" d="M-20 540H920" style="--d:1.75s"/>
+    <path pathLength="1" class="gap" d="M920 649H-20" style="--d:0.77s"/>
+    <path pathLength="1" class="h t1" d="M920 649H-20" style="--d:0.77s"/>
+    <path pathLength="1" class="gap" d="M-20 758H920" style="--d:0.84s"/>
+    <path pathLength="1" class="h t2" d="M-20 758H920" style="--d:0.84s"/>
+    <path pathLength="1" class="gap" d="M920 868H-20" style="--d:0.91s"/>
+    <path pathLength="1" class="h t0" d="M920 868H-20" style="--d:0.91s"/>
+    <path pathLength="1" class="gap" d="M-20 977H920" style="--d:0.98s"/>
+    <path pathLength="1" class="h t1" d="M-20 977H920" style="--d:0.98s"/>
+    <path pathLength="1" class="gap" d="M920 1086H-20" style="--d:1.05s"/>
+    <path pathLength="1" class="h t2" d="M920 1086H-20" style="--d:1.05s"/>
+    <path class="glint" pathLength="1" d="M-20 540H920"/>
+    <g class="over"><path d="M60 69V137" class="gap"/><path d="M60 65V141" class="v t0"/><path d="M60 288V356" class="gap"/><path d="M60 284V360" class="v t0"/><path d="M60 506V574" class="gap"/><path d="M60 502V578" class="v t0"/><path d="M60 724V792" class="gap"/><path d="M60 720V796" class="v t0"/><path d="M60 943V1011" class="gap"/><path d="M60 939V1015" class="v t0"/><path d="M156 -40V28" class="gap"/><path d="M156 -44V32" class="v t1"/><path d="M156 178V246" class="gap"/><path d="M156 174V250" class="v t1"/><path d="M156 397V465" class="gap"/><path d="M156 393V469" class="v t1"/><path d="M156 615V683" class="gap"/><path d="M156 611V687" class="v t1"/><path d="M156 834V902" class="gap"/><path d="M156 830V906" class="v t1"/><path d="M156 1052V1120" class="gap"/><path d="M156 1048V1124" class="v t1"/><path d="M252 69V137" class="gap"/><path d="M252 65V141" class="v t2"/><path d="M252 288V356" class="gap"/><path d="M252 284V360" class="v t2"/><path d="M252 506V574" class="gap"/><path d="M252 502V578" class="v t2"/><path d="M252 724V792" class="gap"/><path d="M252 720V796" class="v t2"/><path d="M252 943V1011" class="gap"/><path d="M252 939V1015" class="v t2"/><path d="M348 -40V28" class="gap"/><path d="M348 -44V32" class="v t0"/><path d="M348 178V246" class="gap"/><path d="M348 174V250" class="v t0"/><path d="M348 397V465" class="gap"/><path d="M348 393V469" class="v t0"/><path d="M348 615V683" class="gap"/><path d="M348 611V687" class="v t0"/><path d="M348 834V902" class="gap"/><path d="M348 830V906" class="v t0"/><path d="M348 1052V1120" class="gap"/><path d="M348 1048V1124" class="v t0"/><path d="M444 69V137" class="gap"/><path d="M444 65V141" class="v t1"/><path d="M444 288V356" class="gap"/><path d="M444 284V360" class="v t1"/><path d="M444 506V574" class="gap"/><path d="M444 502V578" class="v t1"/><path d="M444 724V792" class="gap"/><path d="M444 720V796" class="v t1"/><path d="M444 943V1011" class="gap"/><path d="M444 939V1015" class="v t1"/><path d="M540 -40V28" class="gap"/><path d="M540 -44V32" class="v t2"/><path d="M540 178V246" class="gap"/><path d="M540 174V250" class="v t2"/><path d="M540 397V465" class="gap"/><path d="M540 393V469" class="v t2"/><path d="M540 615V683" class="gap"/><path d="M540 611V687" class="v t2"/><path d="M540 834V902" class="gap"/><path d="M540 830V906" class="v t2"/><path d="M540 1052V1120" class="gap"/><path d="M540 1048V1124" class="v t2"/><path d="M636 69V137" class="gap"/><path d="M636 65V141" class="v t0"/><path d="M636 288V356" class="gap"/><path d="M636 284V360" class="v t0"/><path d="M636 506V574" class="gap"/><path d="M636 502V578" class="v t0"/><path d="M636 724V792" class="gap"/><path d="M636 720V796" class="v t0"/><path d="M636 943V1011" class="gap"/><path d="M636 939V1015" class="v t0"/><path d="M732 -40V28" class="gap"/><path d="M732 -44V32" class="v t1"/><path d="M732 178V246" class="gap"/><path d="M732 174V250" class="v t1"/><path d="M732 397V465" class="gap"/><path d="M732 393V469" class="v t1"/><path d="M732 615V683" class="gap"/><path d="M732 611V687" class="v t1"/><path d="M732 834V902" class="gap"/><path d="M732 830V906" class="v t1"/><path d="M732 1052V1120" class="gap"/><path d="M732 1048V1124" class="v t1"/><path d="M828 69V137" class="gap"/><path d="M828 65V141" class="v t2"/><path d="M828 288V356" class="gap"/><path d="M828 284V360" class="v t2"/><path d="M828 506V574" class="gap"/><path d="M828 502V578" class="v t2"/><path d="M828 724V792" class="gap"/><path d="M828 720V796" class="v t2"/><path d="M828 943V1011" class="gap"/><path d="M828 939V1015" class="v t2"/></g>
+  </svg>
+  <div class="wrap">
+    <h1 aria-label="Tell it. Show it."><span aria-hidden="true"><span style="--n:0">T</span><span style="--n:1">e</span><span style="--n:2">l</span><span style="--n:3">l</span> <span style="--n:4">i</span><span style="--n:5">t</span><span style="--n:6">.</span></span><br><span class="hl" aria-hidden="true"><span style="--n:8">S</span><span style="--n:9">h</span><span style="--n:10">o</span><span style="--n:11">w</span> <span style="--n:12">i</span><span style="--n:13">t</span><span style="--n:14">.</span></span></h1>
+    <p class="lead" data-a style="--i:14">Describe a talk to your coding agent. Present what it builds.</p>
+  </div>
+</section>
+
+<section class="slide loud" aria-label="Slide 2: Say it louder">
+  <div class="wrap">
+    <h2 data-a>Say it</h2>
+    <div class="big-word" role="img" aria-label="louder"><span style="--n:0">l</span><span style="--n:1">o</span><span style="--n:2">u</span><span style="--n:3">d</span><span style="--n:4">e</span><span style="--n:5">r</span></div>
+  </div>
+  <p class="ask" data-a style="--i:8"><b>&gt;</b> Make the word “louder” get louder.</p>
+</section>
+
+<section class="slide tall" aria-label="Slide 3: How tall is tall?">
+  <h2 data-a>How tall is tall?</h2>
+  <div class="ground"></div>
+    <div class="tower" style="--x:150px;--w:195px;--h:121px;--m:139;--d:0.50s;--t:1.38s">
+      <p class="metres"><b></b> m</p><svg viewBox="0 -139 224 139" aria-hidden="true"><path d="M0 0L112 -139L224 0Z"/></svg><p class="name">Great Pyramid</p>
+    </div>
+    <div class="tower" style="--x:520px;--w:80px;--h:163px;--m:187;--d:1.05s;--t:1.47s">
+      <p class="metres"><b></b> m</p><svg viewBox="0 -187 92 187" aria-hidden="true"><path d="M22 0L28 -130H20V-152H44V-187H48V-152H72V-130H64L70 0Z"/></svg><p class="name">Cairo Tower</p>
+    </div>
+    <div class="tower" style="--x:820px;--w:136px;--h:287px;--m:330;--d:1.60s;--t:1.76s">
+      <p class="metres"><b></b> m</p><svg viewBox="0 -330 156 330" aria-hidden="true"><path d="M0 0C40 -50 58 -120 66 -200L72 -310H76V-330H80V-310H84L90 -200C98 -120 116 -50 156 0H120C112 -44 44 -44 36 0Z"/></svg><p class="name">Eiffel Tower</p>
+    </div>
+    <div class="tower" style="--x:1230px;--w:164px;--h:720px;--m:828;--d:2.15s;--t:2.76s">
+      <p class="metres"><b></b> m</p><svg viewBox="0 -828 188 828" aria-hidden="true"><path d="M0 0V-120H18V-230H34V-340H50V-460H64V-570H76V-680H86V-760H92V-828H96V-760H102V-640H112V-520H126V-400H140V-290H156V-180H172V-70H188V0Z"/></svg><p class="name">Burj Khalifa</p>
+    </div>
+  <p class="ask" data-a style="--i:30"><b>&gt;</b> Draw these four to the same scale and count the metres as they grow.</p>
+</section>
+
+<section class="slide eclipse" aria-label="Slide 4: Night at noon">
+  <div class="sky"></div>
+  <svg class="stars" viewBox="0 0 1920 1080" aria-hidden="true"><circle cx="980" cy="317" r="1.2" opacity="0.35"/><circle cx="40" cy="822" r="2" opacity="0.35"/><circle cx="454" cy="1065" r="2" opacity="0.6"/><circle cx="1596" cy="353" r="1.2" opacity="0.6"/><circle cx="439" cy="52" r="2" opacity="0.6"/><circle cx="1284" cy="762" r="1.2" opacity="0.9"/><circle cx="1036" cy="509" r="1.6" opacity="0.35"/><circle cx="969" cy="573" r="1.2" opacity="0.9"/><circle cx="1721" cy="614" r="1.2" opacity="0.6"/><circle cx="1172" cy="638" r="1.6" opacity="0.6"/><circle cx="867" cy="590" r="2.8" opacity="0.6"/><circle cx="1664" cy="88" r="1.2" opacity="0.35"/><circle cx="947" cy="574" r="2.8" opacity="0.9"/><circle cx="1379" cy="400" r="1.2" opacity="0.6"/><circle cx="1870" cy="415" r="2.8" opacity="0.6"/><circle cx="892" cy="656" r="1.6" opacity="0.6"/><circle cx="206" cy="126" r="1.6" opacity="0.6"/><circle cx="1567" cy="486" r="1.2" opacity="0.6"/><circle cx="1914" cy="363" r="2" opacity="0.6"/><circle cx="52" cy="87" r="2" opacity="0.9"/><circle cx="1505" cy="669" r="1.2" opacity="0.6"/><circle cx="1764" cy="159" r="2" opacity="0.9"/><circle cx="598" cy="279" r="2" opacity="0.6"/><circle cx="1226" cy="325" r="2" opacity="0.9"/><circle cx="19" cy="744" r="1.2" opacity="0.6"/><circle cx="1605" cy="742" r="2" opacity="0.9"/><circle cx="1877" cy="425" r="1.2" opacity="0.35"/><circle cx="127" cy="113" r="1.6" opacity="0.9"/><circle cx="1386" cy="306" r="1.2" opacity="0.9"/><circle cx="1004" cy="510" r="2" opacity="0.35"/><circle cx="1584" cy="838" r="1.6" opacity="0.6"/><circle cx="898" cy="840" r="2.8" opacity="0.35"/><circle cx="908" cy="509" r="2.8" opacity="0.35"/><circle cx="1021" cy="384" r="1.2" opacity="0.35"/><circle cx="496" cy="1076" r="1.6" opacity="0.35"/><circle cx="854" cy="535" r="1.6" opacity="0.6"/><circle cx="105" cy="644" r="1.2" opacity="0.9"/><circle cx="825" cy="82" r="2.8" opacity="0.6"/><circle cx="1345" cy="965" r="2" opacity="0.6"/><circle cx="1081" cy="440" r="2" opacity="0.6"/><circle cx="1889" cy="803" r="2.8" opacity="0.35"/><circle cx="1758" cy="573" r="1.6" opacity="0.35"/><circle cx="808" cy="261" r="2" opacity="0.9"/><circle cx="1753" cy="123" r="1.6" opacity="0.9"/><circle cx="1300" cy="951" r="2.8" opacity="0.9"/><circle cx="826" cy="799" r="1.6" opacity="0.35"/><circle cx="26" cy="527" r="1.2" opacity="0.6"/><circle cx="1658" cy="780" r="1.6" opacity="0.9"/><circle cx="109" cy="413" r="1.6" opacity="0.9"/><circle cx="1245" cy="677" r="2.8" opacity="0.9"/><circle cx="900" cy="54" r="1.2" opacity="0.35"/><circle cx="1424" cy="231" r="2.8" opacity="0.9"/><circle cx="1770" cy="526" r="1.6" opacity="0.35"/><circle cx="742" cy="163" r="1.2" opacity="0.6"/><circle cx="1715" cy="710" r="1.2" opacity="0.35"/><circle cx="1112" cy="929" r="2.8" opacity="0.35"/><circle cx="1612" cy="637" r="2.8" opacity="0.35"/><circle cx="1553" cy="996" r="2.8" opacity="0.35"/><circle cx="158" cy="234" r="2" opacity="0.9"/><circle cx="888" cy="851" r="2.8" opacity="0.35"/><circle cx="1287" cy="401" r="2" opacity="0.6"/><circle cx="865" cy="242" r="1.6" opacity="0.6"/><circle cx="1790" cy="333" r="1.6" opacity="0.9"/><circle cx="1012" cy="693" r="2" opacity="0.9"/><circle cx="1851" cy="9" r="1.6" opacity="0.35"/><circle cx="1327" cy="638" r="1.2" opacity="0.9"/><circle cx="1610" cy="991" r="1.2" opacity="0.9"/><circle cx="1735" cy="600" r="2" opacity="0.35"/><circle cx="1570" cy="369" r="1.2" opacity="0.9"/><circle cx="108" cy="641" r="2.8" opacity="0.9"/><circle cx="625" cy="1037" r="2.8" opacity="0.9"/><circle cx="1264" cy="905" r="2.8" opacity="0.35"/><circle cx="1355" cy="696" r="1.6" opacity="0.6"/><circle cx="1383" cy="363" r="2" opacity="0.6"/><circle cx="1382" cy="191" r="1.2" opacity="0.6"/><circle cx="1322" cy="367" r="2" opacity="0.9"/><circle cx="761" cy="669" r="1.6" opacity="0.6"/><circle cx="1808" cy="47" r="1.2" opacity="0.9"/><circle cx="1545" cy="181" r="2" opacity="0.35"/><circle cx="1196" cy="1014" r="1.2" opacity="0.35"/><circle cx="1383" cy="455" r="2" opacity="0.9"/><circle cx="831" cy="486" r="2.8" opacity="0.9"/><circle cx="1527" cy="668" r="2.8" opacity="0.6"/><circle cx="1036" cy="820" r="2" opacity="0.6"/><circle cx="897" cy="842" r="1.2" opacity="0.6"/><circle cx="1419" cy="746" r="2.8" opacity="0.6"/><circle cx="1276" cy="57" r="1.6" opacity="0.9"/><circle cx="138" cy="938" r="2" opacity="0.9"/><circle cx="1630" cy="639" r="1.2" opacity="0.6"/><circle cx="990" cy="454" r="2.8" opacity="0.9"/><circle cx="1593" cy="135" r="1.6" opacity="0.35"/><circle cx="141" cy="612" r="1.6" opacity="0.35"/><circle cx="1618" cy="537" r="1.2" opacity="0.9"/></svg>
+  <div class="halo"><div class="corona"></div></div>
+  <div class="sun"></div>
+  <div class="moon"></div>
+  <div class="bead"></div>
+  <div class="wrap">
+    <h2>Night at noon</h2>
+    <p class="lead" data-a>In a total eclipse the Moon covers the Sun, and its corona comes into view.</p>
+  </div>
+  <p class="ask" data-a style="--i:8"><b>&gt;</b> Don’t describe a solar eclipse. Show one.</p>
+</section>
+
+<section class="slide build" aria-label="Slide 5: Watch the code work">
+  <div class="wrap">
+    <h2 data-a>Watch the code work</h2>
+    <div class="cols">
+      <div class="term" data-a style="--i:2">
+        <div class="term-bar"><i></i><i></i><i></i><span>ball.css</span></div>
+<pre class="type"><span style="--i:0"><span class="n">.ball</span> {</span><span style="--i:1">  <span class="k">width</span>: <span class="s">300px</span>;</span><span style="--i:2">  <span class="k">border-radius</span>: <span class="s">50%</span>;</span><span style="--i:3">  <span class="k">background</span>: <span class="s">lime</span>;</span><span style="--i:4">  <span class="k">box-shadow</span>: <span class="s">inset …</span>;</span><span style="--i:5">  <span class="k">animation</span>: <span class="s">bounce infinite</span>;</span><span style="--i:6">}</span></pre>
+      </div>
+      <div class="bench" aria-hidden="true"><div class="drop"><div class="ball"></div></div></div>
+    </div>
+  </div>
+  <p class="ask" data-a style="--i:8"><b>&gt;</b> Type the CSS line by line, and let each line change the ball.</p>
+</section>
+
+<section class="slide apart" aria-label="Slide 6: Take a slide apart">
+  <div class="layers" aria-hidden="true"><div class="pile">
+    <div class="l-page" style="--z:0"></div>
+    <div class="l-grid" style="--z:1"></div>
+    <div class="l-words" style="--z:2">Hello,<br>papyrus</div>
+    <div class="l-motion" style="--z:3"><svg viewBox="0 0 800 450"><path pathLength="1" d="M60 360C190 360 190 250 300 250S420 380 540 300S640 90 740 80"/></svg></div>
+  </div></div>
+  <div class="wrap">
+    <h2 data-a>Take a slide apart</h2>
+    <ol>
+      <li data-a style="--i:28">Motion</li>
+      <li data-a style="--i:25">Words</li>
+      <li data-a style="--i:22">Layout</li>
+      <li data-a style="--i:19">Page</li>
+    </ol>
+  </div>
+  <p class="ask" data-a style="--i:32"><b>&gt;</b> Lift this slide into 3D layers and name them.</p>
+</section>
+
+<section class="slide journey" aria-label="Slide 7: From reeds to requests">
+  <div class="world">
+    <svg viewBox="0 0 6400 1080" aria-hidden="true"><path pathLength="1" d="M-20 830H1180C1380 830 1330 700 1500 700S1640 830 1820 830H2700C2850 830 2830 650 2960 650H3060V830H4200C4400 830 4360 720 4520 720S4640 830 4800 830H6420"/></svg>
+    <div class="stop" style="--s:0"><h2>3000 BC</h2><p>Egyptians press strips of reed into sheets: papyrus.</p></div>
+    <div class="stop" style="--s:1"><h2>1450</h2><p>Gutenberg’s press makes pages by the hundred.</p></div>
+    <div class="stop" style="--s:2"><h2>1987</h2><p>PowerPoint arrives, first on the Macintosh.</p></div>
+    <div class="stop" style="--s:2.987"><h2>Now</h2><p>You say what you mean, and an agent draws it.</p></div>
+  </div>
+  <p class="ask" data-a style="--i:8"><b>&gt;</b> Tell 5,000 years as one camera move along a line.</p>
+</section>
+
+<section class="slide fin" aria-label="Slide 8: Your turn">
+  <div class="blind" style="--n:0"></div>
+  <div class="blind" style="--n:1"></div>
+  <div class="blind" style="--n:2"></div>
+  <div class="blind" style="--n:3"></div>
+  <div class="blind" style="--n:4"></div>
+  <div class="blind" style="--n:5"></div>
+  <div class="blind" style="--n:6"></div>
+  <div class="blind" style="--n:7"></div>
+  <div class="fill"></div>
+  <div class="wrap">
+    <h2 data-a>Your turn</h2>
+    <p class="line" data-a>&gt; Read AGENTS.md, then build a deck about <span class="topics"><span>black holes</span><span>my thesis</span><span>the offside rule</span><span>good coffee</span><span aria-hidden="true">black holes</span></span></p>
+  </div>
+</section>
+
+  <div class="brand" aria-hidden="true">Bardi</div>
+  <div class="counter" aria-live="polite"><b id="cur">01</b> / <span id="tot">08</span></div>
+  <div class="progress" id="bar"></div>
+</div>
+<script src="deck.js"></script>
+</body>
+</html>

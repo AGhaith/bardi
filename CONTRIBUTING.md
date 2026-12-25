@@ -1,0 +1,57 @@
+# Contributing to Bardi
+
+Thanks for helping. You can write the code yourself or with an agent; either way, you are responsible for what you submit.
+
+## What we accept
+
+- **Editor and tooling:** `kit.js`, `kit.css`, `deck.js`, `theme.css`, `theme.js`, `serve.py`, the menu, and `AGENTS.md`.
+- **Translations.** Neither of these exists yet, so open an issue before starting:
+  - Right-to-left decks, so that Arabic slides lay out and animate correctly.
+  - The menu and editor in other languages. Their text is currently written directly in `index.html` and `kit.js`.
+- **Example decks** that show something the current ones don't. See [below](#example-decks).
+
+## Issue first, or straight to a pull request?
+
+| Change | Do this |
+| --- | --- |
+| Typo, small bug fix, docs | Open a pull request |
+| New feature, or a change to how something works | Open an issue and wait for agreement |
+| New example deck | Open an issue with the topic and what it demonstrates |
+| New dependency or build step | Please don't. Bardi has none on purpose. |
+
+For a bug, include your browser, your operating system, the steps, and what you expected.
+
+## Making a change
+
+1. Fork the repo and create a branch from `main`.
+2. Run `python3 serve.py` and open http://127.0.0.1:8765.
+3. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the part you are changing.
+4. Make one focused change. Match the code around it.
+5. Run the checks below.
+6. Open a pull request that says what changed and why. Link the issue if there is one, and add before and after screenshots for anything visible.
+
+The editor saves into deck files as you test. Run `git status` before you commit and leave out changes you did not mean to make.
+
+## Checks
+
+There is no automated test suite yet, so check by hand:
+
+- [ ] The [slide check](AGENTS.md#check-your-work) reports `ok,0` for every slide in every deck you touched. If you changed a shared file, that means every deck.
+- [ ] It looks right in both light and dark (`D`).
+- [ ] Text contrast meets WCAG AA: 4.5:1 for normal text, 3:1 for large text.
+- [ ] With reduced motion turned on in your system settings, everything is still readable.
+- [ ] For editor changes: move something, edit text, undo, reorder a slide and reload. Then read the `git diff` of the deck to confirm nothing temporary was saved into it.
+- [ ] For changes to saving or export: export a deck and open the file with the server stopped.
+
+## Example decks
+
+Follow [AGENTS.md](AGENTS.md) to build it, and add it to `decks/list.js` with `session: 'Example · by <your name>'`.
+
+- Keep it under about 12 slides, and useful to someone outside your class or company.
+- Use only text, images and data you have the right to share. Credit sources on the slide.
+- Leave out private information and photos of people who have not agreed to it.
+- Use the shared theme. Deck-specific styles go in the deck's own `<style>`.
+
+## License
+
+By contributing, you agree that your work is released under the [MIT license](LICENSE).

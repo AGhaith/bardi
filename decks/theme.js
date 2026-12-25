@@ -1,0 +1,23 @@
+// Light or dark, shared by the menu, the editor and every slide. Loaded in <head> so nothing flashes.
+// Follows the system until someone picks a theme with the D key or the toggle.
+(() => {
+  const root = document.documentElement;
+  const system = matchMedia('(prefers-color-scheme: light)');
+  const read = () => { try { return localStorage.getItem('bardi-theme'); } catch { return null; } };
+  const apply = () => { root.dataset.theme = read() || (system.matches ? 'light' : 'dark'); };
+  window.toggleTheme = () => {
+    const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+    const change = () => {
+      root.dataset.theme = next;
+      // menu previews change in the same frame, so they fade with the page
+      document.querySelectorAll('iframe').forEach(f => { if (f.contentDocument) f.contentDocument.documentElement.dataset.theme = next; });
+    };
+    try { localStorage.setItem('bardi-theme', next); } catch {}
+    // cross-fades the whole page as one picture; gradients and SVG cannot transition their colours
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(change);
+    else change();
+  };
+  apply();
+  system.addEventListener('change', apply);
+  addEventListener('storage', e => { if (e.key === 'bardi-theme') apply(); }); // other tabs and menu previews
+})();

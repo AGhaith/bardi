@@ -1,0 +1,62 @@
+# How Bardi works
+
+This is for people changing Bardi itself. To build a deck, read [AGENTS.md](../AGENTS.md).
+
+## Files
+
+```
+index.html          Menu. Reads decks/list.js and shows a live preview of each deck.
+serve.py            Local server. Serves files and saves decks.
+start.bat           Starts serve.py on Windows.
+decks/
+  list.js           The decks shown in the menu.
+  deck.js           Navigation and scaling, for every deck.
+  theme.css         Slide theme: colour variables, layout blocks, animations.
+  theme.js          Light and dark, for the menu, the editor and the slides.
+  kit.js, kit.css   The editor. Every class and variable starts with kit-.
+  fonts/            Self-hosted fonts and their license.
+  welcome.html      Demo deck: what the animation can do.
+  blocks.html       Reference deck: every common layout block.
+  *.html            One file per deck.
+docs/               This file, the logo and screenshots.
+```
+
+A change to a shared file affects every deck, so check them all.
+
+## The stage
+
+Slides live in `.stage`, a fixed 1920 by 1080 box. `fitStage()` in `deck.js` scales it to the window. In edit mode, `window.stageArea()` (set in `kit.js`) returns the space left between the sidebar and the slide strip, and the stage fits there instead.
+
+`show(n)` counts from 0. It sets `.is-active` on the current slide and `.is-past` on earlier ones, updates the counter and the address, and pauses SVG animations on hidden slides. The address is read only on load. `fitCode()` shrinks any `pre` that is too wide for its panel.
+
+`show`, `fitStage` and `fitCode` are globals because `kit.js` uses them.
+
+## Light and dark
+
+`theme.js` runs in `<head>` and sets `data-theme` on `<html>`. It follows the system until someone chooses a theme, then remembers the choice in `localStorage`. Colours are variables in `theme.css`, `kit.css` and `index.html`, each with a `[data-theme="light"]` block. The attribute is never saved into a deck. An exported file keeps the theme that was showing.
+
+## The editor
+
+**The page is the document.** Every change edits the slides directly. `snapshot()` turns them into HTML, `commit()` adds that to the undo history (200 steps), and `load()` puts a snapshot back.
+
+**Only some elements can be selected:** those matching `SEL` at the top of `kit.js`. If you add a layout block, add it there.
+
+**Saving.** When a deck is opened through `serve.py`, a change is saved 0.8 seconds later by sending the whole page back with `PUT`. When a file is opened directly, the editor asks once for a file to save to, or offers a download if the browser does not support that.
+
+**Drafts.** Each change is also kept in `localStorage`, under a key that includes the deck's `deck-version`. Raising that number discards old drafts, which is why it must change whenever a deck is edited outside the editor.
+
+**What gets saved.** `serialize()` removes what the editor adds: its own `kit-` elements and classes, `is-active`, `is-past`, `data-kit`, `contenteditable`, `data-theme`, and styles set on the page, the background and the progress bar. Anything else a script adds to the page is saved into the deck. If you add something at runtime, remove it there.
+
+**Hidden decoration.** `aria-hidden="true"` elements directly inside `body` or `.stage` are treated as background and copied behind each thumbnail.
+
+**Previews.** Inside a frame, such as the menu, `kit.js` only adds `.kit-embed`, which freezes animations at their final state.
+
+**Back button.** Back always leads to the menu. If a deck was opened some other way, `kit.js` adds one extra history entry, once, to make that true.
+
+## Export
+
+`portableHTML()` takes the saved page, embeds styles, fonts and images from the page, removes `kit.js` and `theme.js`, and adds a full-screen key. It needs the server running to read the files.
+
+## The server
+
+`serve.py` listens only on `127.0.0.1`. It writes only to existing `.html` files directly inside `decks/`, and replaces them in one step so a crash cannot leave half a file. It refuses saves whose `Host` header is not the local address, so a website cannot write to your decks by pointing its own domain at your computer. Keep all three protections.

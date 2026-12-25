@@ -1,0 +1,235 @@
+/* Shared present/edit toolkit for every deck. Uses the app's own palette (same as the menu), never the deck's. */
+@import url('fonts/fonts.css');
+
+:root {
+  --kit-page: #151513;
+  --kit-bg: #1b1b18f2;
+  --kit-solid: #1b1b18;
+  --kit-raise: #292925;
+  --kit-line: #3a3a35;
+  --kit-fg: #fdfcf9;
+  --kit-muted: #b0afa5;
+  --kit-accent: #beeb5a; /* text, lines, outlines */
+  --kit-fill: #beeb5a;   /* filled controls, with --kit-ink text */
+  --kit-ink: #191917;
+  --kit-hover: #ffffff10;
+  --kit-shadow: #000;
+  --kit-warn: #e0b45f;
+  --kit-error: #ff8a80;
+  --kit-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --kit-font: "Bricolage Grotesque", system-ui, sans-serif;
+  --kit-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+[data-theme="light"] {
+  --kit-page: #fdfcf9;
+  --kit-bg: #fffefcf2;
+  --kit-solid: #fffefc;
+  --kit-raise: #efede4;
+  --kit-line: #dad7cb;
+  --kit-fg: #191917;
+  --kit-muted: #5f5e55;
+  --kit-accent: #486608;
+  --kit-hover: #1919170f;
+  --kit-shadow: #4a463840;
+  --kit-warn: #8a5b00;
+  --kit-error: #b3261e;
+}
+/* light and dark cross-fade, started by theme.js */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+.kit-bar svg, .kit-side svg, .kit-overview svg { width: 16px; height: 16px; flex: none; }
+.kit-bar :focus-visible, .kit-side :focus-visible, .kit-overview :focus-visible { outline: 2px solid var(--kit-accent); outline-offset: 2px; }
+.kit-side kbd, .kit-overview kbd { margin-left: auto; font: 400 .7rem var(--kit-mono); color: var(--kit-muted); border: 1px solid var(--kit-line); border-radius: 5px; padding: 1px 5px; background: transparent; }
+
+/* ---------- present mode: floating pill ---------- */
+.kit-bar {
+  position: fixed; top: 14px; right: 14px; z-index: 20;
+  display: flex; align-items: center; gap: 2px; padding: 3px;
+  background: var(--kit-bg); border: 1px solid var(--kit-line); border-radius: 12px;
+  transition: opacity .2s var(--kit-ease), transform .2s var(--kit-ease);
+}
+.kit-bar.is-hidden, .kit-edit .kit-bar { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+.kit-bar button, .kit-bar a {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border: 0; border-radius: 9px; background: transparent; color: var(--kit-muted);
+  text-decoration: none; cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+/* ---------- edit mode: sidebar, stage fits beside it ---------- */
+.kit-edit .stage { border-radius: 10px; box-shadow: 0 0 0 1px var(--kit-line), 0 30px 60px -20px var(--kit-shadow); }
+
+/* edit mode: every slide in a strip along the bottom */
+.kit-strip {
+  position: fixed; left: 252px; right: 12px; bottom: 12px; z-index: 20; height: 126px;
+  display: flex; gap: 12px; padding: 10px 12px; overflow-x: auto; overflow-y: hidden;
+  background: var(--kit-solid); border: 1px solid var(--kit-line); border-radius: 14px;
+  box-shadow: 0 24px 48px -16px var(--kit-shadow); scrollbar-width: none;
+  transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none;
+  transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease);
+}
+.kit-strip::-webkit-scrollbar { display: none; }
+.kit-edit .kit-strip { transform: none; opacity: 1; pointer-events: auto; }
+.kit-strip .kit-tile { flex: none; animation: none; }
+.kit-strip .kit-thumb { height: 80px; border-radius: 7px; box-shadow: none; }
+.kit-strip .kit-tile-foot { margin-top: 4px; gap: 0; }
+.kit-strip .kit-tile-foot span { font-size: .7rem; }
+.kit-strip .kit-tile-foot button { width: 24px; height: 24px; border-radius: 6px; }
+.kit-strip .kit-tile-foot svg { width: 14px; height: 14px; }
+.kit-side {
+  position: fixed; top: 12px; bottom: 12px; left: 12px; z-index: 20; width: 228px;
+  display: flex; flex-direction: column; gap: 2px; padding: 12px;
+  background: var(--kit-solid); border: 1px solid var(--kit-line); border-radius: 14px;
+  box-shadow: 0 24px 48px -16px var(--kit-shadow);
+  font: 500 .82rem/1.2 var(--kit-font); color: var(--kit-fg);
+  overflow-y: auto; scrollbar-width: none;
+  transform: translateX(calc(-100% - 24px)); opacity: 0; pointer-events: none;
+  transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease);
+}
+.kit-side::-webkit-scrollbar { display: none; }
+.kit-edit .kit-side { transform: none; opacity: 1; pointer-events: auto; }
+.kit-side h4 { margin: 16px 8px 4px; font: 500 .68rem/1 var(--kit-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--kit-muted); }
+.kit-side a, .kit-side button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--kit-fg);
+  font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.kit-side .kit-back { color: var(--kit-muted); margin-bottom: 8px; }
+.kit-side .kit-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; background: var(--kit-raise); border-radius: 10px; margin-bottom: 6px; }
+.kit-side .kit-seg button { justify-content: center; gap: 6px; color: var(--kit-muted); }
+.kit-side .kit-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.kit-side .kit-row svg { color: var(--kit-muted); }
+.kit-side button:disabled { opacity: .35; cursor: default; }
+.kit-sel-info { margin: 0 10px 4px; font: 400 .78rem/1.3 var(--kit-font); color: var(--kit-muted); max-width: none; }
+.kit-side .kit-save { justify-content: center; min-height: 40px; background: var(--kit-fill); color: var(--kit-ink); font-weight: 700; }
+.kit-side .kit-save kbd { margin-left: 4px; color: var(--kit-ink); border-color: #19191740; }
+
+.kit-bar .is-on, .kit-side .kit-seg .is-on { background: var(--kit-fill); color: var(--kit-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .kit-bar button:not(.is-on):hover, .kit-bar a:hover,
+  .kit-side a:hover, .kit-side button:not(.is-on):not(:disabled):not(.kit-save):hover { background: var(--kit-hover); color: var(--kit-fg); }
+  .kit-side .kit-save:hover { background: #cdf27a; }
+}
+
+/* ---------- toasts ---------- */
+.kit-toast {
+  position: fixed; left: 50%; bottom: 64px; z-index: 40; translate: -50% 0;
+  padding: 8px 16px; border-radius: 999px; background: var(--kit-bg); border: 1px solid var(--kit-line);
+  font: 400 .8rem/1.2 var(--kit-font); color: var(--kit-fg); white-space: nowrap;
+  animation: kitToast 2.4s var(--kit-ease) both;
+}
+@keyframes kitToast { from { opacity: 0; transform: translateY(8px); } 12%, 80% { opacity: 1; transform: none; } to { opacity: 0; } }
+
+/* ---------- edit mode on the slide ---------- */
+/* entrance animations jump to their end state and everything holds still */
+.kit-edit:not(.kit-play) *, .kit-edit:not(.kit-play) *::before, .kit-edit:not(.kit-play) *::after { animation-delay: -60s !important; animation-play-state: paused !important; }
+/* text blocks hug their words, so outlines and box-select match what you see */
+.kit-edit .slide [data-kit]:is(h1, h2, h3, p, .big) { width: fit-content; }
+.kit-edit .slide.is-active [data-kit] { cursor: grab; outline: 1px dashed transparent; outline-offset: 4px; border-radius: 4px; }
+.kit-edit .slide.is-active [data-kit]:hover { outline-color: var(--kit-accent); }
+.kit-edit .slide.is-active [data-kit].kit-sel { outline: 2px solid var(--kit-accent); }
+.kit-edit .slide.is-active [data-kit][contenteditable] { cursor: text; outline: 2px solid var(--kit-fg); }
+.kit-dragging, .kit-dragging * { cursor: grabbing !important; user-select: none; }
+
+/* free text boxes added in edit mode */
+.slide .kit-text {
+  position: absolute; margin: 0; max-width: none; z-index: 1;
+  font: 500 32px/1.35 var(--body, var(--kit-font)); color: var(--fg, #fff);
+  white-space: pre-wrap;
+}
+
+/* resize handles */
+.kit-box { display: none; position: fixed; z-index: 19; pointer-events: none; }
+.kit-box i { position: absolute; width: 10px; height: 10px; background: var(--kit-solid); border: 2px solid var(--kit-accent); border-radius: 3px; pointer-events: auto; }
+.kit-box [data-h="nw"] { left: -5px; top: -5px; cursor: nwse-resize; }
+.kit-box [data-h="ne"] { right: -5px; top: -5px; cursor: nesw-resize; }
+.kit-box [data-h="sw"] { left: -5px; bottom: -5px; cursor: nesw-resize; }
+.kit-box [data-h="se"] { right: -5px; bottom: -5px; cursor: nwse-resize; }
+.kit-box [data-h="w"], .kit-box [data-h="e"] { top: 50%; width: 6px; height: 22px; margin-top: -11px; cursor: ew-resize; }
+.kit-box [data-h="w"] { left: -4px; }
+.kit-box [data-h="e"] { right: -4px; }
+
+/* box select */
+.kit-marquee { display: none; position: fixed; z-index: 19; pointer-events: none; border: 1px solid var(--kit-accent); background: #beeb5a14; border-radius: 2px; }
+
+/* alignment guides */
+.kit-guide { display: none; position: fixed; z-index: 19; pointer-events: none; background: var(--kit-accent); opacity: .45; }
+.kit-guide-x { top: 0; bottom: 0; width: 1px; }
+.kit-guide-y { left: 0; right: 0; height: 1px; }
+
+/* spacing between the moving item and its neighbours */
+.kit-gap { display: none; position: fixed; z-index: 19; pointer-events: none; background: var(--kit-muted); }
+.kit-gap span {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  padding: 2px 6px; border-radius: 5px; background: var(--kit-solid); border: 1px solid var(--kit-line);
+  font: 500 .68rem/1 var(--kit-mono); color: var(--kit-fg); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.kit-gap.is-equal { background: var(--kit-accent); }
+.kit-gap.is-equal span { background: var(--kit-fill); border-color: var(--kit-accent); color: var(--kit-ink); }
+
+/* ---------- slide overview ---------- */
+.kit-overview {
+  position: fixed; inset: 0; z-index: 30; overflow-y: auto;
+  background: var(--kit-page); color: var(--kit-fg); font: 400 .9rem/1.4 var(--kit-font);
+  padding: 32px 40px 56px; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent;
+  animation: kitOv .25s var(--kit-ease) both;
+}
+.kit-overview[hidden] { display: none; }
+@keyframes kitOv { from { opacity: 0; } }
+.kit-ov-head { display: flex; align-items: center; gap: 16px; max-width: 1400px; margin: 0 auto 28px; }
+.kit-ov-head h2 { font: 700 1.6rem/1 var(--kit-font); letter-spacing: -.02em; margin: 0; text-transform: none; color: var(--kit-fg); }
+.kit-ov-head > span { font: 400 .8rem var(--kit-mono); color: var(--kit-muted); }
+.kit-ov-head p { margin: 0 auto 0 16px; color: var(--kit-muted); font-size: .85rem; max-width: none; }
+.kit-ov-head button {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px;
+  border: 1px solid var(--kit-line); border-radius: 999px; background: transparent; color: var(--kit-fg);
+  font: 500 .8rem var(--kit-font); cursor: pointer;
+}
+.kit-ov-head button kbd { margin-left: 2px; }
+.kit-ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px 24px; max-width: 1400px; margin: 0 auto; }
+.kit-tile { outline: none; cursor: pointer; animation: kitTile .4s var(--kit-ease) both; }
+@keyframes kitTile { from { opacity: 0; transform: translateY(10px); } }
+.kit-thumb {
+  position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px;
+  border: 1px solid var(--kit-line); box-shadow: 0 16px 32px -16px var(--kit-shadow);
+  transition: border-color .15s ease, transform .2s var(--kit-ease), box-shadow .2s var(--kit-ease);
+}
+.kit-stage { position: absolute; top: 0; left: 0; transform-origin: 0 0; pointer-events: none; overflow: hidden; }
+.kit-stage .kit-thumb-slide { position: absolute; inset: 0; overflow: hidden; }
+/* thumbnails show each slide finished, never mid-animation */
+.kit-stage *, .kit-stage *::before, .kit-stage *::after { animation-delay: -60s !important; animation-play-state: paused !important; transition: none !important; }
+.kit-stage .packet { display: none; }
+.kit-tile.is-current .kit-thumb { border-color: var(--kit-accent); }
+.kit-tile:focus-visible .kit-thumb { box-shadow: 0 0 0 2px var(--kit-accent), 0 16px 32px -16px var(--kit-shadow); }
+.kit-tile.is-lifted { opacity: .4; }
+.kit-tile.is-target .kit-thumb { transform: scale(1.03); box-shadow: 0 0 0 2px var(--kit-accent), 0 16px 32px -16px var(--kit-shadow); }
+.kit-tile-foot { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
+.kit-tile-foot span { font: 500 .8rem var(--kit-mono); color: var(--kit-muted); margin-right: auto; font-variant-numeric: tabular-nums; }
+.kit-tile.is-current .kit-tile-foot span { color: var(--kit-accent); }
+.kit-tile-foot button {
+  display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--kit-muted); cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .kit-tile:hover .kit-thumb { border-color: var(--kit-accent); transform: translateY(-2px); }
+  .kit-ov-head button:hover, .kit-tile-foot button:hover { background: var(--kit-hover); color: var(--kit-fg); }
+}
+
+.kit-idle, .kit-idle * { cursor: none !important; }
+
+/* deck shown as a menu thumbnail */
+.kit-embed *, .kit-embed *::before, .kit-embed *::after { animation-delay: -60s !important; animation-play-state: paused !important; transition: none !important; }
+.kit-embed .packet, .kit-embed .brand, .kit-embed .counter, .kit-embed .progress { display: none; }
+
+/* save status above the Save button */
+.kit-status { display: flex; align-items: flex-start; gap: 9px; margin: auto 4px 10px; font: 400 .76rem/1.35 var(--kit-font); color: var(--kit-muted); }
+.kit-status svg { width: 15px; height: 15px; margin-top: 1px; flex: none; }
+.kit-status b { display: block; font-weight: 500; color: var(--kit-fg); }
+.kit-status small { display: block; font-size: .72rem; }
+.kit-status[data-state="saved"] svg { color: var(--kit-accent); }
+.kit-status[data-state="saving"] svg { color: var(--kit-accent); animation: kitSpin .8s linear infinite; }
+.kit-status[data-state="paused"] svg, .kit-status[data-state="local"] svg { color: var(--kit-warn); }
+.kit-status[data-state="error"] svg { color: var(--kit-error); }
+@keyframes kitSpin { to { transform: rotate(360deg); } }
+
+.kit-bar button:disabled { opacity: .5; cursor: wait; }
