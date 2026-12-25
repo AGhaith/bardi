@@ -4,8 +4,8 @@ window.DECKS = [
     file: 'decks/welcome.html',
     title: 'Welcome to Bardi',
     session: 'Demo',
-    about: 'What an agent can build here: a woven cover, moving type, towers to scale, a solar eclipse, live code, 3D layers and a camera move.',
-    slides: 8,
+    about: 'What an agent can build here: a name blown in by sand, a woven cover, a city from dawn to fireworks, a solar eclipse, 3D layers and 5,000 years in one line.',
+    slides: 9,
     date: '2026-12-26',
   },
   {

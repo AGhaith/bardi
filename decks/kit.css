@@ -9,8 +9,8 @@
   --kit-line: #3a3a35;
   --kit-fg: #fdfcf9;
   --kit-muted: #b0afa5;
-  --kit-accent: #beeb5a; /* text, lines, outlines */
-  --kit-fill: #beeb5a;   /* filled controls, with --kit-ink text */
+  --kit-accent: #ebbe70; /* text, lines, outlines */
+  --kit-fill: #ebbe70;   /* filled controls, with --kit-ink text */
   --kit-ink: #191917;
   --kit-hover: #ffffff10;
   --kit-shadow: #000;
@@ -28,7 +28,7 @@
   --kit-line: #dad7cb;
   --kit-fg: #191917;
   --kit-muted: #5f5e55;
-  --kit-accent: #486608;
+  --kit-accent: #80560f;
   --kit-hover: #1919170f;
   --kit-shadow: #4a463840;
   --kit-warn: #8a5b00;
@@ -150,7 +150,7 @@
 .kit-box [data-h="e"] { right: -4px; }
 
 /* box select */
-.kit-marquee { display: none; position: fixed; z-index: 19; pointer-events: none; border: 1px solid var(--kit-accent); background: #beeb5a14; border-radius: 2px; }
+.kit-marquee { display: none; position: fixed; z-index: 19; pointer-events: none; border: 1px solid var(--kit-accent); background: #ebbe7014; border-radius: 2px; }
 
 /* alignment guides */
 .kit-guide { display: none; position: fixed; z-index: 19; pointer-events: none; background: var(--kit-accent); opacity: .45; }

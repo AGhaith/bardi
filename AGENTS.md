@@ -84,7 +84,7 @@ In code, escape `<`, `>` and `&`. Colour it with spans: `.k` keyword, `.s` strin
 
 ## Motion
 
-Animation is the main reason people use Bardi, so give every deck at least one moment built for its subject: a diagram that draws itself, a chart that counts up, a process that plays out. `welcome.html` has eight to learn from.
+Animation is the main reason people use Bardi, so give every deck at least one moment built for its subject: a diagram that draws itself, a chart that counts up, a process that plays out. `welcome.html` has nine to learn from.
 
 - Put `data-a` on a block to animate it in, and `style="--i:N"` to set its turn. Higher numbers arrive later.
 - Animate one idea per slide, and make the motion explain something. Do not animate every word.

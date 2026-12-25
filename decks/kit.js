@@ -274,7 +274,7 @@
       anims.forEach(a => { a.cancel(); a.play(); });
       // ponytail: looping effects stop wherever they are when the replay ends
       const end = Math.max(0, ...anims.map(a => a.effect.getComputedTiming().endTime).filter(Number.isFinite));
-      playTimer = setTimeout(() => body.classList.remove('kit-play'), Math.min(end, 6000) + 200);
+      playTimer = setTimeout(() => body.classList.remove('kit-play'), Math.min(end, 16000) + 200);
     });
   };
 
