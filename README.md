@@ -7,16 +7,20 @@
 
 <p align="center">Tell your coding agent about your talk. Present the slides it builds.</p>
 
+<p align="center"><a href="https://aghaith.github.io/bardi/decks/welcome.html"><b>Watch the live demo</b></a></p>
+
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/editor-dark.jpg">
-    <img src="docs/editor-light.jpg" alt="The Bardi editor: tools on the left, the current slide in the middle, all slides in a strip below" width="860">
-  </picture>
+  <a href="https://aghaith.github.io/bardi/decks/welcome.html">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/social.png">
+      <img src="docs/demo.gif" alt="Two slides from the Welcome deck. Wind-blown sand builds the word Bardi, then one line draws 5,000 years of the page, from papyrus to a chat prompt." width="720">
+    </picture>
+  </a>
 </p>
 
 Bardi is a repo you clone and hand to an agent such as Claude Code, Codex or Antigravity. The agent reads [AGENTS.md](AGENTS.md), which explains how decks are built, and writes yours as plain HTML. You present it in the browser and fix the details by hand in the built-in editor.
 
-Slides are real web pages, so anything a browser can animate, a slide can: diagrams that draw themselves, numbers that count up, a solar eclipse that plays out behind your heading. Open the **Welcome** deck to see nine examples, most with the kind of prompt you would use to ask for it.
+Slides are real web pages, so anything a browser can animate, a slide can: diagrams that draw themselves, numbers that count up, a solar eclipse that plays out behind your heading. Open the [**Welcome** deck](https://aghaith.github.io/bardi/decks/welcome.html) to see nine examples, most with the kind of prompt you would use to ask for it.
 
 *Bardi* (بردي) is Arabic for papyrus.
 
@@ -43,6 +47,13 @@ On Windows, double-click `start.bat` instead.
 
 ## Presenting and editing
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/editor-dark.jpg">
+    <img src="docs/editor-light.jpg" alt="The Bardi editor: tools on the left, the current slide in the middle, all slides in a strip below" width="860">
+  </picture>
+</p>
+
 A deck opens in edit mode. Click to select, drag to move, double-click to change text. Changes save into the deck's file as you make them.
 
 | Key | Action |
@@ -63,8 +74,9 @@ A deck opens in edit mode. Click to select, drag to move, double-click to change
 
 ## Good to know
 
-- Slides are built for laptops and projectors. There is no phone layout.
+- Slides are built for laptops and projectors. There is no phone layout: a phone shows the whole slide, small, and you tap to move on.
 - The server only listens on your own computer.
+- To put your decks online, host the repo on any static site, such as GitHub Pages. Visitors get them ready to watch, and their edits stay in their own browser.
 - Your decks live in `decks/`. If they are private, keep them in a private copy of this repo.
 
 ## Contributing
