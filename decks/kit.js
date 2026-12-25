@@ -919,7 +919,7 @@
       tx.onerror = () => reject(tx.error);
     };
   });
-  let file = null, saveTimer = null;
+  let file = null, saveTimer = null, conflict = false;
   const status = side.querySelector('.kit-status');
   const saveLabel = side.querySelector('.kit-save span');
   const STATES = {
@@ -928,27 +928,45 @@
     saved: [I.check, 'All changes saved', ''],
     paused: [I.dot, 'Auto-save paused', 'Click Save to file to resume.'],
     error: [I.warn, 'Could not save', ''],
+    conflict: [I.warn, 'Changed outside this tab', 'Saving is off to protect that version. Reloading drops what you changed here since the last save.'],
   };
   const setSave = (state, note = '') => {
     const [ic, label, help] = STATES[state];
     status.dataset.state = state;
     status.innerHTML = `${icon(ic)}<span><b>${label}</b>${note || help ? `<small>${note || help}</small>` : ''}</span>`;
-    saveLabel.textContent = served || file ? 'Save now' : 'Save to file';
+    saveLabel.textContent = conflict ? 'Reload deck' : served || file ? 'Save now' : 'Save to file';
   };
   // opened through serve.py: the server writes this very file, no dialog needed
   const served = location.protocol.startsWith('http');
+  const forgetDraft = () => { try { localStorage.removeItem(KEY); } catch {} };
+  // the version of the file this tab has open; the server refuses a save made from any other
+  // shortcut: read just after the page loads, so an edit in those few milliseconds is missed; send it with the page if that ever happens
+  let opened = served ? fetch(location.pathname, { method: 'HEAD' }).then(res => res.headers.get('ETag')).catch(() => null) : null;
+  const put = async version => {
+    if (conflict) return version;
+    setSave('saving');
+    const sent = last;
+    try {
+      const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body: serialize() });
+      if (res.status === 412) {
+        conflict = true;
+        forgetDraft(); // or a reload would bring this tab's older copy back
+        setSave('conflict');
+        toast('This deck was changed outside this tab. Saving is off here.');
+        return version;
+      }
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      if (last === sent) forgetDraft(); // the file has it now
+      setSave('saved', `to ${fileName}`);
+      return res.headers.get('ETag');
+    } catch (err) {
+      setSave('error', `${err.message}. Is serve.py still running?`);
+      return version;
+    }
+  };
   const write = async () => {
     clearTimeout(saveTimer);
-    if (served) {
-      setSave('saving');
-      try {
-        const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html' }, body: serialize() });
-        if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-        return setSave('saved', `to ${fileName}`);
-      } catch (err) {
-        return setSave('error', `${err.message}. Is serve.py still running?`);
-      }
-    }
+    if (served) return opened = opened.then(put); // one at a time: each save needs the version the one before it made
     if (!file) return setSave('local');
     try {
       if (await file.queryPermission({ mode: 'readwrite' }) !== 'granted'
@@ -965,6 +983,7 @@
     }
   };
   onPersist = () => {
+    if (conflict) return forgetDraft();
     if (!served && !file) return setSave('local');
     setSave('saving');
     clearTimeout(saveTimer);
@@ -972,6 +991,7 @@
   };
   // Save button: link a file the first time, then save straight into it
   async function save() {
+    if (conflict) return location.reload();
     stopTyping();
     if (!served && !file) {
       if (!window.showSaveFilePicker) {

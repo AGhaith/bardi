@@ -6,7 +6,7 @@ You are in a repo of HTML slide decks. Each deck is one file in `decks/`. There 
 
 1. Make sure you know the audience, the length, and the one thing people should remember. If the request does not say and you cannot reasonably infer it, ask once, briefly.
 2. Read [decks/blocks.html](decks/blocks.html) for the layout blocks, and [decks/welcome.html](decks/welcome.html) for how far animation can go. Copy their patterns.
-3. Ask the user to close any open browser tab of a deck you are about to edit. An open tab can autosave its older version over your changes.
+3. After editing a deck, tell the user to reload any open tab of it. That tab refuses to save until it is reloaded. Before you edit, read the file again: the user may have changed it in the editor.
 
 ## Create a deck
 
