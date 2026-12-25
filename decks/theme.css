@@ -8,16 +8,16 @@
     --fg: #fdfcf9;
     --muted: #b9b8af;
     --comment: #a09f95;
-    --accent: #beeb5a;      /* text and lines */
-    --accent-fill: #beeb5a; /* filled areas, with --on-accent text */
+    --accent: #ebbe70;      /* text and lines */
+    --accent-fill: #ebbe70; /* filled areas, with --on-accent text */
     --on-accent: #191917;
-    --accent-2: #ecd39c;
+    --accent-2: #8fd0c3;
     --warn: #ffa08c;
-    --hit: #33401a;
+    --hit: #43351a;
     --shadow: #000c;
     --letterbox: #000;
     --glow-1: #2c2c28;
-    --glow-2: #beeb5a0f;
+    --glow-2: #ebbe700f;
     --glow-3: #242421;
     --ease: cubic-bezier(.16, 1, .3, 1);
     --ease-io: cubic-bezier(0.77, 0, 0.175, 1);
@@ -34,14 +34,14 @@
     --fg: #191917;
     --muted: #55544c;
     --comment: #66655c;
-    --accent: #486608;
-    --accent-2: #7a5310;
+    --accent: #80560f;
+    --accent-2: #17645a;
     --warn: #a8341c;
-    --hit: #def2ac;
+    --hit: #f9e4b9;
     --shadow: #4a46382e;
     --letterbox: #e6e3d8;
     --glow-1: #f3f0e4;
-    --glow-2: #beeb5a38;
+    --glow-2: #ebbe7038;
     --glow-3: #f6f2e6;
   }
   * { box-sizing: border-box; margin: 0; }
@@ -94,7 +94,7 @@
   p { max-width: 62ch; color: var(--muted); text-wrap: pretty; }
   .lead { font-size: 34px; color: var(--fg); }
   .hl { color: var(--accent); }
-  /* lime text is unreadable on a light page, so headings get a marker stroke instead */
+  /* sand text is unreadable on a light page, so headings get a marker stroke instead */
   [data-theme="light"] :is(h1, h2) .hl { color: var(--fg); background: linear-gradient(transparent 58%, var(--accent-fill) 58% 92%, transparent 92%); }
   .hl-2 { color: var(--accent-2); }
   code, .mono { font-family: var(--mono); font-size: .9em; }

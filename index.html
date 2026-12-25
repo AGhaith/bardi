@@ -13,9 +13,9 @@
     --line: #3a3a35;
     --fg: #fdfcf9;
     --muted: #b0afa5;
-    --accent: #beeb5a;
+    --accent: #ebbe70;
     --shadow: #000;
-    --glow-1: #beeb5a0f;
+    --glow-1: #ebbe700f;
     --glow-2: #2a2a26;
     --ease: cubic-bezier(0.23, 1, 0.32, 1);
   }
@@ -25,9 +25,9 @@
     --line: #dad7cb;
     --fg: #191917;
     --muted: #5f5e55;
-    --accent: #486608;
+    --accent: #80560f;
     --shadow: #4a463859;
-    --glow-1: #beeb5a38;
+    --glow-1: #ebbe7038;
     --glow-2: #f3f0e4;
   }
   * { box-sizing: border-box; margin: 0; }
@@ -36,10 +36,10 @@
     font: 400 1rem/1.55 "Bricolage Grotesque", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased; overflow-x: hidden;
   }
-  ::selection { background: #beeb5a; color: #191917; }
+  ::selection { background: #ebbe70; color: #191917; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
-  /* slow navy and lime glows */
+  /* slow glows */
   .glow { position: fixed; inset: -20%; pointer-events: none; z-index: 0; }
   .glow i { position: absolute; width: 65vmax; height: 65vmax; border-radius: 50%; }
   .glow i:nth-child(1) { left: 50%; top: -20%; background: radial-gradient(circle, var(--glow-1) 0%, transparent 60%); animation: driftA 26s ease-in-out infinite alternate; }
