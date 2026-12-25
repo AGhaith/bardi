@@ -46,6 +46,15 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 
+// phones and tablets have no arrow keys: tap to go on, tap the left quarter to go back
+let down = null;
+addEventListener('pointerdown', e => { down = e; });
+addEventListener('pointerup', e => {
+  if (e.pointerType !== 'touch' || !down || document.body.classList.contains('kit-edit')) return;
+  if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 12 || !e.target.closest?.('.stage')) return;
+  show(i + (e.clientX < innerWidth / 4 ? -1 : 1));
+});
+
 show((parseInt(location.hash.slice(1), 10) || 1) - 1);
 
 // long code lines shrink to fit their panel instead of being cut off

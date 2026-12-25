@@ -43,6 +43,8 @@ Slides live in `.stage`, a fixed 1920 by 1080 box. `fitStage()` in `deck.js` sca
 
 **Saving.** When a deck is opened through `serve.py`, a change is saved 0.8 seconds later by sending the whole page back with `PUT`. The save names the version of the file the tab opened (`ETag` and `If-Match`). If an agent or another tab has changed the file since, the server refuses it with a 412 and the editor offers to reload the deck. When a file is opened directly, the editor asks once for a file to save to, or offers a download if the browser does not support that.
 
+**On a website.** On any address other than `localhost` or `127.0.0.1`, a deck opens in present mode and never sends a `PUT`. Visitors can still press `E` to try the editor; their changes stay in their browser.
+
 **Drafts.** Each change is also kept in `localStorage` until it is saved to the file through `serve.py`, under a key that includes the deck's `deck-version`. Raising that number discards old drafts, which is why it must change whenever a deck is edited outside the editor.
 
 **What gets saved.** `serialize()` removes what the editor adds: its own `kit-` elements and classes, `is-active`, `is-past`, `data-kit`, `contenteditable`, `data-theme`, and styles set on the page, the background and the progress bar. Anything else a script adds to the page is saved into the deck. If you add something at runtime, remove it there.

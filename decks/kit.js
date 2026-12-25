@@ -191,13 +191,13 @@
   ov.hidden = true;
   body.append(bar, side, marquee, guideX, guideY, ...gaps, box, ov);
 
-  const toast = msg => {
+  const toast = (msg, ms = 2400) => {
     const t = document.createElement('div');
     t.className = 'kit-toast';
     t.setAttribute('role', 'status');
     t.textContent = msg;
     body.append(t);
-    setTimeout(() => t.remove(), 2400);
+    setTimeout(() => t.remove(), ms);
   };
 
   // ---------- selection ----------
@@ -248,7 +248,7 @@
   };
   const editDeck = async () => {
     closeOverview();
-    if (!document.fullscreenElement) return;
+    if (!document.fullscreenElement) return setMode('edit');
     try {
       await document.exitFullscreen();
     } catch (err) {
@@ -937,7 +937,8 @@
     saveLabel.textContent = conflict ? 'Reload deck' : served || file ? 'Save now' : 'Save to file';
   };
   // opened through serve.py: the server writes this very file, no dialog needed
-  const served = location.protocol.startsWith('http');
+  const web = location.protocol.startsWith('http');
+  const served = web && ['127.0.0.1', 'localhost'].includes(location.hostname);
   const forgetDraft = () => { try { localStorage.removeItem(KEY); } catch {} };
   // the version of the file this tab has open; the server refuses a save made from any other
   // shortcut: read just after the page loads, so an edit in those few milliseconds is missed; send it with the page if that ever happens
@@ -1022,5 +1023,7 @@
   }
 
   addEventListener('pointermove', wake);
-  setMode(document.fullscreenElement ? 'present' : 'edit');
+  const online = web && !served; // on a website people come to watch, not to edit
+  setMode(document.fullscreenElement || online ? 'present' : 'edit');
+  if (online) toast(matchMedia('(pointer: coarse)').matches ? 'Tap for the next slide. Tap the left edge to go back.' : 'Press → for the next slide, E to edit, F for full screen.', 6000);
 })();
