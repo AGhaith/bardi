@@ -143,7 +143,7 @@ app/ui/             The window: app.js (panel and chat), agents.js (reads what t
 app/tests/          Tests of the window's scripts.
 ```
 
-**The deck is in a frame from another origin** (`http://127.0.0.1:8767`), so a script in a deck cannot reach the app. They talk only through `postMessage`, in `theme.js`. Set `BARDI_HOME` to use another folder while testing.
+**The deck is in a frame from another origin** (`http://127.0.0.1:8767`), so a script in a deck cannot reach the app. They talk only through `postMessage`, in `theme.js`: the page says what is on screen and which theme it has, the app asks it to reload or to switch the theme. Set `BARDI_HOME` to use another folder while testing.
 
 **Chat.** Each message starts the agent's own command line tool once, and later messages continue its session. `agents.rs` gives every agent the same limits: it may read and change files in the library, but not outside it. `agents.js` turns their three output formats into the same few events. To add an agent, add its arguments in `arguments()`, its reader and name in `agents.js`, and a case in `agents.test.mjs`. If someone switches agents in the middle of a chat, the new one is sent what it missed.
 

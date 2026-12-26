@@ -159,7 +159,7 @@
   const bar = document.createElement('div');
   bar.className = 'kit-bar';
   bar.innerHTML = `
-    <a href="../index.html" title="All presentations (M)" aria-label="All presentations">${icon(I.grid)}</a>
+    <a href="../index.html" title="All decks (M)" aria-label="All decks">${icon(I.grid)}</a>
     <button data-act="slides" title="All slides (O)" aria-label="All slides">${icon(I.slides)}</button>
     <button data-act="presenter" title="Presenter view (S)" aria-label="Open presenter view">${icon(I.screens)}</button>
     <button data-act="theme" title="Light or dark (D)" aria-label="Switch between light and dark">${icon(I.theme)}</button>
@@ -170,7 +170,7 @@
   const side = document.createElement('aside');
   side.className = 'kit-side';
   side.innerHTML = `
-    <a class="kit-back" href="../index.html">${icon(I.grid)}Presentations</a>
+    <a class="kit-back" href="../index.html">${icon(I.grid)}Decks</a>
     <div class="kit-seg">
       <button data-mode="present" title="Present full screen (P)">${icon(I.present)}Present</button>
       <button data-mode="edit" title="Edit (E)">${icon(I.edit)}Edit</button>
@@ -993,7 +993,7 @@
       script.removeAttribute('defer');
     }
   };
-  const presentationKeys = e => {
+  const fullscreenKeys = e => {
     if (e.ctrlKey || e.metaKey || e.altKey || !['f', 'p'].includes(e.key.toLowerCase())) return;
     e.preventDefault();
     const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -1011,7 +1011,7 @@
       image.setAttribute('src', await embeddedURL(image.getAttribute('src'), document.baseURI, assets));
     }
     const fullscreen = doc.createElement('script');
-    fullscreen.textContent = `document.addEventListener('keydown', ${presentationKeys});`;
+    fullscreen.textContent = `document.addEventListener('keydown', ${fullscreenKeys});`;
     doc.body.append(fullscreen);
     doc.querySelector('#cur').textContent = '01';
     doc.querySelector('#tot').textContent = String(doc.querySelectorAll('.stage > .slide').length).padStart(2, '0');
@@ -1027,7 +1027,7 @@
     try {
       const html = await portableHTML();
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-      const link = Object.assign(document.createElement('a'), { href: url, download: fileName.replace(/\.html$/i, '') + '-presentation.html' });
+      const link = Object.assign(document.createElement('a'), { href: url, download: fileName.replace(/\.html$/i, '') + '-deck.html' });
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       toast('HTML exported. Send the downloaded file.');
@@ -1142,7 +1142,7 @@
         return toast('Downloaded. Replace the original file with it.');
       }
       try {
-        file = await showSaveFilePicker({ suggestedName: fileName, types: [{ description: 'Presentation', accept: { 'text/html': ['.html'] } }] });
+        file = await showSaveFilePicker({ suggestedName: fileName, types: [{ description: 'Deck', accept: { 'text/html': ['.html'] } }] });
       } catch (err) {
         if (err.name !== 'AbortError') setSave('error', err.message);
         return;

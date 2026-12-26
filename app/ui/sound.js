@@ -59,7 +59,7 @@ let ctx = null, out = null, rest = 0;
 export const muted = () => localStorage.getItem('muted') === '1';
 export const mute = off => localStorage.setItem('muted', off ? '1' : '0');
 export function play(name, n) {
-  if (muted() || document.fullscreenElement) return; // never during a presentation
+  if (muted() || document.fullscreenElement) return; // never while presenting
   try {
     if (!ctx) { ctx = new AudioContext({ latencyHint: 'interactive' }); out = output(ctx); }
     clearTimeout(rest);
