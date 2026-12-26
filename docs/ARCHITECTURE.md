@@ -47,7 +47,7 @@ Slides live in `.stage`, a fixed 1920 by 1080 box. `fitStage()` in `deck.js` sca
 
 **Drafts.** Each change is also kept in `localStorage` until it is saved to the file through `serve.py`, under a key that includes the deck's `deck-version`. Raising that number discards old drafts, which is why it must change whenever a deck is edited outside the editor.
 
-**What gets saved.** `serialize()` removes what the editor adds: its own `kit-` elements and classes, `is-active`, `is-past`, `data-kit`, `contenteditable`, `data-theme`, and styles set on the page, the background and the progress bar. Anything else a script adds to the page is saved into the deck. If you add something at runtime, remove it there.
+**What gets saved.** `deckText()` starts from the file as it was opened and replaces only the slides that changed, so formatting and comments elsewhere survive and a small edit gives a small diff. `clean()` removes what the editor adds to a slide: `is-active`, `is-past`, `kit-sel`, `data-kit` and `contenteditable`. If the slides in the file do not match the slides on the page, `serialize()` writes the whole page instead, without the editor's own elements. If you add a new temporary class or attribute, remove it in both, or it ends up in people's decks.
 
 **Hidden decoration.** `aria-hidden="true"` elements directly inside `body` or `.stage` are treated as background and copied behind each thumbnail.
 

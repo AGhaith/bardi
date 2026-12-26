@@ -56,7 +56,7 @@ Keep this structure and these ids; the scripts depend on them. For a small label
 
 - After any edit by hand, raise `<meta name="deck-version">` by 1. Otherwise the browser may restore an older copy.
 - After adding, removing or reordering slides, update the `Slide N:` numbers in `aria-label`, the `#tot` number, and `slides` in `decks/list.js`.
-- Files saved by the editor look slightly different (`data-a=""`, no blank lines). That is normal; do not reformat them.
+- Slides changed in the editor look slightly different (`data-a=""`). That is normal; do not reformat them.
 
 ## The canvas
 

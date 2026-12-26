@@ -97,7 +97,7 @@
   /* sand text is unreadable on a light page, so headings get a marker stroke instead */
   [data-theme="light"] :is(h1, h2) .hl { color: var(--fg); background: linear-gradient(transparent 58%, var(--accent-fill) 58% 92%, transparent 92%); }
   .hl-2 { color: var(--accent-2); }
-  code, .mono { font-family: var(--mono); font-size: .9em; }
+  code { font-family: var(--mono); font-size: .9em; }
   :not(pre) > code { color: var(--fg); background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: .05em .35em; }
 
   /* staggered entrance; each slide adds its own signature move on top */
@@ -107,7 +107,7 @@
   .is-active :where(h1, h2)[data-a] { animation-name: surface; animation-duration: 1s; }
   @keyframes surface { from { clip-path: inset(100% -.2em -.2em -.2em); transform: translateY(.35em); letter-spacing: .02em; } to { clip-path: inset(-.2em); } }
   /* panels unfold top to bottom */
-  .is-active :where(.term, .table-wrap, .stack, .defn)[data-a] { animation-name: unfold; animation-duration: .9s; }
+  .is-active :where(.term, .table-wrap, .defn)[data-a] { animation-name: unfold; animation-duration: .9s; }
   @keyframes unfold { from { clip-path: inset(0 0 100% 0 round 12px); transform: translateY(8px); opacity: .4; } to { clip-path: inset(0 round 12px); } }
 
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 88px; align-items: start; }
@@ -138,26 +138,19 @@
   .graph text { font: 500 15px var(--mono); fill: var(--muted); opacity: 0; }
   .is-active .graph text { animation: fade .6s var(--ease) both; animation-delay: var(--d, 0s); }
   @keyframes fade { to { opacity: 1; } }
-
-  .title-graph { width: min(100%, 1000px); margin: 0 0 48px -6px; }
-  .title-sub { margin-top: 24px; font-size: 1.3em; }
   .hint { margin-top: 48px; color: var(--muted); font-size: .9em; display: flex; align-items: center; gap: 10px; }
   kbd { font: 500 .85em var(--mono); color: var(--fg); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 2px 8px; background: var(--bg-2); }
 
   .defn { padding-top: 20px; border-top: 1px solid var(--line); }
   .defn .big { font: 700 56px/1.05 var(--display); letter-spacing: -.025em; margin-bottom: 14px; }
   .defn p + .term { margin-top: 24px; }
-
-  .flow-graph { width: 100%; margin: 8px 0 32px; }
   .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 40px; }
   .steps div { border-top: 1px solid var(--line); padding-top: 14px; }
   .steps b { font-family: var(--mono); font-weight: 500; color: var(--accent); }
   .steps p { font-size: .95em; margin-top: 4px; }
 
   .pr { background: var(--panel); border: 1px solid var(--panel-line); border-radius: 14px; padding: 22px 24px; box-shadow: 0 24px 60px -24px var(--shadow); }
-  .pr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 18px; }
   .pill { font: 500 .8em var(--mono); color: var(--on-accent); background: var(--accent-fill); border-radius: 999px; padding: 4px 12px; display: inline-flex; gap: 6px; align-items: center; }
-  .pr-title { font-weight: 600; font-size: 1.1em; }
   .pr ul { list-style: none; padding: 0; display: grid; gap: 4px; }
   .pr li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--panel-line); color: var(--muted); }
   .pr li strong { color: var(--fg); font-weight: 500; }
@@ -184,16 +177,12 @@
   .vs-mid { width: 1px; background: var(--line); }
   .vs h3 { font: 700 46px/1.05 var(--display); letter-spacing: -.025em; margin-bottom: 10px; }
   .vs .term { margin: 18px 0 14px; }
-  .vs .eg { font-size: .9em; color: var(--muted); }
-  .vs .eg b { color: var(--fg); font-weight: 500; }
   .is-active .vs > :first-child { animation: fromL .9s var(--ease) both .15s; }
   .is-active .vs > :last-child { animation: fromR .9s var(--ease) both .3s; }
   .is-active .vs-mid { animation: grow .9s var(--ease) both; transform-origin: top; }
   @keyframes fromL { from { opacity: 0; transform: translateX(-40px); } }
   @keyframes fromR { from { opacity: 0; transform: translateX(40px); } }
   @keyframes grow { from { transform: scaleY(0); } }
-
-  .tree .t-new { color: var(--accent); } .tree .t-mod { color: var(--accent-2); } .tree .t-no { color: var(--warn); }
   .rules { display: grid; gap: 22px; }
   .rules div { border-top: 1px solid var(--line); padding-top: 14px; }
 
@@ -228,14 +217,6 @@
   .is-active tr:not(.hit) td { animation: dim 4.8s var(--ease-io) 2.2s infinite; }
   @keyframes match { 15%, 60% { background: var(--hit); color: var(--fg); box-shadow: inset 0 1px var(--accent), inset 0 -1px var(--accent); } 75%, 100% { background: transparent; } }
   @keyframes dim { 15%, 60% { opacity: .5; } 75%, 100% { opacity: 1; } }
-  .ci { display: inline-grid; margin-left: 10px; }
-  .ci > span { grid-area: 1 / 1; }
-  .ci .run { color: var(--muted); }
-  .ci .ok { color: var(--accent); opacity: 0; }
-  .is-active .ci .run { animation: ciRun 5s ease infinite 2.6s; }
-  .is-active .ci .ok { animation: ciOk 5s ease infinite 2.6s; }
-  @keyframes ciRun { 0%, 55% { opacity: 1; } 60%, 95% { opacity: 0; } }
-  @keyframes ciOk { 0%, 55% { opacity: 0; } 60%, 95% { opacity: 1; } }
   .steps div, .recap li { position: relative; }
   .steps div::before, .recap li::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; }
   .is-active .steps div::before { animation: sweep 7.2s var(--ease) infinite; animation-delay: calc((var(--i) - 6) * 1.2s + 2.4s); }
@@ -254,7 +235,7 @@
   }
 
   /* edit mode: freeze looping effects so you edit a calm slide */
-  .kit-edit tr td, .kit-edit .ci > span, .kit-edit .steps div::before, .kit-edit .recap li::before,
+  .kit-edit tr td, .kit-edit .steps div::before, .kit-edit .recap li::before,
   .kit-edit .graph .ring, .kit-edit .vs-mid::after, .kit-edit .cursor { animation: none !important; }
   .kit-edit .graph .packet { display: none; }
 
@@ -263,15 +244,7 @@
   .verb.post { background: var(--accent-2); }
   .verb.put { background: var(--muted); }
   .verb.del { background: var(--warn); }
-  .pr.api li { grid-template-columns: 72px 1fr; align-items: center; }
-  .stack { display: grid; gap: 18px; }
-  .stack .term + p, .stack p + .term { margin-top: 0; }
   .vs .table-wrap { margin: 18px 0 14px; }
-  .rings { width: min(100%, 420px); margin: 0 auto; display: block; }
-  .rings text { font: 500 15px var(--body); fill: var(--fg); text-anchor: middle; }
   .type > span { display: block; }
   .cols > *, .vs > *, .steps > *, .terms > * { min-width: 0; } /* let code panels shrink; fitCode() scales their text */
-  .wrap-cells td { white-space: normal; }
-  .lanes { width: 100%; overflow: visible; margin: 8px 0 28px; }
-  .lanes .lane-name { font: 600 20px var(--body); fill: var(--fg); }
-  .lanes .lane-ask { font: 500 16px var(--mono); fill: var(--fg); }
+
