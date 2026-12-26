@@ -99,6 +99,10 @@ To release:
 2. Run the **Release** workflow on `main`. It builds, signs and leaves a draft release.
 3. Try the installers, then publish the draft as a normal release. GitHub leaves pre-releases out of "latest", so apps would not see one.
 
+## Deck store
+
+`app/ui/store.js` shows the store and `app/backup/store.js` keeps it. An upload has two files: the page people watch, which runs in the same closed frame as a shared deck, and the deck they download, with its pictures. They are made on the author's computer and could differ, so the keeper sees every piece of code in the download before approving it. A downloaded deck runs next to the person's other decks. `on_navigation` in `main.rs` and the server's policy keep it from sending anything away, but it could still change them.
+
 ## Sharing
 
 The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `app/backup`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep one empty module around the square, or phones stop reading it.

@@ -50,4 +50,8 @@ Its owner could share it again. To stop that, delete their account in Neon.
 
 Updating a service from before sharing? Create the bucket, run the `public.shares` part of `schema.sql`, then deploy.
 
+## Deck store
+
+Run the `public.store` part of `schema.sql`. Then name the person who approves decks: `npx wrangler secret put STORE_KEEPER`, with their id from `neon_auth."user"`. Without it, nobody can approve anything. Your own share address also goes in `frame-src` in `app/tauri.conf.json` and in `may_show` in `app/src/main.rs`.
+
 `npm test` checks the service against a real Postgres engine, with stand-ins for Neon Auth and R2.

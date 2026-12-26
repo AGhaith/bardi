@@ -30,7 +30,7 @@ export function copyName(path, taken) {
 export function listMissing(list, decks) {
   const missing = decks.filter(d => !list.includes(d.path)), end = list.lastIndexOf('];');
   if (!missing.length || end < 0) return list;
-  const entry = d => `  {\n    file: ${JSON.stringify(d.path)},\n    title: ${JSON.stringify(d.title)},\n    session: '',\n    about: '',\n    slides: ${d.slides},\n    date: '${d.date}',\n  },\n`;
+  const entry = d => `  {\n    file: ${JSON.stringify(d.path)},\n    title: ${JSON.stringify(d.title)},\n    session: '',\n    about: ${d.about ? JSON.stringify(d.about) : "''"},\n    slides: ${d.slides},\n    date: '${d.date}',\n  },\n`;
   const before = list.slice(0, end).trimEnd();
   return `${before}${/[[,]$/.test(before) ? '' : ','}\n${missing.map(entry).join('')}${list.slice(end)}`;
 }

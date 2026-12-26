@@ -2,6 +2,7 @@ import { AGENTS, blocks, models, reader } from './agents.js';
 import { startBackup } from './backup.js';
 import { startShare } from './share.js';
 import { mute, muted, play } from './sound.js';
+import { startStore } from './store.js';
 import { startUpdate } from './update.js';
 import { welcome } from './welcome.js';
 
@@ -13,26 +14,37 @@ document.documentElement.classList.toggle('mac', navigator.platform.startsWith('
 // ---------- the deck on screen ----------
 const deck = $('deck'), home = await invoke('server_url'), origin = new URL(home).origin;
 const say = word => deck.contentWindow.postMessage(word, origin);
-let at = { path: '/', slide: 1 }, showing = null; // the open panel
+let at = { path: '/', slide: 1 }, title = 'Bardi', showing = null; // the open panel
+const head = () => { $('title').textContent = store?.open ? 'Deck store' : title; $('share-tab').hidden = !!store?.open || !at.path.startsWith('/decks/'); };
+let store = null;
 addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow || typeof e.data?.bardi !== 'string') return;
   const url = new URL(e.data.bardi, origin);
   at = { path: decodeURIComponent(url.pathname), slide: parseInt(url.hash.slice(1), 10) || 1 };
   const inDeck = at.path.startsWith('/decks/');
-  $('title').textContent = inDeck ? e.data.title : 'Your decks';
-  $('about').hidden = $('share-tab').hidden = !inDeck;
+  title = inDeck ? e.data.title : 'Your decks';
+  $('about').hidden = !inDeck;
+  head();
   if (showing === 'share') { if (inDeck) share.show(at.path.slice(1)); else show('share'); }
   $('about').lastElementChild.textContent = `${at.path.slice(7)}, slide ${at.slide}`;
   document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
 });
 deck.src = home;
 const shown = new Promise(done => deck.addEventListener('load', () => done(invoke('show_window')), { once: true }));
-$('home').onclick = () => { deck.src = home; };
+$('home').onclick = () => { shop(false); deck.src = home; };
 $('folder').onclick = () => invoke('open_folder');
 const drawSound = () => $('sound').setAttribute('aria-pressed', !muted());
 $('sound').onclick = () => { mute(!muted()); drawSound(); play('change', 2); };
 drawSound();
-const openDeck = path => { deck.src = home + path; };
+const openDeck = path => { shop(false); deck.src = home + path; };
+const shop = open => {
+  if (open === !!store?.open) return;
+  if (open) { if (showing === 'share') show('share'); store.show(); } else store.hide();
+  deck.hidden = open;
+  $('store-tab').setAttribute('aria-expanded', open);
+  head();
+};
+$('store-tab').onclick = () => { play('tap'); shop(!store.open); };
 
 // ---------- the panel ----------
 const panel = $('panel');
@@ -301,7 +313,16 @@ const copy = path => new Promise((done, stop) => {
   addEventListener('message', hear);
   say('portable');
 });
-const share = startShare({ account, make, root: $('share'), copy, invoke, play });
+store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck,
+  reference: path => {
+    openDeck(path);
+    if (showing !== 'chat') show('chat');
+    text.value = `Make a new deck about YOUR TOPIC. Use ${path} as the reference for its look and animation, and leave that file as it is.`;
+    grow();
+    text.focus();
+    text.setSelectionRange(22, 32);
+  } });
+const share = startShare({ account, make, root: $('share'), copy, invoke, play, offer: store.offer });
 
 // ---------- the first launch ----------
 if (!localStorage.getItem('welcomed')) {

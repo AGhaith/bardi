@@ -95,6 +95,7 @@ There is no download yet. [Build it yourself](docs/ARCHITECTURE.md#the-desktop-a
 - Slides are built for laptops and projectors. There is no phone layout: a phone shows the whole slide, small, and you tap to move on.
 - The server only listens on your own computer.
 - **Share a deck** from the desktop app: open it, press **Share**, and send the link or show the round code. It opens in any browser, phones too.
+- **The deck store** in the desktop app has decks other people made. Add one to yours, or use it as a reference. To offer your own, open it and press **Share**.
 - **Open decks only from people you trust.** A deck is a web page and can run code. The desktop app stops decks from sending anything to the internet, but one could still change your other decks.
 - To put your decks online, host the repo on any static site, such as GitHub Pages. Visitors get them ready to watch, and their edits stay in their own browser.
 - Your decks live in `decks/`. If they are private, keep them in a private copy of this repo.

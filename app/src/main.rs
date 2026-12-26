@@ -39,6 +39,7 @@ fn main() {
             let opened = AtomicUsize::new(0);
 
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+                .on_navigation(move |url| may_show(url, port)) // a deck must not take the window, and what it knows, to a website
                 .title("Bardi")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(900.0, 600.0)
@@ -98,11 +99,29 @@ fn show_window(window: tauri::WebviewWindow) -> tauri::Result<()> {
     window.set_focus()
 }
 
-/// The browser may be sent to a sign-in page or to the privacy notes, and nowhere else.
+/// The app, the decks on this computer and the decks in the store.
+fn may_show(url: &tauri::Url, port: u16) -> bool {
+    match (url.scheme(), url.host_str().unwrap_or("")) {
+        ("tauri", "localhost") | ("http" | "https", "tauri.localhost") | ("https", "bardi-share.bardi-backup.workers.dev") => true,
+        ("http", "127.0.0.1") => url.port() == Some(port),
+        ("blob" | "data", _) => true, // Export HTML saves a blob
+        _ => url.as_str() == "about:blank" || url.as_str() == "about:srcdoc",
+    }
+}
+
+#[test]
+fn decks_cannot_leave_for_a_website() {
+    let ask = |url: &str| may_show(&url.parse().unwrap(), 4000);
+    for yes in ["tauri://localhost", "http://tauri.localhost/", "http://127.0.0.1:4000/decks/a.html#2", "https://bardi-share.bardi-backup.workers.dev/abc/deck", "about:blank"] { assert!(ask(yes), "{yes}"); }
+    for no in ["https://example.com/?all=decks", "http://127.0.0.1:4001/", "https://bardi-share.bardi-backup.workers.dev.evil.example/", "file:///etc/passwd", "http://localhost:4000/"] { assert!(!ask(no), "{no}"); }
+}
+
+/// The browser may be sent to a sign-in page, the privacy notes or a new report, and nowhere else.
 fn may_open(url: &tauri::Url) -> bool {
     let host = url.host_str().unwrap_or("");
     url.scheme() == "https" && url.username().is_empty() && url.port().is_none()
-        && (host == "accounts.google.com" || host.ends_with(".neon.tech") || url.as_str() == "https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md")
+        && (host == "accounts.google.com" || host.ends_with(".neon.tech") || url.as_str() == "https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md"
+            || host == "github.com" && url.path() == "/AGhaith/bardi/issues/new")
 }
 
 #[tauri::command]
@@ -120,6 +139,7 @@ fn only_sign_in_and_privacy_pages_open_in_the_browser() {
     assert!(ask("https://accounts.google.com/o/oauth2/v2/auth?x=1&y=2"));
     assert!(ask("https://ep-a.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/sign-in/social/init?x=1"));
     assert!(ask("https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md"));
+    assert!(ask("https://github.com/AGhaith/bardi/issues/new?title=x"));
     for no in ["http://accounts.google.com/", "https://accounts.google.com.evil.example/", "https://evilneon.tech/", "https://a@accounts.google.com/", "https://github.com/other", "file:///etc/passwd"] {
         assert!(!ask(no), "{no}");
     }
