@@ -195,7 +195,7 @@ three.js is included; do not load it from the internet. Slide 7 of `blocks.html`
 
 ### Realistic scenes
 
-Slides 1 and 5 of `welcome.html` show how far this goes: a desert, and an eclipse with the real Earth and Moon.
+Slides 1 and 4 of `welcome.html` show how far this goes: a desert, and an eclipse with the real Earth and Moon.
 
 - **Pictures as textures.** Put `<img id="moon-map" src="img/moon.webp" alt="" hidden>` in the slide and call `picture('moon-map')`, which `scene3d` passes in next to `THREE`. The picture then loads and exports with the slide. Use WebP, crop it to the side the camera sees, and keep a slide under 1.5 MB. Pack several grey maps into one file, one above the other.
 - **Use real data where it exists.** NASA's maps of the Earth and Moon are free to use. Only use pictures you have the right to share, and credit them in the README.
