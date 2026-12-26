@@ -147,9 +147,10 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 #store .card { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: start; gap: 2px; width: 100%; height: auto; padding: 0; border-radius: 12px; text-align: left; white-space: normal; }
 #store .card:hover { background: none; } #store .card b { margin-top: 10px; font-size: 16px; font-weight: 600; color: var(--fg); } #store .card span { font-size: 13px; }
 #store .cover { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; transition: border-color .2s; } #store .card:hover .cover { border-color: var(--accent); }
-#store iframe { display: block; width: 100%; height: 100%; border: 0; } #store .cover iframe { pointer-events: none; animation: show .4s; } @keyframes show { from { opacity: 0; } }
+#store iframe { display: block; width: 100%; height: 100%; border: 0; transition: opacity .4s; } #store .cover iframe { pointer-events: none; }
 #store .back { display: flex; justify-content: flex-start; width: 100%; padding: 0; } #store .back:hover { background: none; }
 #store.one > * { max-width: min(1240px, calc((100vh - 330px) * 16 / 9)); } /* the buttons stay on screen */
+#store iframe:not(.loaded) { opacity: 0; }
 #store .stage { margin-top: 12px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
 #store .facts { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 20px 40px; align-items: start; } #store .facts .about { margin-top: 10px; color: var(--fg); max-width: 62ch; }
 #store .get { display: grid; gap: 8px; } #store .get button:not(.link) { height: 38px; width: 100%; } #store .get p { font-size: 13px; }
