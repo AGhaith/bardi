@@ -4,8 +4,8 @@ import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 const APP = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'];
-const BIGGEST = 20 * 1024 * 1024, ROOM = 500 * 1024 * 1024; // one file, one account
-const COOKIE = '__Secure-neon-auth.session_token';
+const BIGGEST = 20 * 1024 * 1024, ROOM = 100 * 1024 * 1024; // one file, one account
+const COOKIE = '__Secure-neon-auth.session_token', CHALLENGE = '__Secure-neon-auth.session_challenge';
 const PATH = /^decks\/(list\.js|(?!\.)[^/\\:\0]+\.html|img\/(?!\.)[^/\\:\0]+\.(png|jpe?g|gif|webp|svg))$/i;
 
 const json = (data, status = 200) => Response.json(data, { status });
@@ -15,13 +15,16 @@ export function backup({ sql, keys, auth, bucket, attempts, later }) {
   const issuer = new URL(auth).origin;
 
   // ---------- account ----------
-  const ask = (request, path, { session, ...init } = {}) => fetch(auth + path, {
+  const ask = (request, path, { session, cookie = session && `${COOKIE}=${session}`, ...init } = {}) => fetch(auth + path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', Origin: new URL(request.url).origin, ...(session && { Cookie: `${COOKIE}=${session}` }) },
+    headers: { 'Content-Type': 'application/json', Origin: new URL(request.url).origin, ...(cookie && { Cookie: cookie }) },
   });
-  const sessionOf = response => response.headers.getSetCookie().map(c => c.split(';')[0]).find(c => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
+  const cookieOf = (response, name) => response.headers.getSetCookie().map(c => c.split(';')[0]).find(c => c.startsWith(name + '='))?.slice(name.length + 1);
+  const sessionOf = response => cookieOf(response, COOKIE);
+  const tooOften = async request => (await attempts.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' })).success ? null : no(429, 'Too many tries. Wait a minute, then try again.');
   const enter = async (request, path) => {
-    if (!(await attempts.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' })).success) return no(429, 'Too many tries. Wait a minute, then try again.');
+    const wait = await tooOften(request);
+    if (wait) return wait;
     const { email, password } = await request.json().catch(() => ({}));
     if (typeof email !== 'string' || typeof password !== 'string') return no(400, 'Enter an email and a password.');
     const answer = await ask(request, path, { method: 'POST', body: JSON.stringify({ email, password, ...(path.startsWith('/sign-up') && { name: email.split('@')[0] }) }) });
@@ -29,6 +32,30 @@ export function backup({ sql, keys, auth, bucket, attempts, later }) {
     if (!answer.ok) return no(answer.status, data?.message || 'The account service did not answer.');
     const session = sessionOf(answer);
     return json(session ? { session, email: data.user.email, id: data.user.id } : { confirm: true });
+  };
+  // Google: the app keeps `challenge` and opens `url` in the browser. The browser comes back with only the other half,
+  // so a sign-in link sent to somebody else, or a stolen return address, is worth nothing without the app that asked.
+  const googleStart = async request => {
+    const wait = await tooOften(request);
+    if (wait) return wait;
+    const { port } = await request.json().catch(() => ({})), { origin } = new URL(request.url);
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) return no(400, 'Which app is asking?');
+    const back = `${origin}/google/done?port=${port}`;
+    const answer = await ask(request, '/sign-in/social', { method: 'POST', body: JSON.stringify({ provider: 'google', callbackURL: back, errorCallbackURL: back, disableRedirect: true }) });
+    const { url } = await answer.json().catch(() => null) || {}, challenge = cookieOf(answer, CHALLENGE);
+    return answer.ok && url && challenge ? json({ url, challenge }) : no(502, 'Google sign-in is not available right now.');
+  };
+  const googleDone = params => {
+    const port = Number(params.get('port')), verifier = params.get('neon_auth_session_verifier') || '', why = params.get('error') || '';
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) return no(400, 'Which app is asking?');
+    return new Response(null, { status: 302, headers: { Location: `http://127.0.0.1:${port}/signed-in?verifier=${encodeURIComponent(verifier)}&error=${encodeURIComponent(why)}`, 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } });
+  };
+  const googleFinish = async request => {
+    const { challenge, verifier } = await request.json().catch(() => ({}));
+    if (![challenge, verifier].every(v => typeof v === 'string' && /^[\w.%+/=-]+$/.test(v))) return no(400, 'Google did not finish the sign-in. Please try again.');
+    const answer = await ask(request, `/get-session?neon_auth_session_verifier=${encodeURIComponent(verifier)}`, { cookie: `${CHALLENGE}=${challenge}` });
+    const data = await answer.json().catch(() => null), session = sessionOf(answer);
+    return answer.ok && session && data?.user ? json({ session, email: data.user.email, id: data.user.id }) : no(401, 'Google did not finish the sign-in. Please try again.');
   };
   const token = async request => {
     const session = request.headers.get('X-Session') || '';
@@ -43,15 +70,25 @@ export function backup({ sql, keys, auth, bucket, attempts, later }) {
     return json({});
   };
 
+  // the account goes last: if a step fails, the person is still signed in and can try again
+  const remove = async owner => {
+    for (let found; (found = await bucket.list({ prefix: `${owner}/` })).objects.length;) await bucket.delete(found.objects.map(o => o.key));
+    await sql`delete from public.files where owner = ${owner}`;
+    await sql`delete from neon_auth."user" where id = ${owner}`; // its sessions and Google link go with it
+    return json({});
+  };
+
   // ---------- files ----------
   const save = async (request, owner, path) => {
-    const rev = Number(request.headers.get('If-Match')), length = Number(request.headers.get('Content-Length'));
+    const rev = Number(request.headers.get('If-Match')), length = Number(request.headers.get('Content-Length')), mark = request.headers.get('X-Mark');
     if (!Number.isSafeInteger(rev) || rev < 0) return no(400, 'Which version does this replace?');
+    if (mark && !/^[0-9a-f]{1,32}$/.test(mark)) return no(400, 'That mark is not valid.');
     if (!(length <= BIGGEST)) return no(413, 'That file is larger than 20 MB.');
     const body = await request.arrayBuffer();
     if (body.byteLength > BIGGEST) return no(413, 'That file is larger than 20 MB.');
-    const [{ used }] = await sql`select coalesce(sum(size), 0)::bigint as used from public.files where owner = ${owner} and path <> ${path}`;
-    if (Number(used) + body.byteLength > ROOM) return no(413, 'Your backup is full (500 MB).');
+    const [{ used, known }] = await sql`select coalesce(sum(size), 0)::bigint as used, exists(select from neon_auth."user" where id = ${owner}) as known from public.files where owner = ${owner} and path <> ${path}`;
+    if (!known) return no(401, 'This account was deleted.'); // another computer may hold a pass for a few more minutes
+    if (Number(used) + body.byteLength > ROOM) return no(413, 'Your backup is full (100 MB).');
     // every upload gets its own name, so a save that loses the race below cannot damage the winner's file
     const object = `${owner}/${crypto.randomUUID()}`;
     await bucket.put(object, body);
@@ -59,9 +96,9 @@ export function backup({ sql, keys, auth, bucket, attempts, later }) {
     try {
       [row] = rev
         ? await sql`with old as (select object from public.files where owner = ${owner} and path = ${path} and rev = ${rev} for update)
-            update public.files f set object = ${object}, size = ${body.byteLength}, rev = f.rev + 1, updated_at = now() from old
+            update public.files f set object = ${object}, size = ${body.byteLength}, mark = ${mark}, rev = f.rev + 1, updated_at = now() from old
             where f.owner = ${owner} and f.path = ${path} and f.rev = ${rev} returning f.rev, old.object as old`
-        : await sql`insert into public.files (owner, path, object, size) values (${owner}, ${path}, ${object}, ${body.byteLength}) on conflict do nothing returning rev, null as old`;
+        : await sql`insert into public.files (owner, path, object, size, mark) values (${owner}, ${path}, ${object}, ${body.byteLength}, ${mark}) on conflict do nothing returning rev, null as old`;
     } catch (why) {
       later(bucket.delete(object));
       throw why;
@@ -80,14 +117,18 @@ export function backup({ sql, keys, auth, bucket, attempts, later }) {
     const { pathname, searchParams } = new URL(request.url), route = `${request.method} ${pathname}`;
     if (route === 'POST /sign-in') return enter(request, '/sign-in/email');
     if (route === 'POST /sign-up') return enter(request, '/sign-up/email');
+    if (route === 'POST /google/start') return googleStart(request);
+    if (route === 'GET /google/done') return googleDone(searchParams);
+    if (route === 'POST /google/finish') return googleFinish(request);
     if (route === 'POST /token') return token(request);
     if (route === 'POST /sign-out') return leave(request);
-    if (!['/files', '/file'].includes(pathname)) return no(404, 'Nothing here.');
+    if (!['/files', '/file', '/delete'].includes(pathname)) return no(404, 'Nothing here.');
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '')?.[1] || '';
     const owner = await jwtVerify(bearer, keys, { algorithms: ['EdDSA'], issuer, audience: issuer, requiredClaims: ['sub', 'exp'] })
       .then(t => t.payload.role === 'authenticated' && t.payload.sub, why => { if (why.code === 'ERR_JWKS_TIMEOUT') throw why; });
     if (!owner) return no(401, 'Please sign in again.');
-    if (route === 'GET /files') return json((await sql`select path, rev from public.files where owner = ${owner} order by path`).map(f => ({ path: f.path, rev: Number(f.rev) })));
+    if (route === 'GET /files') return json((await sql`select path, rev, mark from public.files where owner = ${owner} order by path`).map(f => ({ path: f.path, rev: Number(f.rev), mark: f.mark })));
+    if (route === 'POST /delete') return remove(owner);
     const path = searchParams.get('path') || '';
     if (!PATH.test(path)) return no(400, 'That is not a deck file.');
     if (route === 'GET /file') return send(owner, path);
@@ -100,7 +141,7 @@ let keys; // the public keys are the same for every request, and jose refreshes 
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin');
-    const cors = { Vary: 'Origin', ...(APP.includes(origin) && { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, X-Session', 'Access-Control-Max-Age': '86400' }) };
+    const cors = { Vary: 'Origin', ...(APP.includes(origin) && { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, X-Mark, X-Session', 'Access-Control-Max-Age': '86400' }) };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const auth = env.NEON_AUTH_BASE_URL.replace(/\/$/, '');
     keys ||= createRemoteJWKSet(new URL(auth + '/.well-known/jwks.json'));

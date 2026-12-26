@@ -7,7 +7,7 @@ mod server;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tauri::webview::NewWindowResponse;
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 pub struct Library(pub PathBuf);
 struct Port(u16);
@@ -25,7 +25,11 @@ fn main() {
                 .map(PathBuf::from)
                 .unwrap_or(app.path().home_dir()?.join("Bardi"));
             library::prepare(&app.path().resource_dir()?.join("library"), &root)?;
-            let port = server::start(root.clone())?;
+            let handle = app.handle().clone();
+            let port = server::start(root.clone(), move |query| {
+                let _ = handle.emit_to("main", "signed-in", query);
+                if let Some(window) = handle.get_webview_window("main") { let _ = window.set_focus(); }
+            })?;
             app.manage(Port(port));
             app.manage(Library(root));
             let handle = app.handle().clone();
@@ -55,6 +59,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             server_url,
             show_window,
+            open_page,
             library::open_folder,
             library::list_files,
             library::read_file,
@@ -84,6 +89,33 @@ fn main() {
 fn show_window(window: tauri::WebviewWindow) -> tauri::Result<()> {
     window.show()?;
     window.set_focus()
+}
+
+/// The browser may be sent to a sign-in page or to the privacy notes, and nowhere else.
+fn may_open(url: &tauri::Url) -> bool {
+    let host = url.host_str().unwrap_or("");
+    url.scheme() == "https" && url.username().is_empty() && url.port().is_none()
+        && (host == "accounts.google.com" || host.ends_with(".neon.tech") || url.as_str() == "https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md")
+}
+
+#[tauri::command]
+fn open_page(url: tauri::Url) -> Result<(), String> {
+    if !may_open(&url) { return Err("That page is not one Bardi opens.".into()) }
+    let mut open = if cfg!(target_os = "macos") { std::process::Command::new("open") }
+        else if cfg!(windows) { let mut c = std::process::Command::new("rundll32"); c.arg("url.dll,FileProtocolHandler"); c }
+        else { std::process::Command::new("xdg-open") };
+    open.arg(url.as_str()).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[test]
+fn only_sign_in_and_privacy_pages_open_in_the_browser() {
+    let ask = |url: &str| may_open(&url.parse().unwrap());
+    assert!(ask("https://accounts.google.com/o/oauth2/v2/auth?x=1&y=2"));
+    assert!(ask("https://ep-a.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/sign-in/social/init?x=1"));
+    assert!(ask("https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md"));
+    for no in ["http://accounts.google.com/", "https://accounts.google.com.evil.example/", "https://evilneon.tech/", "https://a@accounts.google.com/", "https://github.com/other", "file:///etc/passwd"] {
+        assert!(!ask(no), "{no}");
+    }
 }
 
 fn is_presenter(url: &tauri::Url, port: u16) -> bool {

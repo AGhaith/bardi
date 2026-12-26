@@ -105,7 +105,7 @@ app/src/main.rs     Starts everything and opens the window.
 app/src/server.rs   serve.py again, in Rust, with the same four protections.
 app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates never replace a deck.
 app/src/agents.rs   Runs Claude Code, Codex or the Antigravity CLI for the chat.
-app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), backup.js, sync.js, sound.js (made in code, no audio files).
+app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), welcome.js (first launch), backup.js (account and backup), sync.js, pack.js (makes uploads smaller), sound.js (made in code, no audio files).
 app/backup/         The backup service: a Cloudflare Worker, Neon and R2.
 ```
 
@@ -115,6 +115,8 @@ app/backup/         The backup service: a Cloudflare Worker, Neon and R2.
 
 **Undo.** Before each message `library.rs` copies the decks to `.history/` in the library and keeps the last 30 copies. Undo puts the changed files back, after making another copy, so it can be undone too.
 
-**Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup.
+**Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup. `pack.js` compresses decks and shrinks large pictures in the uploaded copy only. A fingerprint of the original goes with it, so the smaller copy is not taken for a different picture.
 
-Tests: `cargo test`, `node ui/agents.test.mjs` and `node ui/sync.test.mjs`, all in `app/`.
+**Google sign-in.** The app asks the service to start, keeps a secret half called `challenge`, and opens Google's page in the browser. Google returns through the service to `http://127.0.0.1:<port>/signed-in` with the other half. `server.rs` passes that to the window, and only both halves together give a session. To see the welcome screens again, remove `welcomed` from the app's local storage.
+
+Tests: `cargo test`, `node ui/agents.test.mjs`, `node ui/sync.test.mjs` and `node ui/pack.test.mjs`, all in `app/`. `npm test` in `app/backup/` checks the service.

@@ -6,14 +6,14 @@ use tiny_http::{Header, Method, Request, Response, Server};
 const PORT: u16 = 8767;
 static SAVING: Mutex<()> = Mutex::new(());
 
-pub fn start(root: PathBuf) -> io::Result<u16> {
+pub fn start(root: PathBuf, signed_in: impl Fn(&str) + Send + Sync + 'static) -> io::Result<u16> {
     let server = Server::http(("127.0.0.1", PORT)).or_else(|_| Server::http(("127.0.0.1", 0))).map_err(io::Error::other)?;
     let port = server.server_addr().to_ip().ok_or_else(|| io::Error::other("no address"))?.port();
-    let server = std::sync::Arc::new(server);
+    let (server, signed_in) = (std::sync::Arc::new(server), std::sync::Arc::new(signed_in));
     for _ in 0..4 {
-        let (server, root) = (server.clone(), root.clone());
+        let (server, root, signed_in) = (server.clone(), root.clone(), signed_in.clone());
         thread::spawn(move || while let Ok(request) = server.recv() {
-            let _ = answer(request, &root, port);
+            let _ = answer(request, &root, port, &*signed_in);
         });
     }
     Ok(port)
@@ -79,12 +79,19 @@ fn mime(file: &Path) -> &'static str {
     }
 }
 
-fn answer(mut request: Request, root: &Path, port: u16) -> io::Result<()> {
+/// What the browser shows once Google sends the person back. The app decides whether the sign-in was real.
+const SIGNED_IN: &str = r#"<!doctype html><html lang="en"><meta charset="utf-8"><title>Bardi</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;font:400 18px/1.5 system-ui,sans-serif;background:light-dark(#fdfcf9,#151513);color:light-dark(#191917,#fdfcf9)}h1{font-size:40px;line-height:1.1;margin:0 0 8px}p{margin:0}</style><h1>Back to Bardi</h1><p>You can close this tab. The app takes it from here.</p></html>"#;
+
+fn answer(mut request: Request, root: &Path, port: u16, signed_in: &dyn Fn(&str)) -> io::Result<()> {
     let fail = |request: Request, code: u16, why: &str| request.respond(Response::from_string(why).with_status_code(code));
     // a website that points its own domain at 127.0.0.1 must not be able to read or write decks
     let hosts = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
     if !asked(&request, "Host").is_some_and(|h| hosts.iter().any(|ok| ok == h)) {
         return fail(request, 403, "Open Bardi through the app");
+    }
+    if let (Method::Get, Some(query)) = (request.method(), request.url().strip_prefix("/signed-in?")) {
+        signed_in(query);
+        return request.respond(Response::from_string(SIGNED_IN).with_header(header("Content-Type", "text/html; charset=utf-8")).with_header(header("Cache-Control", "no-store")));
     }
     let Some(file) = resolve(root, request.url()) else { return fail(request, 404, "Not found") };
     match request.method() {
@@ -150,7 +157,9 @@ mod tests {
         fs::write(root.join("decks/a b.html"), "one").unwrap();
         fs::write(root.join("decks/kit.js"), "kit").unwrap();
         fs::write(root.join(".secret"), "no").unwrap();
-        let port = start(root.clone()).unwrap();
+        let (tell, told) = std::sync::mpsc::channel();
+        let tell = Mutex::new(tell);
+        let port = start(root.clone(), move |query| tell.lock().unwrap().send(query.to_string()).unwrap()).unwrap();
         let send = |method: &str, path: &str, host: &str, extra: &str, body: &str| ask(port, &format!(
             "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nContent-Length: {}\r\n{extra}\r\n{body}", body.len()));
         let me = format!("127.0.0.1:{port}");
@@ -160,6 +169,10 @@ mod tests {
         for path in ["/.secret", "/../Cargo.toml", "/%2e%2e/Cargo.toml", "/decks/none.html"] {
             assert!(send("GET", path, &me, "", "").starts_with("HTTP/1.1 404"), "{path}");
         }
+        assert!(send("GET", "/signed-in?verifier=x", "evil.example", "", "").starts_with("HTTP/1.1 403"));
+        assert!(told.try_recv().is_err());
+        assert!(send("GET", "/signed-in?verifier=x", &me, "", "").starts_with("HTTP/1.1 200"));
+        assert_eq!(told.recv().unwrap(), "verifier=x");
         let page = send("GET", "/decks/a%20b.html", &me, "", "");
         let version = page.lines().find_map(|l| l.strip_prefix("ETag: ")).unwrap().to_string();
         assert!(send("PUT", "/decks/a%20b.html", &me, "If-Match: \"old\"\r\n", "two").starts_with("HTTP/1.1 412"));

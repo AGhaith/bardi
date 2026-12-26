@@ -1,8 +1,9 @@
 import { AGENTS, blocks, models, reader } from './agents.js';
 import { startBackup } from './backup.js';
 import { mute, muted, play } from './sound.js';
+import { welcome } from './welcome.js';
 
-const { invoke, Channel } = window.__TAURI__.core;
+const { invoke, Channel } = window.__TAURI__.core, { listen } = window.__TAURI__.event;
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 document.documentElement.classList.toggle('mac', navigator.platform.startsWith('Mac'));
@@ -275,4 +276,14 @@ $('fresh').onclick = () => { if (busy) return; chat.turns = []; chat.sessions = 
 draw();
 label();
 
-startBackup({ invoke, make, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
+const privacy = () => invoke('open_page', { url: 'https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md' });
+const account = startBackup({ invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
+
+// ---------- the first launch ----------
+if (!localStorage.getItem('welcomed')) {
+  const behind = [document.querySelector('header'), document.querySelector('main')];
+  behind.forEach(el => { el.inert = true; });
+  welcome({ make, privacy, google: account.google, turnOn: account.turnOn, tick: () => play('tap'),
+    email: () => { if (showing !== 'backup') show('backup'); $('backup').querySelector('input')?.focus(); },
+    done: () => { localStorage.setItem('welcomed', '1'); behind.forEach(el => { el.inert = false; }); play('done'); } });
+}
