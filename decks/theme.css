@@ -270,6 +270,31 @@
     .graph .packet { display: none; }
   }
 
+  /* charts: one value in the accent colour, the rest quiet. Every bar and point that matters carries its number. */
+  .bars { list-style: none; padding: 0; margin-top: 64px; display: grid; gap: 28px; }
+  .bars li { display: grid; grid-template-columns: 260px calc((100% - 520px) * var(--v) / var(--max)) auto; align-items: center; gap: 28px; }
+  .bars span { font-size: 36px; }
+  .bars i { height: 72px; border-radius: 0 8px 8px 0; background: color-mix(in oklab, var(--bg), var(--fg) 48%); }
+  .bars b { font: 600 44px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bars .hit i { background: var(--accent); }
+  .is-active .bars i { animation: fill-up 1s var(--ease) calc(var(--i, 0) * 120ms + .5s) backwards; }
+  .is-active .bars b { animation: arrive .5s var(--ease) calc(var(--i, 0) * 120ms + 1.1s) backwards; }
+  @keyframes fill-up { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes arrive { from { opacity: 0; } }
+  .trend { position: relative; height: 520px; margin: 72px 90px 96px 0; border-bottom: 2px solid color-mix(in oklab, var(--bg), var(--fg) 48%); }
+  .trend svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .trend path { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .trend i { position: absolute; left: 0; right: 0; top: calc(var(--y) * 1%); border-top: 1px solid var(--line); padding-top: 8px; font: 400 24px/1 var(--mono); color: var(--muted); }
+  .trend b { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); transform: translate(-50%, calc(-100% - 28px)); font: 600 36px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .trend b.below { transform: translate(-50%, 28px); }
+  .trend b::before { content: ''; position: absolute; left: 50%; bottom: -28px; width: 22px; height: 22px; margin: 0 0 -11px -11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px var(--bg); }
+  .trend b.below::before { bottom: auto; top: -39px; margin-bottom: 0; }
+  .trend span { position: absolute; top: calc(100% + 20px); left: calc(var(--x) * 1%); transform: translateX(-50%); font: 400 26px/1 var(--mono); color: var(--muted); }
+  .is-active .trend svg { animation: draw-on 1.8s var(--ease-io) .5s backwards; }
+  .is-active .trend b { animation: arrive .5s var(--ease) calc(var(--x) * 14ms + .8s) backwards; }
+  @keyframes draw-on { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
+  .source { margin-top: 48px; font-size: 26px; color: var(--muted); }
+
   /* edit mode: freeze looping effects so you edit a calm slide */
   :is(.kit-edit, .kit-embed) :is(tr td, .steps div::before, .recap li::before, .graph .ring, .vs-mid::after, .cursor) { animation: none !important; }
   .kit-edit .graph .packet { display: none; }

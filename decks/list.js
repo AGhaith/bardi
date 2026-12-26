@@ -20,8 +20,8 @@ window.DECKS = [
     file: 'decks/blocks.html',
     title: 'Building blocks',
     session: 'Reference',
-    about: 'The ready-made layouts: steps, code panels, tables, comparisons, 3D, morphs and summaries. Copy from here when you build a deck.',
-    slides: 10,
+    about: 'The ready-made layouts: steps, code panels, tables, comparisons, charts, 3D, morphs and summaries. Copy from here when you build a deck.',
+    slides: 12,
     date: '2026-12-26',
   },
 ];

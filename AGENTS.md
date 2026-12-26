@@ -75,6 +75,8 @@ Every slide is exactly 1920 by 1080 pixels and is scaled to fit the screen. Size
 | Code or terminal | `.term` with `.term-bar` (`<i></i><i></i><i></i><span>name</span>`), then `<pre>` |
 | Table | `.table-wrap` around a `table`; give each body `tr` a `style="--i:N"` |
 | Highlighted table row | `tr.hit` lights up while the other rows dim |
+| Bar chart | `ul.bars` with `--max`; each `li` has `--v` (its value) and holds `<span>name</span><i></i><b>value</b>`, see [Charts](#charts) |
+| Line chart | `figure.trend`, see [Charts](#charts) |
 | Real 3D | `canvas` with `data-scene`, see [3D](#3d) |
 | The same thing on two slides | `data-morph="name"` on both, see [Morph](#morph) |
 | Diagram | `svg.graph`: `path` with `pathLength="1"`, `circle`, `text`, each with `--d` as its delay |
@@ -113,6 +115,18 @@ Rules for every animation:
 - Do not use `.slide` in a deck's own selectors for anything thumbnails need. Thumbnails are copies without that class. Add a class of your own to the `section` instead, such as `class="slide tall"`, and use `.tall`.
 - Prefer animating `transform`, `opacity`, `clip-path` and `stroke-dashoffset`; they stay smooth.
 - For reveals or effects, use CSS keyed to `.is-active`. Scripts must not leave attributes, classes or elements on a slide, because the editor saves them into the file.
+
+## Charts
+
+Slides 10 and 11 of `blocks.html` are examples. Both charts are plain HTML and draw themselves when the slide opens.
+
+- **Say the finding in the heading**, and mark it in the chart with `.hit`. Everything else stays quiet.
+- Use bars to compare things, sorted by size, seven at most. Use a line for change over time. For a single number, write it large instead.
+- **Bars start at zero.** Set `--max` to the largest value. The widths follow from `--v`, so the drawing cannot disagree with the data.
+- In `figure.trend`, positions run from 0 to 100, left to right and top to bottom. Work them out from the data for the `path`, for each labelled point (`<b style="--x:47;--y:11">`), for the grid lines (`<i style="--y:33">`) and for the dates (`<span style="--x:47">`). Label two or three points, not all of them. A label sits above its point; add `.below` for a low point.
+- One scale per chart. Never put two different units on one chart.
+- Give the `figure` a `role="img"` and an `aria-label` that says what it shows. Put the source in `<p class="source">`.
+- **Never invent numbers.** If you have no data, ask for it. If the user wants placeholders, write "Example data" in the source line.
 
 ## Morph
 

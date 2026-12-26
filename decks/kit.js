@@ -28,7 +28,7 @@
   addEventListener('popstate', e => { if (e.state?.kit === 'guard') location.replace('../index.html'); });
 
   const LOOKS = ['', 'broadsheet', 'blueprint', 'glacier', 'fig']; // their colours are in theme.css
-  const SEL = 'h1,h2,h3,p,li,.big,.term,.pr,.table-wrap,.graph,.steps>div,.terms>div,.why>div,.rules>div,.vs>div:not(.vs-mid),.recap li,.kit-text';
+  const SEL = 'h1,h2,h3,p,li,.big,.term,.pr,.table-wrap,.graph,.trend,.steps>div,.terms>div,.why>div,.rules>div,.vs>div:not(.vs-mid),.recap li,.kit-text';
   const SNAP = 6; // px
   const version = document.querySelector('meta[name="deck-version"]')?.content || '1';
   // a saved snapshot is tied to the deck version; bump deck-version when a deck's source changes
