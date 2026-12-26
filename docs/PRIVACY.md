@@ -19,6 +19,10 @@ The copies are private to your account. They are not end-to-end encrypted, which
 
 Accounts are stored with [Neon](https://neon.com/privacy-policy) in Frankfurt. Files are stored with [Cloudflare](https://www.cloudflare.com/privacypolicy/). Cloudflare also sees your network address when the app talks to our server.
 
+## Updates
+
+The desktop app asks GitHub for the newest version when it starts and every six hours. GitHub sees your network address and nothing about you or your decks.
+
 ## If you share a deck
 
 Sharing puts a copy of that one deck on our server, without your notes. Anyone who has the link can open it, so do not share private material. Your name and email are not shown. **Stop sharing** deletes the copy and turns the link off. People who watch a deck do not need an account. Cloudflare sees their network address, as with any website.

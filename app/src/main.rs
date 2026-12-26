@@ -3,6 +3,7 @@
 mod agents;
 mod library;
 mod server;
+mod update;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -19,7 +20,9 @@ fn server_url(port: tauri::State<Port>) -> String {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(agents::Running::default())
+        .manage(update::Found::default())
         .setup(|app| {
             let root = std::env::var_os("BARDI_HOME")
                 .map(PathBuf::from)
@@ -71,7 +74,10 @@ fn main() {
             agents::agent_login,
             agents::agent_models,
             agents::chat,
-            agents::chat_stop
+            agents::chat_stop,
+            update::find_update,
+            update::download_update,
+            update::install_update
         ])
         .build(tauri::generate_context!())
         .expect("Bardi could not start")

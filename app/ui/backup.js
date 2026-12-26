@@ -9,7 +9,7 @@ const LIST = 'decks/list.js';
 const load = name => { try { return JSON.parse(localStorage.getItem(name)); } catch { return null; } };
 const keep = (name, value) => value ? localStorage.setItem(name, JSON.stringify(value)) : localStorage.removeItem(name);
 
-export function startBackup({ invoke, listen, port, make, privacy, root, dot, onPulled }) {
+export function startBackup({ updates, invoke, listen, port, make, privacy, root, dot, onPulled }) {
   let service = load('service') || SERVICE, user = load('user'), running = null, message = '', apart = [], pass = null;
 
   // ---------- account ----------
@@ -144,6 +144,7 @@ export function startBackup({ invoke, listen, port, make, privacy, root, dot, on
         draw();
       }));
     const notes = make('button', { className: 'link', textContent: 'Read the privacy notes', onclick: privacy });
+    const version = make('button', { className: 'link', textContent: 'Check for updates', onclick: updates });
     const problem = p('', 'error');
     problem.setAttribute('role', 'alert');
     if (!user) return root.replaceChildren(h('You are a guest'), p('Your decks stay on this computer. Sign in only if you want Bardi to keep a copy, or to open your decks on another computer.'), ...(message ? [p(message, 'error')] : []),
@@ -156,7 +157,7 @@ export function startBackup({ invoke, listen, port, make, privacy, root, dot, on
         try { await google(); } catch (why) { if (why) problem.textContent = why.message || String(why); }
         delete own.dataset.waiting;
         own.textContent = 'Continue with Google';
-      } }), problem, notes);
+      } }), problem, make('div', { className: 'foot' }, notes, version));
     const on = user.backup !== false;
     const leave = make('button', { textContent: 'Sign out', onclick: async () => {
       await fetch(service + '/sign-out', { method: 'POST', headers: { 'X-Session': user.session } }).catch(() => {});
@@ -187,7 +188,7 @@ export function startBackup({ invoke, listen, port, make, privacy, root, dot, on
         delete known[f.path];
         keep(memory, known);
         backUp();
-      } }))))] : []), make('div', { className: 'foot' }, notes, erase));
+      } }))))] : []), make('div', { className: 'foot' }, notes, version, erase));
   }
   draw();
   backUp();

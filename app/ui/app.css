@@ -29,7 +29,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #sound .off, #sound[aria-pressed="false"] .waves { display: none; }
 #sound[aria-pressed="false"] .off { display: inline; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
-.dot.good { background: var(--good); } .dot.warn { background: var(--warn); }
+.dot.new { background: var(--accent); } .dot.good { background: var(--good); } .dot.warn { background: var(--warn); }
 .dot.busy { background: var(--accent); animation: pulse 1s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: .3; } }
 
@@ -110,22 +110,28 @@ body:not(.typed, .busy) #send { background: var(--raised); color: var(--muted); 
 #models small { margin-left: auto; font-weight: 400; }
 #models [aria-selected="true"] { color: var(--accent); font-weight: 600; }
 
-:is(#backup, #share) { padding: 22px 18px; gap: 14px; overflow-y: auto; }
-:is(#backup, #share) h2 { font-size: 22px; line-height: 1.15; letter-spacing: -.02em; }
-:is(#backup, #share) p { color: var(--muted); }
-:is(#backup, #share) form { padding: 0; display: grid; gap: 12px; }
-:is(#backup, #share) label { display: grid; gap: 5px; font-weight: 500; }
-:is(#backup, #share) input { height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); user-select: text; -webkit-user-select: text; width: 100%; }
-:is(#backup, #share) .row { display: flex; gap: 6px; flex-wrap: wrap; }
-:is(#backup, #share) ul { list-style: none; padding: 0; display: grid; }
-:is(#backup, #share) li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
-:is(#backup, #share) li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:is(#backup, #share, #update) { padding: 22px 18px; gap: 14px; overflow-y: auto; }
+:is(#backup, #share, #update) h2 { font-size: 22px; line-height: 1.15; letter-spacing: -.02em; }
+:is(#backup, #share, #update) p { color: var(--muted); }
+:is(#backup, #share, #update) form { padding: 0; display: grid; gap: 12px; }
+:is(#backup, #share, #update) label { display: grid; gap: 5px; font-weight: 500; }
+:is(#backup, #share, #update) input { height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); user-select: text; -webkit-user-select: text; width: 100%; }
+:is(#backup, #share, #update) .row { display: flex; gap: 6px; flex-wrap: wrap; }
+:is(#backup, #share, #update) ul { list-style: none; padding: 0; display: grid; }
+:is(#backup, #share, #update) li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+:is(#backup, #share, #update) li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
 .code { animation: arrive .4s var(--ease); max-width: 300px; width: 100%; margin: 2px auto 4px; }
 .code svg { display: block; width: 100%; height: auto; stroke: none; } /* the icons' outline would make it unreadable */
 #share input { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: -.03em; text-overflow: ellipsis; flex-shrink: 0; }
+
+#update .body { display: grid; gap: 8px; } #update .main { min-height: 38px; }
+#update .body ul { padding-left: 18px; list-style: disc; } #update .body li { display: list-item; padding: 3px 0; border: 0; }
+progress { appearance: none; -webkit-appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); accent-color: var(--accent); }
+progress::-webkit-progress-bar { background: var(--line); } progress::-webkit-progress-value { background: var(--accent); border-radius: 4px; transition: width .2s linear; }
+progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 
 .google { height: 42px; background: #fff; color: #1f1f1f; border: 1px solid #747775; font-weight: 600; }
 .google:hover { background: #f2f2f0; color: #1f1f1f; }
@@ -134,10 +140,10 @@ body:not(.typed, .busy) #send { background: var(--raised); color: var(--muted); 
 .link:hover { background: none; text-decoration-color: currentColor; }
 .danger { background: var(--warn); color: var(--bg); font-weight: 600; }
 .danger:hover { background: var(--fg); color: var(--bg); }
-:is(#backup, #share) .foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
-:is(#backup, #share) .erase { display: grid; gap: 10px; }
-:is(#backup, #share) .error { color: var(--warn); }
-:is(#backup, #share) .error:empty, #welcome .error:empty { display: none; }
+:is(#backup, #share, #update) .foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+:is(#backup, #share, #update) .erase { display: grid; gap: 10px; }
+:is(#backup, #share, #update) .error { color: var(--warn); }
+:is(#backup, #share, #update) .error:empty, #welcome .error:empty { display: none; }
 
 /* the first launch: one desert, from dawn to night. It looks the same in both themes. */
 #welcome { --ink: #1f1710; --fg: #fbf3e6; --muted: #d6c8b4; --line: rgb(255 232 200 / .2); --raised: #2a221b; --surface: rgb(255 236 208 / .12); --warn: #ffb5a0; --accent: #ebbe70; --wide: max(100vw, 160vh); --far: calc(100% - var(--wide) * .268); position: fixed; inset: 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: center; gap: clamp(28px, 4.5vw, 76px); padding: 52px clamp(36px, 5.5vw, 92px) 11vh; background: #f3dfc6; color: var(--ink); overflow: hidden auto; scrollbar-width: none; clip-path: circle(150vmax at 50% 50%); }
