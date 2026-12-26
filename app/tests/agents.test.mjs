@@ -11,6 +11,7 @@ assert.deepEqual(play('claude', 'not json', 'null',
   { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't' }] } },
   { type: 'result', is_error: true, result: 'Limit reached' }),
 [{ session: 's' }, { text: 'Hi', key: 1 }, { doing: 'Changing a.html' }, { used: ['decks/a.html'] }, { doing: 'Thinking' }, { failed: 'Limit reached' }]);
+assert.deepEqual(play('claude', { type: 'result', is_error: true, errors: ['No conversation found with session ID: x'] }), [{ failed: 'No conversation found with session ID: x' }]);
 
 assert.deepEqual(play('codex',
   { type: 'thread.started', thread_id: 't' }, { type: 'turn.started' },

@@ -34,7 +34,7 @@ const claude = () => {
       for (const part of e.message.content) if (part.type === 'tool_use') { open.set(part.id, decksIn(part.input)); out.push({ doing: doing(part.name, part.input) }); }
     } else if (e.type === 'user' && Array.isArray(e.message?.content)) {
       for (const part of e.message.content) if (open.has(part.tool_use_id)) out.push({ used: open.get(part.tool_use_id) }, { doing: 'Thinking' });
-    } else if (e.type === 'result' && e.is_error) out.push({ failed: e.result || 'Claude could not finish.' });
+    } else if (e.type === 'result' && e.is_error) out.push({ failed: e.result || e.errors?.[0] || 'Claude could not finish.' });
     return out;
   };
 };

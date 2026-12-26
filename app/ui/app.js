@@ -237,8 +237,7 @@ async function ask(message) {
     }
     before = now;
   }).catch(() => {});
-  const events = new Channel();
-  events.onmessage = line => {
+  const hear = line => {
     for (const e of read(line)) {
       if (e.session) session = e.session;
       if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); wait.children[1].textContent = 'Writing'; if (!queued) { queued = true; requestAnimationFrame(paint); } }
@@ -247,14 +246,24 @@ async function ask(message) {
       if (e.failed) turn.failed = e.failed;
     }
   };
-  let prompt = message;
+  let where = '';
   if (at.path.startsWith('/decks/')) {
     say('where');
     await new Promise(r => setTimeout(r, 60));
-    prompt = `[The user has ${at.path.slice(1)} open on slide ${at.slide}.]\n\n${prompt}`;
+    where = `[The user has ${at.path.slice(1)} open on slide ${at.slide}.]\n\n`;
   }
-  if (missed.length) prompt = `[Earlier in this chat:\n${missed.map(t => `${t.who === 'you' ? 'User' : 'Bardi'}: ${t.text}`).join('\n').slice(-8000)}]\n\n${prompt}`;
-  const mended = await invoke('chat', { agent, model: chat.model[agent] || null, session: session || null, prompt, events }).catch(why => { turn.failed ||= String(why); });
+  const pass = earlier => {
+    const events = Object.assign(new Channel(), { onmessage: hear }); // a channel serves one call only
+    const told = earlier.length ? `[Earlier in this chat:\n${earlier.map(t => `${t.who === 'you' ? 'User' : 'Bardi'}: ${t.text}`).join('\n').slice(-8000)}]\n\n` : '';
+    return invoke('chat', { agent, model: chat.model[agent] || null, session: session || null, prompt: told + where + message, events }).catch(why => { turn.failed ||= String(why); });
+  };
+  let mended = await pass(missed);
+  // agents delete old conversations: start a new one and tell it what was said
+  if (thread && !stopped && !parts.size && /\bno (conversation|session|thread|rollout) found\b|\b(conversation|session|thread) not found\b/i.test(turn.failed)) {
+    delete turn.failed;
+    session = null;
+    mended = await pass(chat.turns.slice(0, -1));
+  }
   if (mended?.length) { turn.mended = true; say('reload'); }
   await compare();
   if (turn.files.length) {
