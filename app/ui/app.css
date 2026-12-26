@@ -160,6 +160,14 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 .offer textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); resize: none; user-select: text; -webkit-user-select: text; }
 #share .agree { grid-template-columns: 16px 1fr; gap: 10px; font-weight: 400; font-size: 13px; color: var(--muted); align-items: start; } #share .agree input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent); }
 
+.join { margin: auto; padding: 26px; width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); color: var(--fg); color-scheme: dark; box-shadow: 0 24px 70px rgb(0 0 0 / .45); }
+[data-theme="light"] .join { color-scheme: light; }
+.join::backdrop { background: rgb(12 10 8 / .62); }
+.join[open] { animation: arrive .35s var(--ease); }
+.join form { display: grid; gap: 16px; padding: 0; } .join h2 { font-size: 22px; line-height: 1.15; letter-spacing: -.02em; }
+.join label { display: block; margin-bottom: 5px; font-weight: 500; } .join form p { font-size: 13px; color: var(--muted); } .join div > p { margin-top: 5px; } .join form .error { color: var(--warn); font-size: 14px; } .join .error:empty { display: none; }
+.join input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); user-select: text; -webkit-user-select: text; } .join input[type="date"] { -webkit-appearance: none; appearance: none; }
+.join .row { display: flex; gap: 8px; margin-top: 2px; } .join .row button { height: 38px; } .join .row .main { flex: 1; } .join .link { justify-self: start; }
 .google { height: 42px; background: #fff; color: #1f1f1f; border: 1px solid #747775; font-weight: 600; }
 .google:hover { background: #f2f2f0; color: #1f1f1f; }
 .google .g { width: 18px; height: 18px; stroke: none; }

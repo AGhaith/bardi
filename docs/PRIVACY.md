@@ -1,6 +1,6 @@
 # Privacy
 
-Bardi does not need your data. It has no ads and no tracking. Nobody sells your data or uses it to train AI.
+You can use Bardi without giving us any data. It has no ads and no tracking. Nobody sells your data or uses it to train AI.
 
 ## As a guest
 
@@ -11,6 +11,7 @@ Your decks, settings and chat history stay on your computer. Bardi does not send
 Signing in is optional, and works with Google only. We never see your Google password. We keep:
 
 - your name, your email address, the link to your Google profile picture, and what Google sends to confirm it is you
+- your full name, a username and your date of birth, which we ask for once after your first sign-in. The date of birth is only for our own statistics. None of the three is shown to other people
 - when you signed in, with the network address and browser details the sign-in service records
 
 **Backup is off until you turn it on.** When it is on, Bardi copies your decks, their pictures and the deck list to our server, up to 100 MB. Large pictures are made smaller in that copy. The files on your computer are not changed.

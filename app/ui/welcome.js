@@ -177,10 +177,10 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done }) {
     const cancel = make('button', { textContent: 'Cancel', hidden: true, onclick: () => google.stop() });
     const guest = button('Continue as a guest', () => { google.stop(); play('tap'); close(); }, 'guest');
     const row = (name, ...words) => make('div', {}, make('dt', { textContent: name }), make('dd', {}, ...words));
-    paint(3, h('Your decks are yours'), p('We do not need your data. No ads, no tracking. We never sell it or train AI with it.', 'say-it'),
+    paint(3, h('Your decks are yours'), p('You can use Bardi without giving us anything. No ads, no tracking. We never sell your data or train AI with it.', 'say-it'),
       make('dl', {},
         row('As a guest', 'Everything Bardi saves stays on this computer. Nothing is sent to us.'),
-        row('Signed in', 'We keep your name, email and Google picture link. Decks are copied to our server only if you turn backup on. You can delete it all at any time.'),
+        row('Signed in', 'We keep your name, username, date of birth, email and Google picture link. Decks are copied to our server only if you turn backup on. You can delete it all at any time.'),
         row('In the chat', 'Your messages go to the assistant you chose, under its own terms.')),
       make('div', { className: 'stack' }, go, cancel, guest), problem,
       make('div', { className: 'small' }, button('Read the privacy notes', privacy)));

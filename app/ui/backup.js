@@ -1,4 +1,5 @@
 // Backs decks up through the small service in service. It holds the keys to Neon and Cloudflare R2; the app only has the person's own session.
+import { join } from './join.js';
 import { mark, pack, unpack } from './pack.js';
 import { copyName, listMissing, plan } from './sync.js';
 
@@ -38,6 +39,11 @@ export function startBackup({ updates, invoke, listen, port, make, privacy, root
     draw();
     return user;
   };
+  const introduce = async (found, about) => {
+    const { token, session } = await (await ask('/token', { method: 'POST', headers: { 'X-Session': found.session } })).json();
+    found.session = session;
+    await ask('/me', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(about) });
+  };
   // Google's page opens in the browser, which then calls this app back on its own address (src/server.rs)
   let back = null;
   listen('signed-in', e => back?.(new URLSearchParams(e.payload)));
@@ -50,7 +56,13 @@ export function startBackup({ updates, invoke, listen, port, make, privacy, root
       const { url, challenge } = await post('google/start', { port });
       if (on) await invoke('open_page', { url });
       const params = await answer;
-      return signIn(await post('google/finish', { challenge, verifier: params.get('verifier') }));
+      const found = await post('google/finish', { challenge, verifier: params.get('verifier') });
+      // an older service does not say `joined`, and has nowhere to keep the answers
+      if (found.joined === false && !await join({ make, name: found.name, privacy, save: about => introduce(found, about) })) {
+        fetch(service + '/sign-out', { method: 'POST', headers: { 'X-Session': found.session } }).catch(() => {});
+        throw null; // cancelled
+      }
+      return signIn(found);
     } catch (why) { throw why instanceof TypeError ? new Error('The server cannot be reached. You can continue as a guest.') : why; }
   };
   google.stop = () => {};

@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { PGlite } from '@electric-sql/pglite';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import share from './share.js';
-import { backup } from './worker.js';
+import { backup, bornOk } from './worker.js';
 
 const db = new PGlite();
 await db.exec('create schema neon_auth; create table neon_auth."user" (id uuid primary key)');
@@ -59,7 +59,7 @@ assert.equal(seen.at(-1)[1], 'https://backup.example');
 assert.equal((await call('POST', '/google/start', { body: '{"port":"8767/evil"}' }))[0], 400);
 assert.deepEqual(await call('GET', '/google/done?port=8767&neon_auth_session_verifier=other'), [302, 'http://127.0.0.1:8767/signed-in?verifier=other&error=']);
 assert.equal((await call('GET', '/google/done?port=80@evil.example&neon_auth_session_verifier=other'))[0], 400);
-assert.deepEqual(await call('POST', '/google/finish', { body: '{"challenge":"half%2E","verifier":"other"}' }), [200, { session: 'abc.def%3D', email: 'ann@example.com', id: ANN }]);
+assert.deepEqual(await call('POST', '/google/finish', { body: '{"challenge":"half%2E","verifier":"other"}' }), [200, { session: 'abc.def%3D', email: 'ann@example.com', id: ANN, name: '', joined: false }]);
 for (const bad of ['{"challenge":"wrong","verifier":"other"}', '{"challenge":"half%2E","verifier":"wrong"}']) assert.equal((await call('POST', '/google/finish', { body: bad }))[0], 401);
 for (const bad of ['{}', '{"challenge":"a; b=c","verifier":"other"}']) assert.equal((await call('POST', '/google/finish', { body: bad }))[0], 400);
 const left = tries;
@@ -71,6 +71,18 @@ tries = left + 99;
 // only a genuine, current token gets in
 for (const bad of ['', 'junk', await sign(ANN, { key: other.privateKey }), await sign(ANN, { iss: 'https://evil.example' }), await sign(ANN, { aud: 'x' }), await sign(ANN, { role: 'anonymous' }), await sign(ANN, { exp: '-1m' })])
   assert.equal((await call('GET', '/files', { token: bad }))[0], 401);
+
+// who somebody is, asked once
+const me = (token, about) => call('PUT', '/me', { token, body: JSON.stringify({ name: 'Ann Lee', username: 'Ann_1', born: '1990-02-28', ...about }) });
+assert.equal((await me('', {}))[0], 401);
+for (const bad of [{ name: ' ' }, { name: 'x'.repeat(81) }, { username: 'ab' }, { username: 'a b c' }, { username: 'ann-lee' }, { username: null }, { born: '2001-02-29' }, { born: '1' }, { born: '1899-01-01' }, { born: '9999-01-01' }]) assert.equal((await me(ann, bad))[0], 400, JSON.stringify(bad));
+assert.deepEqual(await me(ann, {}), [200, {}]);
+assert.deepEqual(await me(bob, { username: 'aNN_1' }), [409, { message: 'That username is taken. Try another one.' }]);
+assert.equal((await me(ann, { name: 'Ann B. Lee' }))[0], 200, 'keeping your own username is fine');
+assert.equal((await me(bob, { username: 'bob' }))[0], 200);
+assert.equal((await call('POST', '/google/finish', { body: '{"challenge":"half%2E","verifier":"other"}' }))[1].joined, true);
+const day = new Date('2026-12-26T12:00:00Z');
+assert.deepEqual(['2019-12-26', '2019-12-27', '2024-02-29'].map(b => bornOk(b, day)), [true, false, false]);
 
 // saving, and refusing to overwrite what this computer has not seen
 assert.deepEqual(await put(ann, 0, 'one'), [200, { rev: 1 }]);
