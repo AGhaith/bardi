@@ -2,6 +2,7 @@ import { AGENTS, blocks, models, reader } from './agents.js';
 import { startBackup } from './backup.js';
 import { startShare } from './share.js';
 import { mute, muted, play } from './sound.js';
+import { startUpdate } from './update.js';
 import { welcome } from './welcome.js';
 
 const { invoke, Channel } = window.__TAURI__.core, { listen } = window.__TAURI__.event;
@@ -37,15 +38,17 @@ const openDeck = path => { deck.src = home + path; };
 const panel = $('panel');
 const show = name => {
   showing = showing === name ? null : name;
-  if (showing) for (const name of ['chat', 'backup', 'share']) $(name).hidden = showing !== name;
+  if (showing) for (const name of ['chat', 'backup', 'share', 'update']) $(name).hidden = showing !== name;
   document.body.classList.toggle('open', !!showing);
   panel.inert = !showing;
-  for (const tab of ['chat', 'backup', 'share']) $(`${tab}-tab`).setAttribute('aria-expanded', showing === tab);
+  for (const tab of ['chat', 'backup', 'share', 'update']) $(`${tab}-tab`).setAttribute('aria-expanded', showing === tab);
   if (showing === 'chat') { $('text').focus({ preventScroll: true }); ready(); }
 };
 $('chat-tab').onclick = () => { play('tap'); show('chat'); };
 $('backup-tab').onclick = () => { play('tap'); show('backup'); };
 $('share-tab').onclick = () => { play('tap'); show('share'); if (showing) share.show(at.path.slice(1)); };
+
+$('update-tab').onclick = () => { play('tap'); show('update'); };
 
 // ---------- chat ----------
 const log = $('log'), text = $('text'), send = $('send');
@@ -281,7 +284,9 @@ draw();
 label();
 
 const privacy = () => invoke('open_page', { url: 'https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md' });
-const account = startBackup({ invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
+const update = startUpdate({ make, root: $('update'), tab: $('update-tab'), write, invoke, Channel, isBusy: () => busy, play });
+const updates = () => { play('tap'); show('update'); update.look(); };
+const account = startBackup({ updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
 
 // ---------- sharing ----------
 // the deck makes its own single-file copy (portableHTML in kit.js), because only its page knows what it uses

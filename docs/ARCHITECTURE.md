@@ -89,6 +89,16 @@ export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 `app/src/chat.md` is what every assistant is told, on top of `AGENTS.md`. Claude Code and Codex get it as instructions, Antigravity with the first message. Its limits are also enforced: `chat` in `agents.rs` reads the app's own files before a message and puts back any that changed, so only decks, the list and pictures can change.
 
+## Updates
+
+`app/src/update.rs` asks GitHub for `latest.json` when the app starts and every six hours. The person decides when to download and when to restart. Only a file signed with the release key is installed; the matching public key is `pubkey` in `app/tauri.conf.json`. Every installed app trusts that one key. Lose it and no installed app can update again, so keep a copy somewhere safe.
+
+To release:
+
+1. Raise `version` in `app/tauri.conf.json` and write what changed in `app/NOTES.md`. People read those notes in the app.
+2. Run the **Release** workflow on `main`. It builds, signs and leaves a draft release.
+3. Try the installers, then publish the draft as a normal release. GitHub leaves pre-releases out of "latest", so apps would not see one.
+
 ## Sharing
 
 The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `app/backup`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep one empty module around the square, or phones stop reading it.
