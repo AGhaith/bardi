@@ -96,6 +96,7 @@ export function startShare({ account, make, root, copy, invoke, play, offer }) {
     /** Shows the panel for a deck. Called when it opens and when another deck comes on screen. */
     show(path) {
       if (path !== deck) { failed = note = ''; deck = path; }
+      if (offered?.path === deck) offered.box.refresh();
       if (account.user() && !links && !busy) load(); else if (!busy) draw();
     },
   };

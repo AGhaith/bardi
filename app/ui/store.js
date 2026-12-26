@@ -16,15 +16,15 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, bytes) => invoke('write_file', bytes, { headers: { path: encodeURIComponent(path) } });
 
-  const loadMine = async () => {
+  const loadMine = async fresh => {
     const user = account.user();
     if (!user) { mine = owner = null; }
-    else if (!mine || owner !== user.id) { mine = await (await account.api('/store/mine')).json(); owner = user.id; }
+    else if (fresh || !mine || owner !== user.id) { mine = await (await account.api('/store/mine')).json(); owner = user.id; }
     dot.hidden = !mine?.waiting.length; // something for the keeper to look at
   };
   const load = async () => {
     failed = '';
-    try { [decks] = await Promise.all([account.open('/store').then(r => r.json()), loadMine().catch(() => {})]); }
+    try { [decks] = await Promise.all([account.open('/store').then(r => r.json()), loadMine(true).catch(() => {})]); }
     catch (why) { failed = plain(why); }
     draw();
   };
@@ -32,6 +32,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   // ---------- pictures of decks: the real first slide, standing still, and only while it is on screen ----------
   const frame = (src, title, still) => {
     const el = make('iframe', { src, title, tabIndex: still ? -1 : 0 });
+    el.addEventListener('load', () => el.classList.add('loaded')); // an empty frame is white
     el.setAttribute('sandbox', 'allow-scripts');
     if (still) el.setAttribute('aria-hidden', 'true');
     return el;
@@ -160,8 +161,10 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
           : [...(now?.declined ? [] : [p('Let everyone browse, download and reuse this deck.')]), go(now ? 'Send it again' : 'Put it in the store'), ...(now ? [out] : [])]),
       ]), ...(wrong ? [problem(wrong)] : []));
     };
+    // an answer can arrive while the app is open, so this runs each time the panel is shown; a form being filled in stays as it is
+    box.refresh = () => loadMine(true).then(() => { if (!form && !word) render(); }, why => { if (!form && !word) { wrong = plain(why); render(); } });
     render();
-    loadMine().then(render, why => { wrong = plain(why); render(); });
+    box.refresh();
     return box;
   };
 
