@@ -130,7 +130,6 @@ body:not(.typed, .busy) #send { background: var(--raised); color: var(--muted); 
 .link:hover { background: none; text-decoration-color: currentColor; }
 .danger { background: var(--warn); color: var(--bg); font-weight: 600; }
 .danger:hover { background: var(--fg); color: var(--bg); }
-#backup .or { font-size: 13px; text-align: center; }
 #backup .foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
 #backup .erase { display: grid; gap: 10px; }
 #backup .error { color: var(--warn); }

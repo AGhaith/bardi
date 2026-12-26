@@ -31,9 +31,7 @@ export function startBackup({ invoke, listen, port, make, privacy, root, dot, on
     return ask(path, { ...init, headers: { ...init.headers, Authorization: `Bearer ${pass.token}` } });
   };
   const post = async (path, body) => (await ask('/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
-  const signIn = async (path, body) => {
-    const data = await post(path, body);
-    if (data.confirm) return null; // a new account that still has to confirm its email
+  const signIn = data => {
     pass = null;
     message = '';
     keep('user', user = { id: data.id, email: data.email, session: data.session, backup: false }); // nothing is uploaded until they turn it on
@@ -52,8 +50,7 @@ export function startBackup({ invoke, listen, port, make, privacy, root, dot, on
       const { url, challenge } = await post('google/start', { port });
       if (on) await invoke('open_page', { url });
       const params = await answer;
-      if (params.get('error') === 'account_not_linked') throw new Error('That email already has a password here. Use your email to sign in.');
-      return await signIn('google/finish', { challenge, verifier: params.get('verifier') });
+      return signIn(await post('google/finish', { challenge, verifier: params.get('verifier') }));
     } catch (why) { throw why instanceof TypeError ? new Error('The server cannot be reached. You can continue as a guest.') : why; }
   };
   google.stop = () => {};
@@ -159,12 +156,7 @@ export function startBackup({ invoke, listen, port, make, privacy, root, dot, on
         try { await google(); } catch (why) { if (why) problem.textContent = why.message || String(why); }
         delete own.dataset.waiting;
         own.textContent = 'Continue with Google';
-      } }), problem, p('or use an email', 'or'),
-      form([field('Email', { name: 'email', type: 'email', autocomplete: 'username' }), field('Password', { name: 'password', type: 'password', minLength: 8, autocomplete: 'current-password' }),
-        make('div', { className: 'row' }, make('button', { className: 'again', textContent: 'Sign in', value: 'sign-in' }), make('button', { textContent: 'Create account', value: 'sign-up' }))],
-      async ({ email, password }, path = 'sign-in') => {
-        if (!await signIn(path, { email, password })) return 'Check your email to confirm the account, then sign in.';
-      }), notes);
+      } }), problem, notes);
     const on = user.backup !== false;
     const leave = make('button', { textContent: 'Sign out', onclick: async () => {
       await fetch(service + '/sign-out', { method: 'POST', headers: { 'X-Session': user.session } }).catch(() => {});

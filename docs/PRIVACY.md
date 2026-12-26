@@ -8,11 +8,10 @@ Your decks, settings and chat history stay on your computer. Bardi does not send
 
 ## If you sign in
 
-Signing in is optional. We keep:
+Signing in is optional, and works with Google only. We never see your Google password. We keep:
 
-- your name and email address, and the link to your Google profile picture if you use Google, and what Google sends to confirm it is you
+- your name, your email address, the link to your Google profile picture, and what Google sends to confirm it is you
 - when you signed in, with the network address and browser details the sign-in service records
-- your password, if you use an email. It is stored scrambled, so we cannot read it.
 
 **Backup is off until you turn it on.** When it is on, Bardi copies your decks, their pictures and the deck list to our server, up to 100 MB. Large pictures are made smaller in that copy. The files on your computer are not changed.
 

@@ -22,17 +22,6 @@ export function backup({ sql, keys, auth, bucket, attempts, later }) {
   const cookieOf = (response, name) => response.headers.getSetCookie().map(c => c.split(';')[0]).find(c => c.startsWith(name + '='))?.slice(name.length + 1);
   const sessionOf = response => cookieOf(response, COOKIE);
   const tooOften = async request => (await attempts.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' })).success ? null : no(429, 'Too many tries. Wait a minute, then try again.');
-  const enter = async (request, path) => {
-    const wait = await tooOften(request);
-    if (wait) return wait;
-    const { email, password } = await request.json().catch(() => ({}));
-    if (typeof email !== 'string' || typeof password !== 'string') return no(400, 'Enter an email and a password.');
-    const answer = await ask(request, path, { method: 'POST', body: JSON.stringify({ email, password, ...(path.startsWith('/sign-up') && { name: email.split('@')[0] }) }) });
-    const data = await answer.json().catch(() => null);
-    if (!answer.ok) return no(answer.status, data?.message || 'The account service did not answer.');
-    const session = sessionOf(answer);
-    return json(session ? { session, email: data.user.email, id: data.user.id } : { confirm: true });
-  };
   // Google: the app keeps `challenge` and opens `url` in the browser. The browser comes back with only the other half,
   // so a sign-in link sent to somebody else, or a stolen return address, is worth nothing without the app that asked.
   const googleStart = async request => {
@@ -115,8 +104,6 @@ export function backup({ sql, keys, auth, bucket, attempts, later }) {
 
   return async request => {
     const { pathname, searchParams } = new URL(request.url), route = `${request.method} ${pathname}`;
-    if (route === 'POST /sign-in') return enter(request, '/sign-in/email');
-    if (route === 'POST /sign-up') return enter(request, '/sign-up/email');
     if (route === 'POST /google/start') return googleStart(request);
     if (route === 'GET /google/done') return googleDone(searchParams);
     if (route === 'POST /google/finish') return googleFinish(request);
