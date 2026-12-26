@@ -1,5 +1,6 @@
 import { AGENTS, blocks, models, reader } from './agents.js';
 import { startBackup } from './backup.js';
+import { mute, muted, play } from './sound.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 const $ = id => document.getElementById(id);
@@ -24,6 +25,9 @@ deck.src = home;
 deck.addEventListener('load', () => invoke('show_window'), { once: true });
 $('home').onclick = () => { deck.src = home; };
 $('folder').onclick = () => invoke('open_folder');
+const drawSound = () => $('sound').setAttribute('aria-pressed', !muted());
+$('sound').onclick = () => { mute(!muted()); drawSound(); play('change', 2); };
+drawSound();
 const openDeck = path => { deck.src = home + path; };
 
 // ---------- the panel ----------
@@ -37,8 +41,8 @@ const show = name => {
   for (const tab of ['chat', 'backup']) $(`${tab}-tab`).setAttribute('aria-expanded', showing === tab);
   if (showing === 'chat') { $('text').focus({ preventScroll: true }); ready(); }
 };
-$('chat-tab').onclick = () => show('chat');
-$('backup-tab').onclick = () => show('backup');
+$('chat-tab').onclick = () => { play('tap'); show('chat'); };
+$('backup-tab').onclick = () => { play('tap'); show('backup'); };
 
 // ---------- chat ----------
 const log = $('log'), text = $('text'), send = $('send');
@@ -95,7 +99,7 @@ const label = () => {
 const option = (on, props, ...kids) => { const el = make('button', { type: 'button', tabIndex: on ? 0 : -1, ...props }, ...kids); return el; };
 const drawMenu = () => {
   $('agents').replaceChildren(...Object.entries(AGENTS).map(([id, a]) => {
-    const on = id === chat.agent, el = option(on, { onclick: () => { chat.agent = id; remember(); label(); drawMenu(); $('agents').querySelector('[aria-checked="true"]').focus(); ready(); loadModels(); } },
+    const on = id === chat.agent, el = option(on, { onclick: () => { play('tap'); chat.agent = id; remember(); label(); drawMenu(); $('agents').querySelector('[aria-checked="true"]').focus(); ready(); loadModels(); } },
       make('b', { textContent: a.name }), make('small', { textContent: { missing: 'Not installed', 'signed-out': 'Not signed in' }[states[id]] || a.maker }));
     el.setAttribute('role', 'radio');
     el.setAttribute('aria-checked', on);
@@ -103,7 +107,7 @@ const drawMenu = () => {
   }));
   const list = lists[chat.agent] || models(chat.agent, ''), chosen = chat.model[chat.agent] || '';
   $('models').replaceChildren(...list.map(m => {
-    const on = m.id === chosen, el = option(on, { onclick: () => { chat.model[chat.agent] = m.id; remember(); label(); closeMenu(); } }, make('span', { textContent: m.name }), ...(m.id ? [] : [make('small', { textContent: `Chosen by ${AGENTS[chat.agent].name}` })]));
+    const on = m.id === chosen, el = option(on, { onclick: () => { play('tap'); chat.model[chat.agent] = m.id; remember(); label(); closeMenu(); } }, make('span', { textContent: m.name }), ...(m.id ? [] : [make('small', { textContent: `Chosen by ${AGENTS[chat.agent].name}` })]));
     el.setAttribute('role', 'option');
     el.setAttribute('aria-selected', on);
     return el;
@@ -175,6 +179,7 @@ async function ask(message) {
   const turn = { who: agent, text: '', files: [] };
   chat.turns.push({ who: 'you', text: message });
   $('fresh').hidden = false;
+  play('send');
   add(you({ text: message }));
   log.scrollTop = log.scrollHeight;
   const el = answer(turn), body = el.querySelector('.body'), wait = make('div', { className: 'wait' }, make('i'), make('span', { textContent: 'Thinking' }), make('time'));
@@ -182,13 +187,14 @@ async function ask(message) {
   add(el);
   const start = Date.now(), clock = setInterval(() => { const s = Math.round((Date.now() - start) / 1000); if (s > 4) wait.lastChild.textContent = s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; }, 1000);
   const parts = new Map(), named = new Set();
-  let queued = false, before = await stamps(), session = thread?.id, checking = Promise.resolve();
+  let edits = 0, queued = false, before = await stamps(), session = thread?.id, checking = Promise.resolve();
   const paint = () => { queued = false; const stay = pinned(); write(body, turn.text = [...parts.values()].join('\n\n')); if (stay) log.scrollTop = log.scrollHeight; };
   // an agent names a deck when it reads one too, so only a changed file counts
   const compare = () => checking = checking.then(async () => {
     const now = await stamps();
     for (const file of named) if (now.has(file) && now.get(file) !== before.get(file)) {
       if (!turn.files.includes(file)) turn.files.push(file);
+      play('change', edits++);
       if (at.path === '/' + file) say('reload'); // the change appears as soon as it is written
     }
     before = now;
@@ -217,6 +223,7 @@ async function ask(message) {
   wait.remove();
   if (stopped) { turn.stopped = true; delete turn.failed; }
   else if (!turn.text && !turn.failed) turn.failed = `${name} stopped without an answer.`;
+  play(turn.stopped ? 'stop' : turn.failed ? 'fail' : 'done');
   const stay = pinned();
   finish(el, turn);
   if (turn.failed && !turn.files.length) el.append(make('button', { className: 'again', textContent: 'Try again', onclick: () => { if (busy) return; chat.turns.splice(-2); draw(); submit(message); } }));

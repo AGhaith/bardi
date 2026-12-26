@@ -33,7 +33,8 @@ fn main() {
                 .min_inner_size(900.0, 600.0)
                 .visible(false); // ui/app.js shows it once it has something to show
             #[cfg(target_os = "macos")]
-            let window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
+            let window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true)
+                .traffic_light_position(tauri::LogicalPosition::new(16.0, 22.0)); // centred in the 44px bar
             window.build()?;
             Ok(())
         })
