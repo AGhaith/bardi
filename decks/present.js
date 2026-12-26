@@ -229,7 +229,10 @@ export async function presenterView() {
     const w = f.contentWindow, old = slidesIn(f);
     if (!html || !old.length || w.applied === html) return;
     const tpl = w.document.createElement('template');
-    tpl.innerHTML = html;
+    const look = html.match(/^<!--look:([\w-]*)-->/);
+    if (look) w.document.documentElement.dataset.look = look[1];
+    else w.document.documentElement.removeAttribute('data-look');
+    tpl.innerHTML = html.slice(look ? look[0].length : 0);
     old[0].before(tpl.content);
     old.forEach(s => s.remove());
     w.applied = html;

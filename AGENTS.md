@@ -192,6 +192,7 @@ Slides 1 and 5 of `welcome.html` show how far this goes: a desert, and an eclips
 - Use the variables at the top of `decks/theme.css`, never fixed colours. That is what makes a deck work in both light and dark.
 - `--accent` is for text and lines. `--accent-fill` is for filled areas, with `--on-accent` text on it.
 - `.hl` marks the key words in a heading. Use it at most once per slide.
+- **Pick a look that fits the subject.** `<html lang="en" data-look="blueprint">` changes colours and headings together. `broadsheet` is a newspaper with serif headings, `blueprint` is technical, `glacier` is cold and clean, `fig` is warm and loud. Without the attribute a deck uses Papyrus, the sand look. All of them have a light and a dark version.
 - To give one deck its own colours, override the variables in that deck's `<style>`, for both the default (dark) and `[data-theme="light"]`.
 - Text contrast must meet WCAG AA in both themes.
 - Do not use sparkle or "AI magic" icons, and do not use emoji as icons.
