@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod claude;
+mod agents;
 mod library;
 mod server;
 
@@ -17,7 +17,7 @@ fn server_url(port: tauri::State<Port>) -> String {
 
 fn main() {
     tauri::Builder::default()
-        .manage(claude::Running::default())
+        .manage(agents::Running::default())
         .setup(|app| {
             let root = std::env::var_os("BARDI_HOME")
                 .map(PathBuf::from)
@@ -44,13 +44,18 @@ fn main() {
             library::list_files,
             library::read_file,
             library::write_file,
-            claude::claude_status,
-            claude::claude_login,
-            claude::chat,
-            claude::chat_stop
+            agents::agent_status,
+            agents::agent_login,
+            agents::agent_models,
+            agents::chat,
+            agents::chat_stop
         ])
-        .run(tauri::generate_context!())
-        .expect("Bardi could not start");
+        .build(tauri::generate_context!())
+        .expect("Bardi could not start")
+        .run(|app, event| {
+            // an agent must not keep changing files after the app is closed
+            if let tauri::RunEvent::Exit = event { app.state::<agents::Running>().stop(); }
+        });
 }
 
 #[tauri::command]

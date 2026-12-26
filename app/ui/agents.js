@@ -1,0 +1,98 @@
+// What the three agents print, turned into the few events the chat needs. No page or app code here: agents.test.mjs runs it in node.
+//   { session }          the id to continue this chat with
+//   { text, key, full }  part of an answer; `full` replaces what `key` had so far
+//   { doing }            what to show while waiting
+//   { used: [paths] }    a step finished that named these decks
+//   { failed }           why it stopped
+
+export const AGENTS = {
+  claude: { name: 'Claude', maker: 'Anthropic', app: 'Claude Code', get: 'claude.com/claude-code' },
+  codex: { name: 'Codex', maker: 'OpenAI', app: 'Codex', get: 'developers.openai.com/codex' },
+  agy: { name: 'Antigravity', maker: 'Google', app: 'Antigravity CLI', get: 'antigravity.google' },
+};
+
+const decksIn = value => [...new Set([...JSON.stringify(value ?? '').matchAll(/decks(?:\/|\\+)([\w .-]+?\.html)/g)].map(m => `decks/${m[1]}`))];
+const doing = (name, value) => {
+  const file = decksIn(value)[0]?.slice(6);
+  if (/edit|write|replace|create|file_change/i.test(name)) return `Changing ${file || 'files'}`;
+  if (/read|view/i.test(name)) return `Reading ${file || 'the guide'}`;
+  if (/command|bash/i.test(name)) return 'Running a command';
+  return 'Looking through the decks';
+};
+
+const claude = () => {
+  const open = new Map();
+  let block = 0;
+  return e => {
+    const out = e.session_id ? [{ session: e.session_id }] : [];
+    if (e.parent_tool_use_id) return out; // a helper's inner steps
+    if (e.type === 'stream_event') {
+      const { type, delta, content_block: start } = e.event;
+      if (type === 'content_block_start' && start?.type === 'text') block++;
+      if (type === 'content_block_delta' && delta?.type === 'text_delta') out.push({ text: delta.text, key: block });
+    } else if (e.type === 'assistant') {
+      for (const part of e.message.content) if (part.type === 'tool_use') { open.set(part.id, decksIn(part.input)); out.push({ doing: doing(part.name, part.input) }); }
+    } else if (e.type === 'user' && Array.isArray(e.message?.content)) {
+      for (const part of e.message.content) if (open.has(part.tool_use_id)) out.push({ used: open.get(part.tool_use_id) }, { doing: 'Thinking' });
+    } else if (e.type === 'result' && e.is_error) out.push({ failed: e.result || 'Claude could not finish.' });
+    return out;
+  };
+};
+
+const codex = () => e => {
+  if (e.type === 'thread.started') return [{ session: e.thread_id }];
+  if (e.type === 'turn.failed') return [{ failed: e.error?.message || 'Codex could not finish.' }];
+  if (!e.item) return [];
+  const { id, type, text } = e.item;
+  if (type === 'agent_message') return text ? [{ text, key: id, full: true }] : [];
+  if (type === 'reasoning' || type === 'todo_list' || type === 'error') return [{ doing: 'Thinking' }];
+  return e.type === 'item.completed' ? [{ used: decksIn(e.item) }, { doing: 'Thinking' }] : [{ doing: doing(type, e.item) }];
+};
+
+const agy = () => e => {
+  if (e.event === 'init') return e.conversation_id ? [{ session: e.conversation_id }] : [];
+  if (e.event === 'result') return e.result?.status === 'SUCCESS' ? [{ session: e.result.conversation_id }] : [{ failed: e.result?.error || 'Antigravity could not finish.' }];
+  const step = e.step_update;
+  if (!step) return [];
+  if (step.step_type === 'agent_response') return step.text_delta ? [{ text: step.text_delta, key: step.step_index }] : [];
+  if (step.step_type !== 'tool') return [];
+  return step.state === 'DONE' ? [{ used: decksIn(step.tool_info) }, { doing: 'Thinking' }] : [{ doing: doing(step.tool_name || '', step.tool_info) }];
+};
+
+export const reader = agent => {
+  const read = { claude, codex, agy }[agent]();
+  return line => { let e; try { e = JSON.parse(line); } catch { return []; } return e && typeof e === 'object' ? read(e) : []; };
+};
+
+/** The models to offer, from what `agent_models` printed. The first entry is always the agent's own choice. */
+export const models = (agent, raw) => {
+  const own = { id: '', name: 'Default' };
+  if (agent === 'claude') return [own, ...['Opus', 'Sonnet', 'Haiku', 'Fable'].map(name => ({ id: name.toLowerCase(), name }))];
+  if (agent === 'codex') {
+    let list = [];
+    try { list = JSON.parse(raw).models || []; } catch { /* only the default is offered */ }
+    return [own, ...list.filter(m => m.visibility === 'list').map(m => ({ id: m.slug, name: m.display_name || m.slug }))];
+  }
+  return [own, ...raw.split('\n').map(l => /^\s*([a-z0-9][\w.-]*)\s{2,}(\S.*?)\s*$/.exec(l)).filter(Boolean).map(m => ({ id: m[1], name: m[2] }))];
+};
+
+/** Splits an answer into blocks: { tag: 'p' | 'h' | 'ul' | 'ol' | 'pre', text or items }. */
+export const blocks = raw => {
+  const out = [];
+  let code = null, fresh = true;
+  for (const line of raw.split('\n')) {
+    if (/^\s*```/.test(line)) { if (code) code = null; else out.push(code = { tag: 'pre', text: '' }); fresh = true; continue; }
+    if (code) { code.text += (code.text && '\n') + line; continue; }
+    if (!line.trim()) { fresh = true; continue; }
+    const item = /^\s*(?:([-*•])|\d+[.)])\s+(.*)/.exec(line), head = /^#{1,6}\s+(.*)/.exec(line), last = out[out.length - 1];
+    if (head) { out.push({ tag: 'h', text: head[1] }); fresh = true; continue; }
+    if (item) {
+      const tag = item[1] ? 'ul' : 'ol';
+      if (last?.tag === tag) last.items.push(item[2]); else out.push({ tag, items: [item[2]] });
+    } else if (!fresh && last?.items) last.items[last.items.length - 1] += ' ' + line.trim();
+    else if (!fresh && last?.tag === 'p') last.text += '\n' + line;
+    else out.push({ tag: 'p', text: line });
+    fresh = false;
+  }
+  return out;
+};
