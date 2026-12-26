@@ -1,5 +1,6 @@
 // Backs decks up through the small service in service. It holds the keys to Neon and Cloudflare R2; the app only has the person's own session.
 import { join } from './join.js';
+import { startProfile } from './profile.js';
 import { mark, pack, unpack } from './pack.js';
 import { copyName, listMissing, plan } from './sync.js';
 
@@ -12,6 +13,8 @@ const keep = (name, value) => value ? localStorage.setItem(name, JSON.stringify(
 
 export function startBackup({ show, play, updates, invoke, listen, port, make, privacy, root, dot, onPulled }) {
   let service = load('service') || SERVICE, user = load('user'), running = null, message = '', apart = [], pass = null;
+  const face = make('div', { className: 'me' }), rest = make('div', { className: 'rest' }); // apart, so a backup that ends does not disturb somebody typing
+  root.append(face, rest);
 
   // ---------- account ----------
   const ask = async (path, init) => {
@@ -23,7 +26,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
   const api = async (path, init = {}) => {
     if (!pass || pass.ends < Date.now() + 60000) {
       const data = await ask('/token', { method: 'POST', headers: { 'X-Session': user.session } }).then(r => r.json(), why => {
-        if (why.status === 401) { user = pass = null; keep('user'); draw(); }
+        if (why.status === 401) { user = pass = null; keep('user'); draw(); profile.draw(); }
         throw why;
       });
       pass = { token: data.token, ends: JSON.parse(atob(data.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000 };
@@ -37,6 +40,8 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     message = '';
     keep('user', user = { id: data.id, email: data.email, session: data.session, backup: false }); // nothing is uploaded until they turn it on
     draw();
+    profile.draw();
+    profile.refresh();
     return user;
   };
   const introduce = async (found, about) => {
@@ -44,6 +49,9 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     found.session = session;
     await ask('/me', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(about) });
   };
+  // someone who signed in before Bardi asked these questions
+  const finish = () => join({ make, name: '', privacy, show, tick: () => play('change', 2), save: about => introduce(user, about) }).then(saved => { if (saved) profile.refresh(); });
+  const profile = startProfile({ make, api: (...a) => api(...a), user: () => user, keep: me => keep('user', user = { ...user, me }), finish, play, root: face });
   // Google's page opens in the browser, which then calls this app back on its own address (src/server.rs)
   let back = null;
   listen('signed-in', e => back?.(new URLSearchParams(e.payload)));
@@ -66,7 +74,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     } catch (why) { throw why instanceof TypeError ? new Error('The server cannot be reached. You can continue as a guest.') : why; }
   };
   google.stop = () => {};
-  const forget = () => { user = pass = null; message = ''; apart = []; keep('user'); light(''); draw(); };
+  const forget = () => { user = pass = null; message = ''; apart = []; keep('user'); light(''); draw(); profile.draw(); };
 
   // ---------- one backup run ----------
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
@@ -147,7 +155,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     } }, ...kids, problem);
   };
   function draw() {
-    if (!service) return root.replaceChildren(h('Back up your decks'), p('Bardi can keep a copy of your decks on a backup service you own. Set one up with Neon and Cloudflare by following service/README.md, then paste its address here.'),
+    if (!service) return rest.replaceChildren(h('Back up your decks'), p('Bardi can keep a copy of your decks on a backup service you own. Set one up with Neon and Cloudflare by following service/README.md, then paste its address here.'),
       form([field('Service address', { name: 'url', type: 'url', placeholder: 'https://bardi-backup.you.workers.dev' }), make('button', { className: 'main', textContent: 'Connect' })], ({ url }) => {
         const { origin, protocol, hostname } = new URL(url);
         if (!(protocol === 'https:' && hostname.endsWith('.workers.dev')) && hostname !== '127.0.0.1') return 'That is not the address of a Cloudflare Worker.';
@@ -159,7 +167,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     const version = make('button', { className: 'link', textContent: 'Check for updates', onclick: updates });
     const problem = p('', 'error');
     problem.setAttribute('role', 'alert');
-    if (!user) return root.replaceChildren(h('You are a guest'), p('Your decks stay on this computer. Sign in only if you want Bardi to keep a copy, or to open your decks on another computer.'), ...(message ? [p(message, 'error')] : []),
+    if (!user) return rest.replaceChildren(h('You are a guest'), p('Your decks stay on this computer. Sign in only if you want Bardi to keep a copy, or to open your decks on another computer.'), ...(message ? [p(message, 'error')] : []),
       make('button', { className: 'google', textContent: 'Continue with Google', onclick: async e => {
         const own = e.target;
         if (own.dataset.waiting) return google.stop();
@@ -192,7 +200,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
       no.focus();
     } }));
     ready();
-    root.replaceChildren(h(on ? 'Backup is on' : 'Backup is off'), p(user.email), p(on ? message || 'Checking your decks.' : 'Your decks are only on this computer. Turn backup on to keep a copy on our server, up to 100 MB.'),
+    rest.replaceChildren(h(on ? 'Backup is on' : 'Backup is off'), p(on ? message || 'Checking your decks.' : 'Your decks are only on this computer. Turn backup on to keep a copy on our server, up to 100 MB.'),
       make('div', { className: 'row' }, on ? make('button', { className: 'main', textContent: 'Back up now', onclick: e => { e.target.disabled = true; backUp(); } }) : make('button', { className: 'main', textContent: 'Turn backup on', onclick: turnOn }),
         ...(on ? [make('button', { textContent: 'Turn off', onclick: () => { keep('user', user = { ...user, backup: false }); light(''); draw(); } })] : []), leave),
       ...(apart.length ? [p('Deleted here, still in your backup:'), make('ul', {}, ...apart.map(f => make('li', {}, make('span', { textContent: f.path.split('/').pop() }), make('button', { textContent: 'Restore', onclick: () => {
@@ -203,6 +211,8 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
       } }))))] : []), make('div', { className: 'foot' }, notes, version, erase));
   }
   draw();
+  profile.draw();
+  profile.refresh();
   backUp();
   setInterval(() => { if (!document.hidden) backUp(); }, 60000);
   return { google, turnOn, api, open: ask, user: () => user };

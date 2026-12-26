@@ -169,6 +169,11 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 .danger:hover { background: var(--fg); color: var(--bg); }
 :is(#backup, #share, #update) .foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
 :is(#backup, #share, #update) .erase { display: grid; gap: 10px; }
+#backup .me { display: grid; gap: 14px; padding-bottom: 20px; margin-bottom: 6px; border-bottom: 1px solid var(--line); } #backup .me[hidden] { display: none; } #backup .rest { display: contents; } #backup .rest > * { flex-shrink: 0; }
+#backup .who { display: flex; align-items: center; gap: 14px; } #backup .who > div { min-width: 0; } #backup .who strong { display: block; font-size: 18px; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; } #backup .who .at { color: var(--fg); } #backup .note:empty { display: none; } #backup .note { font-size: 13px; }
+#backup .face { flex: none; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; overflow: hidden; background: #e2b878; color: #1f1710; font-size: 28px; font-weight: 650; box-shadow: 0 0 0 1px var(--line); } #backup .face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#backup .me .row button:not(.main) { border: 1px solid var(--line); color: var(--fg); }
+#backup .place { display: grid; justify-items: center; gap: 16px; } #backup .place canvas { width: 200px; height: 200px; border-radius: 50%; cursor: grab; touch-action: none; box-shadow: 0 0 0 1px var(--line), 0 14px 34px rgb(0 0 0 / .28); } #backup .place canvas:active { cursor: grabbing; } #backup .place label { grid-template-columns: auto 1fr; align-items: center; gap: 12px; width: 100%; } #backup .place input { padding: 0; border: 0; background: none; height: 24px; accent-color: var(--accent); }
 :is(#backup, #share, #update) .error { color: var(--warn); }
 :is(#backup, #share, #update) .error:empty, #welcome .error:empty { display: none; }
 

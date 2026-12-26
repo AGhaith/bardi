@@ -182,7 +182,7 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask 
     paint(3, h('Your decks are yours'), p('You can use Bardi without giving us anything. No ads, no tracking. We never sell your data or train AI with it.', 'say-it'),
       make('dl', {},
         row('As a guest', 'Everything Bardi saves stays on this computer. Nothing is sent to us.'),
-        row('Signed in', 'We keep your name, username, date of birth, email and Google picture link. Decks are copied to our server only if you turn backup on. You can delete it all at any time.'),
+        row('Signed in', 'We keep your name, username, date of birth, email, Google picture link and any picture you add. Decks are copied to our server only if you turn backup on. You can delete it all at any time.'),
         row('In the chat', 'Your messages go to the assistant you chose, under its own terms.')),
       make('div', { className: 'stack' }, go, cancel, guest), problem,
       make('div', { className: 'small' }, button('Read the privacy notes', privacy)));

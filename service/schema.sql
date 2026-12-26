@@ -18,6 +18,8 @@ create table public.people (
   name text not null check (length(name) between 1 and 80),
   username text not null unique check (username ~ '^[a-z0-9_]{3,20}$'),
   born date not null,
+  renamed_at timestamptz, -- the last change of username; the first one can be made at any time
+  picture text check (length(picture) <= 100000), -- a small square JPEG as a data: address, made by the app
   created_at timestamptz not null default now()
 );
 alter table public.people enable row level security;

@@ -12,6 +12,7 @@ Signing in is optional, and works with Google only. We never see your Google pas
 
 - your name, your email address, the link to your Google profile picture, and what Google sends to confirm it is you
 - your full name, a username and your date of birth, which we ask for once after your first sign-in. The date of birth is only for our own statistics. None of the three is shown to other people
+- a profile picture, if you add one. The app makes it small before sending it, which also removes details such as where it was taken. You can remove it at any time, and it is not shown to other people
 - when you signed in, with the network address and browser details the sign-in service records
 
 **Backup is off until you turn it on.** When it is on, Bardi copies your decks, their pictures and the deck list to our server, up to 100 MB. Large pictures are made smaller in that copy. The files on your computer are not changed.
