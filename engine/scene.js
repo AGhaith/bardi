@@ -12,7 +12,7 @@
   const scenes = new Map(), root = document.documentElement;
   const embed = () => root.classList.contains('kit-embed'); // a preview in the menu
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let painted = new WeakSet(), gl = null, env = null, frame = 0, scale = 1, slow = 0, last = 0;
+  let painted = new WeakMap() /* canvas: the theme of its still picture */, gl = null, env = null, loading = 0, frame = 0, scale = 1, slow = 0, last = 0;
 
   const renderer = () => {
     if (gl) return gl;
@@ -30,17 +30,21 @@
     const map = new THREE.Texture(), img = document.getElementById(id);
     map.anisotropy = 8;
     map.flipY = false; // turned over while decoding, which happens off the main thread
+    loading++;
     img.decode().then(() => createImageBitmap(img, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(bitmap => {
       map.image = bitmap;
       map.needsUpdate = true;
-      gl?.initTexture(map); // now, not when the thing wearing it first comes into view
-      painted = new WeakSet();
+      gl.initTexture(map); // now, not when the thing wearing it first comes into view
+      bitmap.close(); // the graphics card has it; a second copy is a hundred megabytes
+      painted = new WeakMap();
+      loading--;
       wake();
       later(paintNext);
-    }, () => console.error(`3D scene: the picture "${id}" did not load`));
+    }).catch(() => { loading--; console.error(`3D scene: the picture "${id}" did not load`); });
     return map;
   };
 
+  const theme = () => root.dataset.theme || '';
   const draw = (canvas, t, size = 1) => {
     const s = scenes.get(canvas.dataset.scene), w = canvas.width, h = canvas.height;
     if (!s || s.broken) return;
@@ -61,7 +65,7 @@
       const g = canvas.getContext('2d');
       g.clearRect(0, 0, w, h);
       g.drawImage(gl.domElement, 0, 0, w, h);
-      painted.add(canvas);
+      painted.set(canvas, t === s.still ? theme() : 'moving');
     } catch (err) {
       s.broken = true; // no WebGL, or a mistake in the scene: the rest of the deck still works
       console.error(`3D scene "${canvas.dataset.scene}":`, err);
@@ -78,8 +82,9 @@
     const list = active();
     if (!list.length) return;
     if (still()) {
+      if (![...list].some(stale)) return;
       list.forEach(c => draw(c, scenes.get(c.dataset.scene)?.still, embed() ? .5 : 1));
-      if (embed()) letGo();
+      letGo();
       return window.refreshThumb?.(list[0].closest('.slide'));
     }
     list.forEach(c => draw(c, (c.getAnimations()[0]?.currentTime || 0) / 1000, scale));
@@ -89,21 +94,34 @@
     if (slow > 20 && scale > .5) { scale -= .125; slow = 0; }
     frame = requestAnimationFrame(tick);
   };
-  // a menu preview is one still picture, so it gives its graphics memory back; a new theme starts it again
+  // still pictures need no 3D engine: once they are drawn it gives its memory back, and every scene is built again when it is needed
   let leaving = 0;
   const letGo = () => {
     clearTimeout(leaving);
-    leaving = setTimeout(() => { env?.dispose(); gl?.dispose(); gl?.forceContextLoss(); gl = env = null; }, 2500);
+    leaving = setTimeout(() => {
+      if (!gl || !still()) return;
+      if (loading) return letGo();
+      env.dispose();
+      gl.dispose();
+      gl.forceContextLoss();
+      gl = env = null;
+      scenes.forEach(s => { s.scene = s.camera = s.update = null; });
+    }, 2500);
   };
   const wake = () => { if (!frame) frame = requestAnimationFrame(tick); };
 
   // finished pictures for slides not opened yet, one at a time while nothing else is happening
   const later = window.requestIdleCallback || (fn => setTimeout(fn, 200));
+  // a still picture must be there in this theme; to present, the scene must also be built, so that nothing waits on stage
+  const stale = c => {
+    const s = scenes.get(c.dataset.scene);
+    return s && !s.broken && (still() ? painted.get(c) !== theme() : !painted.has(c) || !s.scene);
+  };
   const paintNext = () => {
-    const next = [...document.querySelectorAll('.stage > .slide:not(.is-active) canvas[data-scene]')].find(c => !painted.has(c) && scenes.has(c.dataset.scene));
+    const next = [...document.querySelectorAll('.stage > .slide:not(.is-active) canvas[data-scene]')].find(stale);
     if (!next) return;
     draw(next, scenes.get(next.dataset.scene).still);
-    painted.add(next);
+    if (still()) letGo();
     window.refreshThumb?.(next.closest('.slide'));
     later(paintNext);
   };
@@ -114,11 +132,12 @@
     if (!embed()) setTimeout(() => later(paintNext), 600);
     // another slide, theme or mode, or slides put back by undo
     let queued = false;
-    new MutationObserver(() => {
+    const changed = new MutationObserver(() => {
       wake();
       if (!queued && !embed()) { queued = true; setTimeout(() => { queued = false; later(paintNext); }, 400); }
-    }).observe(document.querySelector('.stage'), { subtree: true, childList: true, attributeFilter: ['class'] });
-    new MutationObserver(wake).observe(document.body, { attributeFilter: ['class'] });
-    new MutationObserver(wake).observe(root, { attributeFilter: ['data-theme'] });
+    });
+    changed.observe(document.querySelector('.stage'), { subtree: true, childList: true, attributeFilter: ['class'] });
+    changed.observe(document.body, { attributeFilter: ['class'] });
+    changed.observe(root, { attributeFilter: ['data-theme'] });
   });
 })();
