@@ -96,7 +96,7 @@ app/src/server.rs   serve.py again, in Rust, with the same four protections.
 app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates never replace a deck.
 app/src/agents.rs   Runs Claude Code, Codex or the Antigravity CLI for the chat.
 app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), backup.js, sync.js, sound.js (made in code, no audio files).
-app/supabase.sql    The table for backups.
+app/backup/         The backup service: a Cloudflare Worker, Neon and R2.
 ```
 
 **The deck is in a frame from another origin** (`http://127.0.0.1:8767`), so a script in a deck cannot reach the app. They talk only through `postMessage`, in `theme.js`. Set `BARDI_HOME` to use another folder while testing.

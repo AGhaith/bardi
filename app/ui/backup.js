@@ -1,60 +1,58 @@
-// Backs decks up to a Supabase project. The database only lets each account see its own rows (app/supabase.sql).
+// Backs decks up through the small service in app/backup. It holds the keys to Neon and Cloudflare R2; the app only has the person's own session.
 import { copyName, listMissing, plan } from './sync.js';
 
-// The project everyone's app uses. Until it is filled in, people can connect their own under Backup.
-const PROJECT = { url: '', key: '' };
+// The service everyone's app uses. Until it is filled in, people can connect their own under Backup.
+const SERVICE = '';
 const LIST = 'decks/list.js';
 
 const load = name => { try { return JSON.parse(localStorage.getItem(name)); } catch { return null; } };
 const keep = (name, value) => value ? localStorage.setItem(name, JSON.stringify(value)) : localStorage.removeItem(name);
-const encode = bytes => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(new Blob([bytes])); });
-const decode = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 
 export function startBackup({ invoke, make, root, dot, onPulled }) {
-  let project = load('project') || (PROJECT.url ? PROJECT : null), user = load('user'), running = null, message = '', apart = [];
+  let service = load('service') || SERVICE, user = load('user'), running = null, message = '', apart = [], pass = null;
 
   // ---------- account ----------
-  const api = async (path, { method = 'GET', body, auth = true, headers = {} } = {}) => {
-    if (auth && user.expires < Date.now() + 60000) await signIn('token?grant_type=refresh_token', { refresh_token: user.refresh });
-    const res = await fetch(project.url + path, {
-      method,
-      headers: { apikey: project.key, 'Content-Type': 'application/json', ...(auth && { Authorization: `Bearer ${user.token}` }), ...headers },
-      body: body && JSON.stringify(body),
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) throw Object.assign(new Error(data?.msg || data?.error_description || data?.message || `The server answered ${res.status}.`), { status: res.status });
-    return data;
+  const ask = async (path, init) => {
+    const res = await fetch(service + path, init);
+    if (!res.ok) throw Object.assign(new Error((await res.json().catch(() => null))?.message || `The server answered ${res.status}.`), { status: res.status });
+    return res;
+  };
+  // the session stays on this computer; every request carries a pass that lasts a few minutes
+  const api = async (path, init = {}) => {
+    if (!pass || pass.ends < Date.now() + 60000) {
+      const data = await ask('/token', { method: 'POST', headers: { 'X-Session': user.session } }).then(r => r.json(), why => {
+        if (why.status === 401) { user = pass = null; keep('user'); draw(); }
+        throw why;
+      });
+      pass = { token: data.token, ends: JSON.parse(atob(data.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000 };
+      if (data.session !== user.session) keep('user', user = { ...user, session: data.session });
+    }
+    return ask(path, { ...init, headers: { ...init.headers, Authorization: `Bearer ${pass.token}` } });
   };
   const signIn = async (path, body) => {
-    const data = await api('/auth/v1/' + path, { method: 'POST', body, auth: false }).catch(why => {
-      if (user && why.status >= 400 && why.status < 500) { user = null; keep('user'); draw(); throw new Error('Please sign in again.'); }
-      throw why;
-    });
-    if (!data.access_token) return false; // a new account that still has to confirm its email
-    user = { id: data.user.id, email: data.user.email, token: data.access_token, refresh: data.refresh_token, expires: Date.now() + data.expires_in * 1000 };
-    keep('user', user);
+    const data = await (await ask('/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+    if (data.confirm) return false; // a new account that still has to confirm its email
+    pass = null;
+    keep('user', user = { id: data.id, email: data.email, session: data.session });
     return true;
   };
 
   // ---------- one backup run ----------
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, bytes) => invoke('write_file', bytes, { headers: { path: encodeURIComponent(path) } });
-  const row = path => `/rest/v1/files?path=eq.${encodeURIComponent(path)}`;
+  const at = path => '/file?path=' + encodeURIComponent(path);
   const run = async () => {
     const memory = `known:${user.id}`, known = load(memory) || {}, first = !Object.keys(known).length;
-    const local = await invoke('list_files'), remote = await api('/rest/v1/files?select=path,rev');
+    const local = await invoke('list_files'), remote = await (await api('/files')).json();
     const taken = new Set([...local, ...remote].map(f => f.path)), stamps = new Map(local.map(f => [f.path, f.stamp]));
     let pulled = false;
     apart = [];
-    const fetchBody = async path => decode((await api(row(path) + '&select=body'))[0].body);
+    const fetchBody = async path => new Uint8Array(await (await api(at(path))).arrayBuffer());
     const pull = async (path, bytes, rev) => { await write(path, bytes); pulled = true; known[path] = { rev }; };
-    const push = async (path, rev) => {
-      const body = await encode(await read(path));
-      // the rev filter makes the database refuse a write over a version this computer has not seen
-      const done = rev
-        ? await api(`${row(path)}&rev=eq.${rev}`, { method: 'PATCH', body: { body, rev: rev + 1 }, headers: { Prefer: 'return=representation' } })
-        : await api('/rest/v1/files', { method: 'POST', body: { path, body }, headers: { Prefer: 'return=representation' } }).catch(why => { if (why.status === 409) return []; throw why; });
-      if (done.length) known[path] = { stamp: stamps.get(path), rev: done[0].rev }; // otherwise the next run sorts it out
+    const push = async (path, rev = 0) => {
+      // the service refuses a write over a version this computer has not seen; the next run sorts that out
+      const done = await api(at(path), { method: 'PUT', body: await read(path), headers: { 'If-Match': String(rev) } }).catch(why => { if (why.status !== 412) throw why; });
+      if (done) known[path] = { stamp: stamps.get(path), rev: (await done.json()).rev };
     };
     for (const step of plan(local, remote, known)) {
       const { path, rev } = step;
@@ -89,7 +87,7 @@ export function startBackup({ invoke, make, root, dot, onPulled }) {
     }
   };
   const backUp = () => {
-    if (!user || !project) return;
+    if (!user || !service) return;
     return running ||= (async () => {
       light('busy');
       try { await run(); message = `Backed up at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`; light('good'); }
@@ -116,19 +114,18 @@ export function startBackup({ invoke, make, root, dot, onPulled }) {
     } }, ...kids, problem);
   };
   function draw() {
-    if (!project) return root.replaceChildren(h('Back up your decks'), p('Bardi can keep a copy of your decks in a database you own. Create a free Supabase project, run app/supabase.sql in its SQL editor, then paste its address and publishable key here.'),
-      form([field('Project address', { name: 'url', type: 'url', placeholder: 'https://example.supabase.co' }), field('Publishable key', { name: 'key', autocomplete: 'off' }), make('button', { className: 'main', textContent: 'Connect' })], ({ url, key }) => {
+    if (!service) return root.replaceChildren(h('Back up your decks'), p('Bardi can keep a copy of your decks on a backup service you own. Set one up with Neon and Cloudflare by following app/backup/README.md, then paste its address here.'),
+      form([field('Service address', { name: 'url', type: 'url', placeholder: 'https://bardi-backup.you.workers.dev' }), make('button', { className: 'main', textContent: 'Connect' })], ({ url }) => {
         const { origin, protocol, hostname } = new URL(url);
-        if (!(protocol === 'https:' && hostname.endsWith('.supabase.co')) && hostname !== '127.0.0.1') return 'That is not a Supabase project address.';
-        if (key.startsWith('sb_secret_')) return 'That is a secret key. Use the publishable key instead.';
-        project = { url: origin, key: key.trim() };
-        keep('project', project);
+        if (!(protocol === 'https:' && hostname.endsWith('.workers.dev')) && hostname !== '127.0.0.1') return 'That is not the address of a Cloudflare Worker.';
+        service = origin;
+        keep('service', service);
         draw();
       }));
     if (!user) return root.replaceChildren(h('Sign in to back up'), p('Your decks stay on this computer too. Sign in with the same account on another computer to get them there.'), ...(message ? [p(message, 'error')] : []),
       form([field('Email', { name: 'email', type: 'email', autocomplete: 'username' }), field('Password', { name: 'password', type: 'password', minLength: 8, autocomplete: 'current-password' }),
-        make('div', { className: 'row' }, make('button', { className: 'main', textContent: 'Sign in', value: 'token?grant_type=password' }), make('button', { textContent: 'Create account', value: 'signup' }))],
-      async ({ email, password }, path = 'token?grant_type=password') => {
+        make('div', { className: 'row' }, make('button', { className: 'main', textContent: 'Sign in', value: 'sign-in' }), make('button', { textContent: 'Create account', value: 'sign-up' }))],
+      async ({ email, password }, path = 'sign-in') => {
         if (!await signIn(path, { email, password })) return 'Check your email to confirm the account, then sign in.';
         message = '';
         draw();
@@ -136,8 +133,8 @@ export function startBackup({ invoke, make, root, dot, onPulled }) {
       }));
     root.replaceChildren(h('Backup is on'), p(user.email), p(message || 'Checking your decks.'),
       make('div', { className: 'row' }, make('button', { className: 'main', textContent: 'Back up now', onclick: e => { e.target.disabled = true; backUp(); } }), make('button', { textContent: 'Sign out', onclick: async () => {
-        await api('/auth/v1/logout?scope=local', { method: 'POST' }).catch(() => {});
-        user = null; message = ''; apart = []; keep('user'); light(''); draw();
+        await fetch(service + '/sign-out', { method: 'POST', headers: { 'X-Session': user.session } }).catch(() => {});
+        user = pass = null; message = ''; apart = []; keep('user'); light(''); draw();
       } })),
       ...(apart.length ? [p('Deleted here, still in your backup:'), make('ul', {}, ...apart.map(f => make('li', {}, make('span', { textContent: f.path.split('/').pop() }), make('button', { textContent: 'Restore', onclick: () => {
         const memory = `known:${user.id}`, known = load(memory) || {};
