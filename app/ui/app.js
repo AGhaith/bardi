@@ -94,6 +94,7 @@ const undoRow = turn => {
 };
 const finish = (el, turn) => {
   if (turn.files?.length) el.append(make('div', { className: 'files' }, ...turn.files.map(fileRow)), ...(turn.version ? [undoRow(turn)] : []));
+  if (turn.mended) el.append(make('p', { className: 'quiet', textContent: 'A change to Bardi itself was undone. Chat can only change your decks.' }));
   if (turn.failed) el.append(make('p', { className: 'error', textContent: turn.failed }));
   if (turn.stopped) el.append(make('p', { className: 'quiet', textContent: 'Stopped.' }));
 };
@@ -238,7 +239,8 @@ async function ask(message) {
     prompt = `[The user has ${at.path.slice(1)} open on slide ${at.slide}.]\n\n${prompt}`;
   }
   if (missed.length) prompt = `[Earlier in this chat, with another assistant:\n${missed.map(t => `${t.who === 'you' ? 'User' : AGENTS[t.who]?.name}: ${t.text}`).join('\n').slice(-8000)}]\n\n${prompt}`;
-  await invoke('chat', { agent, model: chat.model[agent] || null, session: session || null, prompt, events }).catch(why => { turn.failed ||= String(why); });
+  const mended = await invoke('chat', { agent, model: chat.model[agent] || null, session: session || null, prompt, events }).catch(why => { turn.failed ||= String(why); });
+  if (mended?.length) { turn.mended = true; say('reload'); }
   await compare();
   if (turn.files.length) {
     turn.version = version;

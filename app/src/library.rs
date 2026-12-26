@@ -40,6 +40,25 @@ pub fn prepare(from: &Path, to: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// The app's own files as they are now, so that a chat cannot change them. `from` is the copy inside the app; it only says which files those are.
+pub fn own_files(from: &Path, to: &Path) -> io::Result<Vec<(PathBuf, Vec<u8>)>> {
+    let mut files = Vec::new();
+    walk(from, from, &mut files)?;
+    Ok(files.into_iter().filter(|f| !is_users(f)).filter_map(|f| { let body = fs::read(to.join(&f)).ok()?; Some((f, body)) }).collect())
+}
+
+/// Puts back what changed since `own_files` and returns the names.
+pub fn mend(to: &Path, own: &[(PathBuf, Vec<u8>)]) -> Vec<String> {
+    let changed = |file: &Path, body: &[u8]| fs::symlink_metadata(file).map_or(true, |m| !m.is_file()) || fs::read(file).map_or(true, |now| now != body);
+    own.iter().filter(|(name, body)| {
+        let file = to.join(name);
+        if !changed(&file, body) { return false }
+        if file.is_dir() && !file.is_symlink() { let _ = fs::remove_dir_all(&file); }
+        let _ = fs::create_dir_all(file.parent().unwrap_or(to));
+        server::save(&file, body).is_ok() // a rename, so a link left in its place is replaced and not followed
+    }).map(|(name, _)| name.to_string_lossy().replace('\\', "/")).collect()
+}
+
 /// What a backup covers: decks, the list and pictures. Everything else comes with the app.
 fn backed_up(path: &str) -> bool {
     let parts: Vec<_> = path.split('/').collect();
@@ -172,6 +191,37 @@ mod tests {
         for no in ["decks/kit.js", "index.html", "../x.html", "decks/../x.html", "decks/..\\x.html", "decks/img/../../a.png", "decks/C:x.html", "/decks/a.html", "decks/.a.html"] {
             assert!(!backed_up(no), "{no}");
         }
+    }
+
+    #[test]
+    fn a_chat_cannot_change_the_app() {
+        let base = std::env::temp_dir().join(format!("bardi-mend-{}", std::process::id()));
+        let (from, to) = (base.join("from"), base.join("to"));
+        fs::create_dir_all(from.join("decks/fonts")).unwrap();
+        for name in ["index.html", "AGENTS.md", "decks/list.js", "decks/a.html", "decks/kit.js", "decks/theme.css", "decks/fonts/a.woff2"] { fs::write(from.join(name), name).unwrap(); }
+        prepare(&from, &to).unwrap();
+        fs::write(to.join("decks/theme.css"), "my own change").unwrap();
+        let own = own_files(&from, &to).unwrap();
+        assert!(mend(&to, &own).is_empty());
+        for name in ["decks/kit.js", "decks/a.html", "decks/list.js", "decks/new.html"] { fs::write(to.join(name), "changed").unwrap(); }
+        fs::remove_file(to.join("index.html")).unwrap();
+        fs::remove_dir_all(to.join("decks/fonts")).unwrap();
+        #[cfg(unix)]
+        {
+            fs::write(base.join("outside"), "outside").unwrap();
+            fs::remove_file(to.join("AGENTS.md")).unwrap();
+            std::os::unix::fs::symlink(base.join("outside"), to.join("AGENTS.md")).unwrap();
+        }
+        let mut back = mend(&to, &own);
+        back.sort();
+        let read = |p: &str| fs::read_to_string(to.join(p)).unwrap();
+        assert_eq!(back, if cfg!(unix) { vec!["AGENTS.md", "decks/fonts/a.woff2", "decks/kit.js", "index.html"] } else { vec!["decks/fonts/a.woff2", "decks/kit.js", "index.html"] });
+        for name in ["index.html", "AGENTS.md", "decks/kit.js", "decks/fonts/a.woff2"] { assert_eq!(read(name), name); }
+        assert_eq!(read("decks/theme.css"), "my own change");
+        for name in ["decks/a.html", "decks/list.js", "decks/new.html"] { assert_eq!(read(name), "changed"); }
+        #[cfg(unix)]
+        assert_eq!(fs::read_to_string(base.join("outside")).unwrap(), "outside");
+        fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

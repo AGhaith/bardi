@@ -85,6 +85,10 @@ export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 `portableHTML()` takes the saved page, embeds styles, fonts and images from the page, removes `kit.js` and `theme.js`, and adds a full-screen key. It needs the server running to read the files.
 
+## Chat
+
+`app/src/chat.md` is what every assistant is told, on top of `AGENTS.md`. Claude Code and Codex get it as instructions, Antigravity with the first message. Its limits are also enforced: `chat` in `agents.rs` reads the app's own files before a message and puts back any that changed, so only decks, the list and pictures can change.
+
 ## Sharing
 
 The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `app/backup`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep one empty module around the square, or phones stop reading it.
