@@ -18,6 +18,17 @@
     else change();
   };
   apply();
+  // inside the desktop app: say what is on screen, and reload when Claude has changed it
+  if (window.parent !== window && !window.frameElement) {
+    const tell = () => window.parent.postMessage({ bardi: location.pathname + location.hash, title: document.title, theme: root.dataset.theme }, '*');
+    new MutationObserver(tell).observe(root, { attributeFilter: ['data-theme'] });
+    addEventListener('DOMContentLoaded', tell);
+    addEventListener('message', e => {
+      if (e.source !== window.parent) return;
+      if (e.data === 'where') tell();
+      if (e.data === 'reload') location.reload();
+    });
+  }
   system.addEventListener('change', apply);
   addEventListener('storage', e => { if (e.key === 'bardi-theme') apply(); }); // other tabs and menu previews
 })();

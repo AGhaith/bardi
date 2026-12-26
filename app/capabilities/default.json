@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Only the app's own panel may call the app. Decks run on another origin and get nothing.",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-set-fullscreen"]
+}

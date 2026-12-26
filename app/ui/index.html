@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bardi</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header data-tauri-drag-region>
+  <button id="home" title="All decks" aria-label="All decks"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
+  <strong id="title" data-tauri-drag-region>Bardi</strong>
+  <button id="sound" aria-pressed="true" title="Sounds" aria-label="Sounds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5M21 9.5l-5 5"/></svg></button>
+  <button id="folder">Show files</button>
+  <button id="backup-tab" aria-expanded="false" aria-controls="panel"><i class="dot" id="backup-dot"></i>Backup</button>
+  <button id="chat-tab" aria-expanded="false" aria-controls="panel">Chat</button>
+</header>
+<main>
+  <iframe id="deck" title="Your decks" allow="fullscreen; clipboard-write"></iframe>
+  <aside id="panel" inert>
+    <section id="chat" aria-label="Chat">
+      <div id="log" role="log" aria-live="polite"></div>
+      <div id="notice" hidden><p></p><button class="main"></button></div>
+      <form id="ask">
+        <div id="about" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg><span></span></div>
+        <textarea id="text" rows="1" placeholder="Ask for a deck or a change" aria-label="Message"></textarea>
+        <div class="tools">
+          <button type="button" id="pick" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu"><b></b><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+          <button type="button" id="fresh" title="New chat" aria-label="New chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button class="main" id="send" title="Send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M12 19V5M6 11l6-6 6 6"/><rect class="halt" x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
+        </div>
+        <div id="menu" role="dialog" aria-label="Agent and model" hidden>
+          <div id="agents" role="radiogroup" aria-label="Agent"></div>
+          <div id="models" role="listbox" aria-label="Model" tabindex="-1"></div>
+        </div>
+      </form>
+    </section>
+    <section id="backup" aria-label="Backup" hidden></section>
+  </aside>
+</main>
+</body>
+</html>

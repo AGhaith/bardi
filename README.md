@@ -79,6 +79,17 @@ A deck opens in edit mode. Click to select, drag to move, double-click to change
 > [!IMPORTANT]
 > If your agent changes a deck you have open, reload the tab to see it. Until you do, the editor refuses to save, so your tab cannot overwrite the agent's work.
 
+## Desktop app
+
+There is also a small app for Mac and Windows, in [`app/`](app/), with your decks, the editor and a chat in one window. Ask for a deck or a change, and watch it appear on the slide.
+
+- **Chat** uses the agent you already have: Claude Code, Codex or the Antigravity CLI. Pick the agent and model under the message box. You sign in to it yourself, and Bardi never sees your password. Usage counts towards your own plan.
+- **Sounds** mark each change and the finish, so you can look away while the agent works. The speaker button turns them off.
+- **Backup** can keep a copy of your decks in a database you own, so you find them on your other computers. It is off until you set it up.
+- Your decks are ordinary files in the `Bardi` folder in your home folder.
+
+There is no download yet. [Build it yourself](docs/ARCHITECTURE.md#the-desktop-app).
+
 ## Good to know
 
 - Slides are built for laptops and projectors. There is no phone layout: a phone shows the whole slide, small, and you tap to move on.

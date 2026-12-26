@@ -1,0 +1,43 @@
+name: Desktop app
+on:
+  pull_request:
+    paths: ['app/**', 'decks/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, name: mac, bundle: dmg }
+          - { os: windows-latest, name: windows, bundle: nsis }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            app/target
+          key: ${{ matrix.os }}-${{ hashFiles('app/Cargo.lock') }}
+      - run: node ui/agents.test.mjs
+      - run: node ui/sync.test.mjs
+      - run: npm ci && npm test
+        working-directory: app/backup
+      - run: cargo test --release --locked
+      - run: npx --yes @tauri-apps/cli@2.13.1 build --bundles ${{ matrix.bundle }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bardi-${{ matrix.name }}
+          path: app/target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.bundle == 'dmg' && 'dmg' || 'exe' }}
+          if-no-files-found: error

@@ -1,0 +1,177 @@
+//! Chat runs the user's own Claude Code, Codex or Antigravity CLI, unmodified and signed in by them.
+//! Bardi never sees their credentials.
+use crate::Library;
+use std::{env, io::{BufRead, BufReader, Read, Write}, path::PathBuf, process::{Child, Command, Stdio}, sync::Mutex};
+use tauri::{ipc::Channel, State};
+
+#[derive(Default)]
+pub struct Running(Mutex<Option<Child>>);
+
+/// Apps started from the Dock or Start menu do not get the terminal's PATH, so look in the usual places too.
+fn find(name: &str) -> Option<PathBuf> {
+    let home = PathBuf::from(env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?);
+    let names = if cfg!(windows) { vec![format!("{name}.exe"), format!("{name}.cmd")] } else { vec![name.to_string()] };
+    let mut dirs: Vec<PathBuf> = env::var_os("PATH").map(|p| env::split_paths(&p).collect()).unwrap_or_default();
+    dirs.extend([home.join(".local/bin"), home.join(".claude/local"), home.join(".npm-global/bin"), "/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
+    dirs.extend(env::var_os("APPDATA").map(|p| PathBuf::from(p).join("npm")));
+    dirs.iter().flat_map(|d| names.iter().map(move |n| d.join(n))).find(|p| p.is_file())
+}
+
+fn command(agent: &str, library: &Library) -> Result<Command, String> {
+    if !["claude", "codex", "agy"].contains(&agent) { return Err("Unknown agent".into()); }
+    let path = find(agent).ok_or("It is not installed")?;
+    let mut command = Command::new(&path);
+    // an npm install needs `node`, which sits beside it
+    let mut dirs: Vec<PathBuf> = path.parent().map(Into::into).into_iter().collect();
+    dirs.extend(env::var_os("PATH").map(|p| env::split_paths(&p).collect::<Vec<_>>()).unwrap_or_default());
+    command.env("PATH", env::join_paths(dirs).map_err(|e| e.to_string())?).current_dir(&library.0).stdin(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // no console window
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0); // so Stop also reaches what the agent started
+    }
+    Ok(command)
+}
+
+#[tauri::command(async)]
+pub fn agent_status(library: State<Library>, agent: String) -> &'static str {
+    let Ok(mut command) = command(&agent, &library) else { return "missing" };
+    command.args(match agent.as_str() { "claude" => ["auth", "status"], "codex" => ["login", "status"], _ => ["login", "--status"] });
+    let Ok(out) = command.output() else { return "missing" };
+    let signed_in = if agent == "claude" {
+        serde_json::from_slice::<serde_json::Value>(&out.stdout).is_ok_and(|v| v["loggedIn"] == true)
+    } else { out.status.success() };
+    if signed_in { "ready" } else { "signed-out" }
+}
+
+/// Opens the agent's own sign-in page in the browser and waits for it to finish.
+#[tauri::command(async)]
+pub fn agent_login(library: State<Library>, agent: String) -> Result<(), String> {
+    let args: &[&str] = if agent == "claude" { &["auth", "login"] } else { &["login"] };
+    let done = command(&agent, &library)?.args(args).output().map_err(|e| e.to_string())?;
+    if done.status.success() { Ok(()) } else { Err("The sign-in did not finish.".into()) }
+}
+
+/// The agent's own list of models, as it prints it. Claude Code has no such command; the panel knows its aliases.
+#[tauri::command(async)]
+pub fn agent_models(library: State<Library>, agent: String) -> Result<String, String> {
+    let args: &[&str] = match agent.as_str() { "codex" => &["debug", "models"], "agy" => &["models"], _ => return Ok(String::new()) };
+    let out = command(&agent, &library)?.args(args).output().map_err(|e| e.to_string())?;
+    if out.status.success() { Ok(String::from_utf8_lossy(&out.stdout).into()) } else { Err("The model list is not available.".into()) }
+}
+
+/// Every agent may read and change files in the library. None may reach further.
+fn arguments(agent: &str, model: Option<&str>, session: Option<&str>) -> Result<Vec<String>, String> {
+    let safe = |s: &&str| !s.is_empty() && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/[]".contains(c));
+    if [model, session].iter().flatten().any(|s| !safe(s)) { return Err("That model or chat name is not valid.".into()); }
+    let mut args: Vec<&str> = match agent {
+        "claude" => vec!["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--restricted", "--strict-mcp-config",
+            "--permission-mode", "acceptEdits", "--permission-prompts", "none"],
+        "codex" => vec!["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "workspace-write", "--web-search", "disabled"],
+        _ => vec!["--input-format", "stream-json", "--output-format", "stream-json", "--mode", "accept-edits", "--sandbox"],
+    };
+    if let Some(name) = model { args.extend(["--model", name]); }
+    match (agent, session) {
+        ("claude", Some(id)) => args.extend(["--resume", id]),
+        ("codex", Some(id)) => args.extend(["resume", id, "-"]),
+        ("codex", None) => args.push("-"),
+        (_, Some(id)) => args.extend(["--conversation", id]),
+        _ => {}
+    }
+    Ok(args.into_iter().map(Into::into).collect())
+}
+
+/// Sends one message and passes on every line the agent prints (one JSON event each).
+#[tauri::command(async)]
+pub fn chat(library: State<Library>, running: State<Running>, agent: String, model: Option<String>, session: Option<String>, prompt: String, events: Channel<String>) -> Result<(), String> {
+    let mut command = command(&agent, &library)?;
+    command.args(arguments(&agent, model.as_deref(), session.as_deref())?);
+    let input = if agent == "agy" { serde_json::json!({ "event": "user", "message": { "content": prompt } }).to_string() + "\n" } else { prompt };
+    run(command, &input, &running, |line| { let _ = events.send(line); })
+}
+
+fn run(mut command: Command, input: &str, running: &Running, mut each: impl FnMut(String)) -> Result<(), String> {
+    let slot = || running.0.lock().unwrap_or_else(|e| e.into_inner());
+    let (stdin, stdout, stderr) = {
+        let mut slot = slot();
+        if slot.is_some() { return Err("The last message is still being answered.".into()); }
+        let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
+        let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
+        *slot = Some(child);
+        pipes
+    };
+    // read both pipes at once: a full stderr would block the agent
+    let errors = std::thread::spawn(move || {
+        let mut out = Vec::new();
+        if let Some(mut pipe) = stderr { let _ = pipe.read_to_end(&mut out); }
+        String::from_utf8_lossy(&out).trim().to_string()
+    });
+    if let Some(mut pipe) = stdin { let _ = pipe.write_all(input.as_bytes()); }
+    for line in stdout.map(BufReader::new).into_iter().flat_map(|r| r.lines().map_while(Result::ok)) { each(line); }
+    let status = slot().take().map(|mut child| child.wait());
+    let errors = errors.join().unwrap_or_default();
+    match status {
+        // the reason is at the end, after any warnings
+        Some(Ok(s)) if !s.success() && !errors.is_empty() => Err(errors.lines().last().unwrap_or_default().chars().take(400).collect()),
+        _ => Ok(()),
+    }
+}
+
+impl Running {
+    pub fn stop(&self) {
+        if let Some(child) = self.0.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            let id = child.id();
+            #[cfg(unix)]
+            let _ = Command::new("/bin/kill").args(["-9", "--", &format!("-{id}")]).status();
+            #[cfg(windows)]
+            let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &id.to_string()]).status();
+            let _ = child.kill();
+        }
+    }
+}
+
+#[tauri::command(async)]
+pub fn chat_stop(running: State<Running>) { running.stop(); }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::{os::unix::process::CommandExt, time::{Duration, Instant}};
+
+    fn shell(script: &str) -> Command {
+        let mut c = Command::new("/bin/sh");
+        c.args(["-c", script]).process_group(0);
+        c
+    }
+
+    #[test]
+    fn passes_lines_on_and_reports_failures() {
+        let (running, mut lines) = (Running::default(), vec![]);
+        run(shell("cat; echo two"), "one\n", &running, |l| lines.push(l)).unwrap();
+        assert_eq!(lines, ["one", "two"]);
+        assert_eq!(run(shell("echo warning >&2; echo broke >&2; exit 1"), "", &running, |_| {}), Err("broke".into()));
+        run(shell("true"), "", &running, |_| {}).unwrap(); // free again after a failure
+    }
+
+    #[test]
+    fn stop_reaches_what_the_agent_started() {
+        let (running, start) = (Running::default(), Instant::now());
+        std::thread::scope(|s| {
+            s.spawn(|| { std::thread::sleep(Duration::from_millis(300)); running.stop(); });
+            run(shell("sleep 20 & wait"), "", &running, |_| {}).unwrap(); // the sleep holds stdout open until it is killed
+        });
+        assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn arguments_cannot_be_smuggled_in() {
+        assert!(arguments("claude", Some("--dangerously-skip-permissions"), None).is_err());
+        assert!(arguments("codex", None, Some("a b")).is_err());
+        assert_eq!(arguments("codex", Some("gpt-6"), Some("id")).unwrap()[8..], ["--model", "gpt-6", "resume", "id", "-"]);
+    }
+}

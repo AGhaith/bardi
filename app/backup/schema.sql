@@ -1,0 +1,12 @@
+-- Run once in the Neon SQL editor. One row per backed up file; the content is in R2 under `object`.
+create table public.files (
+  owner uuid not null, -- neon_auth user id
+  path text not null check (length(path) < 300),
+  object text not null,
+  size integer not null check (size >= 0),
+  rev bigint not null default 1,
+  updated_at timestamptz not null default now(),
+  primary key (owner, path)
+);
+-- Only the Worker reads this table. With no policies, every other role sees nothing, even if the Data API is turned on.
+alter table public.files enable row level security;

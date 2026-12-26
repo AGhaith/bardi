@@ -10,7 +10,8 @@
 // O opens the slide overview: click to jump; in edit mode drag to reorder, duplicate or delete slides.
 (() => {
   // thumbnail inside the menu: no tools, and the slide shows finished instead of mid-animation
-  if (window.top !== window) { document.documentElement.classList.add('kit-embed'); return; }
+  // (the desktop app also shows decks in a frame, but from another origin, where frameElement is null)
+  if (window.frameElement) { document.documentElement.classList.add('kit-embed'); return; }
 
   // the second window of the presenter view: no editor, and nothing in it ever saves
   if (new URLSearchParams(location.search).has('presenter')) return void import('./present.js').then(m => m.presenterView());
@@ -1168,9 +1169,13 @@
     withExtra(x => { if (mode === 'present' && x.toggle(name)) toast(`${label}. Esc to stop.`); });
   }
   // a presenter window that is already open finds this tab again after a reload
-  if (web) new BroadcastChannel('bardi:' + location.pathname).addEventListener('message', ({ data }) => {
-    if (data.type === 'hello' && !loading && (!data.to || data.to === id)) withExtra(x => x.send());
-  });
+  const greet = ({ data, source }) => {
+    if (data?.type === 'hello' && !loading && (!data.to || data.to === id)) withExtra(x => x.send(source));
+  };
+  if (web) {
+    new BroadcastChannel('bardi:' + location.pathname).addEventListener('message', greet);
+    addEventListener('message', e => { if (e.origin === location.origin) greet(e); });
+  }
 
   addEventListener('pointermove', wake);
   const online = web && !served; // on a website people come to watch, not to edit

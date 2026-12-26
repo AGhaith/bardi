@@ -1,0 +1,278 @@
+import { AGENTS, blocks, models, reader } from './agents.js';
+import { startBackup } from './backup.js';
+import { mute, muted, play } from './sound.js';
+
+const { invoke, Channel } = window.__TAURI__.core;
+const $ = id => document.getElementById(id);
+const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
+document.documentElement.classList.toggle('mac', navigator.platform.startsWith('Mac'));
+
+// ---------- the deck on screen ----------
+const deck = $('deck'), home = await invoke('server_url'), origin = new URL(home).origin;
+const say = word => deck.contentWindow.postMessage(word, origin);
+let at = { path: '/', slide: 1 };
+addEventListener('message', e => {
+  if (e.origin !== origin || e.source !== deck.contentWindow || typeof e.data?.bardi !== 'string') return;
+  const url = new URL(e.data.bardi, origin);
+  at = { path: decodeURIComponent(url.pathname), slide: parseInt(url.hash.slice(1), 10) || 1 };
+  const inDeck = at.path.startsWith('/decks/');
+  $('title').textContent = inDeck ? e.data.title : 'Your decks';
+  $('about').hidden = !inDeck;
+  $('about').lastElementChild.textContent = `${at.path.slice(7)}, slide ${at.slide}`;
+  document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
+});
+deck.src = home;
+deck.addEventListener('load', () => invoke('show_window'), { once: true });
+$('home').onclick = () => { deck.src = home; };
+$('folder').onclick = () => invoke('open_folder');
+const drawSound = () => $('sound').setAttribute('aria-pressed', !muted());
+$('sound').onclick = () => { mute(!muted()); drawSound(); play('change', 2); };
+drawSound();
+const openDeck = path => { deck.src = home + path; };
+
+// ---------- the panel ----------
+const panel = $('panel');
+let showing = null;
+const show = name => {
+  showing = showing === name ? null : name;
+  if (showing) { $('chat').hidden = showing !== 'chat'; $('backup').hidden = showing !== 'backup'; }
+  document.body.classList.toggle('open', !!showing);
+  panel.inert = !showing;
+  for (const tab of ['chat', 'backup']) $(`${tab}-tab`).setAttribute('aria-expanded', showing === tab);
+  if (showing === 'chat') { $('text').focus({ preventScroll: true }); ready(); }
+};
+$('chat-tab').onclick = () => { play('tap'); show('chat'); };
+$('backup-tab').onclick = () => { play('tap'); show('backup'); };
+
+// ---------- chat ----------
+const log = $('log'), text = $('text'), send = $('send');
+// one conversation, whoever answers: `sessions` holds each agent's own thread and how many turns it has seen
+let chat = { agent: 'claude', model: {}, turns: [], sessions: {} }, busy = false;
+try { chat = { ...chat, ...JSON.parse(localStorage.getItem('chat')) }; } catch { /* start fresh */ }
+const remember = () => { try { localStorage.setItem('chat', JSON.stringify({ ...chat, turns: chat.turns.slice(-100) })); } catch { /* full: the chat still works */ } };
+const pinned = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+const add = el => { const stay = pinned(); log.querySelector('.hello')?.remove(); log.append(el); if (stay) log.scrollTop = log.scrollHeight; return el; };
+
+// built as elements, so nothing an agent writes can become markup
+const inline = raw => raw.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\))/).map(part =>
+  /^\*\*.+\*\*$/.test(part) ? make('strong', { textContent: part.slice(2, -2) }) : /^`.+`$/.test(part) ? make('code', { textContent: part.slice(1, -1) })
+    : /^\[.+\]\(.+\)$/.test(part) ? part.slice(1, part.indexOf('](')) : part);
+const write = (el, raw) => blocks(raw).forEach((block, k) => {
+  const now = JSON.stringify(block), old = el.children[k];
+  if (old?.source === now) return; // only the end of a growing answer changes
+  const fresh = block.tag === 'pre' ? make('pre', {}, make('code', { textContent: block.text })) : block.items ? make(block.tag, {}, ...block.items.map(i => make('li', {}, ...inline(i)))) : make(block.tag === 'h' ? 'h3' : 'p', {}, ...inline(block.text));
+  fresh.source = now;
+  if (old) old.replaceWith(fresh); else el.append(fresh);
+});
+const fileRow = file => make('button', { className: 'file', title: `Open ${file.slice(6)}`, onclick: () => openDeck(file) }, make('span', { textContent: file.slice(6) }), make('em', { textContent: 'Open' }));
+const you = turn => make('div', { className: 'you', textContent: turn.text });
+const answer = turn => {
+  const body = make('div', { className: 'body' });
+  write(body, turn.text);
+  return make('div', { className: 'answer' }, make('div', { className: 'by', textContent: AGENTS[turn.who]?.name || turn.who }), body);
+};
+const undoRow = turn => {
+  const row = make('div', { className: 'undo' });
+  const fill = () => row.replaceChildren(...(turn.undone ? [make('span', { textContent: 'Changes undone.' })] : []), make('button', { textContent: turn.undone ? 'Bring them back' : 'Undo changes', onclick: async e => {
+    if (busy) return;
+    e.target.disabled = true;
+    try {
+      turn.version = await invoke('restore_version', { version: turn.version, files: [...turn.files, ...(turn.listed ? ['decks/list.js'] : [])] });
+      turn.undone = !turn.undone;
+      play(turn.undone ? 'stop' : 'change', 3);
+      remember();
+      fill();
+      if (turn.files.includes(at.path.slice(1)) && !(await stamps()).has(at.path.slice(1))) deck.src = home; // the open deck is gone
+      else if (at.path === '/' || turn.files.includes(at.path.slice(1))) say('reload');
+    } catch (why) { row.replaceChildren(make('span', { className: 'error', textContent: String(why) })); }
+  } }));
+  fill();
+  return row;
+};
+const finish = (el, turn) => {
+  if (turn.files?.length) el.append(make('div', { className: 'files' }, ...turn.files.map(fileRow)), ...(turn.version ? [undoRow(turn)] : []));
+  if (turn.failed) el.append(make('p', { className: 'error', textContent: turn.failed }));
+  if (turn.stopped) el.append(make('p', { className: 'quiet', textContent: 'Stopped.' }));
+};
+const draw = () => {
+  $('fresh').hidden = !chat.turns.length;
+  if (chat.turns.length) {
+    log.replaceChildren(...chat.turns.map(turn => { if (turn.who === 'you') return you(turn); const el = answer(turn); finish(el, turn); return el; }));
+    log.scrollTop = log.scrollHeight;
+  } else log.replaceChildren(make('div', { className: 'hello' },
+    make('h2', { textContent: 'What should your next deck be about?' }),
+    make('p', { textContent: 'Describe it, or open a deck and ask for a change. You see every edit as it happens.' }),
+    ...['Make a 10-slide deck about how coffee is made, for people who have only had instant', 'Make the opening slide fill the whole screen'].map(t =>
+      make('button', { textContent: t, onclick: () => { text.value = t; grow(); text.focus(); } }))));
+};
+
+// ---------- which agent, which model ----------
+const menu = $('menu'), pick = $('pick'), lists = {}, states = {};
+const label = () => {
+  const id = chat.model[chat.agent] || '';
+  pick.children[0].textContent = AGENTS[chat.agent].name;
+  pick.children[1].textContent = id ? lists[chat.agent]?.find(m => m.id === id)?.name || id : 'Default';
+  pick.setAttribute('aria-label', `Agent and model: ${pick.children[0].textContent}, ${pick.children[1].textContent}`);
+};
+const option = (on, props, ...kids) => { const el = make('button', { type: 'button', tabIndex: on ? 0 : -1, ...props }, ...kids); return el; };
+const drawMenu = () => {
+  $('agents').replaceChildren(...Object.entries(AGENTS).map(([id, a]) => {
+    const on = id === chat.agent, el = option(on, { onclick: () => { play('tap'); chat.agent = id; remember(); label(); drawMenu(); $('agents').querySelector('[aria-checked="true"]').focus(); ready(); loadModels(); } },
+      make('b', { textContent: a.name }), make('small', { textContent: { missing: 'Not installed', 'signed-out': 'Not signed in' }[states[id]] || a.maker }));
+    el.setAttribute('role', 'radio');
+    el.setAttribute('aria-checked', on);
+    return el;
+  }));
+  const list = lists[chat.agent] || models(chat.agent, ''), chosen = chat.model[chat.agent] || '';
+  $('models').replaceChildren(...list.map(m => {
+    const on = m.id === chosen, el = option(on, { onclick: () => { play('tap'); chat.model[chat.agent] = m.id; remember(); label(); closeMenu(); } }, make('span', { textContent: m.name }), ...(m.id ? [] : [make('small', { textContent: `Chosen by ${AGENTS[chat.agent].name}` })]));
+    el.setAttribute('role', 'option');
+    el.setAttribute('aria-selected', on);
+    return el;
+  }));
+  if (!$('models').querySelector('[tabindex="0"]')) $('models').firstChild.tabIndex = 0;
+  $('models').querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+};
+const loadModels = async () => {
+  const agent = chat.agent;
+  if (lists[agent]?.length > 1) return;
+  lists[agent] = models(agent, await invoke('agent_models', { agent }).catch(() => ''));
+  if (agent !== chat.agent) return;
+  label();
+  if (!menu.hidden) { const inside = $('models').contains(document.activeElement); drawMenu(); if (inside) $('models').querySelector('[tabindex="0"]').focus(); }
+};
+const closeMenu = (focus = true) => { menu.hidden = true; pick.setAttribute('aria-expanded', 'false'); if (focus) text.focus(); };
+pick.onclick = () => {
+  if (!menu.hidden) return closeMenu();
+  menu.hidden = false;
+  pick.setAttribute('aria-expanded', 'true');
+  drawMenu();
+  loadModels();
+  $('models').querySelector('[tabindex="0"]').focus();
+  for (const id of Object.keys(AGENTS)) check(id).then(() => { if (!menu.hidden) $('agents').querySelectorAll('small').forEach((el, k) => { const a = Object.keys(AGENTS)[k]; el.textContent = { missing: 'Not installed', 'signed-out': 'Not signed in' }[states[a]] || AGENTS[a].maker; }); });
+};
+menu.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); return closeMenu(); }
+  const group = e.target.closest('#agents, #models'), step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+  if (!group || !step) return;
+  e.preventDefault();
+  const all = [...group.children], next = all[(all.indexOf(e.target) + step + all.length) % all.length];
+  if (group.id === 'agents') next.click(); else next.focus();
+});
+addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !pick.contains(e.target)) closeMenu(false); });
+addEventListener('blur', () => { if (!menu.hidden && document.activeElement === deck) closeMenu(false); }); // a click in the deck
+
+const check = async agent => (states[agent] = await invoke('agent_status', { agent }));
+const notice = (words, action, act) => {
+  $('notice').hidden = !words;
+  if (!words) return;
+  $('notice').querySelector('p').textContent = words;
+  Object.assign($('notice').querySelector('button'), { textContent: action, onclick: act, disabled: false });
+};
+async function ready() {
+  const agent = chat.agent, { name, maker, app, get } = AGENTS[agent], state = await check(agent);
+  if (agent !== chat.agent) return false; // switched while we were asking
+  if (state === 'missing') notice(`${name} answers through ${app}, which is not installed on this computer. Install it from ${get}, then check again.`, 'Check again', ready);
+  else if (state === 'signed-out') notice(`Sign in to ${app} to start. Your browser opens ${maker}’s own page, and Bardi never sees your password.`, 'Sign in', async e => {
+    e.target.disabled = true;
+    e.target.textContent = 'Waiting for your browser';
+    const problem = await invoke('agent_login', { agent }).then(() => '', String);
+    if (await ready()) loadModels();
+    else if (problem && agent === chat.agent) $('notice').querySelector('p').textContent = `${problem} Try again, or run “${agent} ${agent === 'claude' ? 'auth login' : 'login'}” in a terminal.`;
+  });
+  else notice('');
+  return state === 'ready';
+}
+
+// ---------- one message ----------
+const stamps = async () => new Map((await invoke('list_files')).map(f => [f.path, f.stamp]));
+let stopped = false;
+async function ask(message) {
+  const agent = chat.agent, thread = chat.sessions[agent], read = reader(agent), { name } = AGENTS[agent];
+  busy = true;
+  stopped = false;
+  document.body.classList.add('busy');
+  Object.assign(send, { title: 'Stop' }).setAttribute('aria-label', 'Stop');
+  const missed = chat.turns.slice(thread?.seen || 0); // said to another agent
+  const turn = { who: agent, text: '', files: [] };
+  chat.turns.push({ who: 'you', text: message });
+  $('fresh').hidden = false;
+  play('send');
+  add(you({ text: message }));
+  log.scrollTop = log.scrollHeight;
+  const el = answer(turn), body = el.querySelector('.body'), wait = make('div', { className: 'wait' }, make('i'), make('span', { textContent: 'Thinking' }), make('time'));
+  el.append(wait);
+  add(el);
+  const start = Date.now(), clock = setInterval(() => { const s = Math.round((Date.now() - start) / 1000); if (s > 4) wait.lastChild.textContent = s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; }, 1000);
+  const parts = new Map(), named = new Set();
+  const version = await invoke('keep_version').catch(() => null), first = await stamps();
+  let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
+  const paint = () => { queued = false; const stay = pinned(); write(body, turn.text = [...parts.values()].join('\n\n')); if (stay) log.scrollTop = log.scrollHeight; };
+  // an agent names a deck when it reads one too, so only a changed file counts
+  const compare = () => checking = checking.then(async () => {
+    const now = await stamps();
+    for (const file of named) if (now.has(file) && now.get(file) !== before.get(file)) {
+      if (!turn.files.includes(file)) turn.files.push(file);
+      play('change', edits++);
+      if (at.path === '/' + file) say('reload'); // the change appears as soon as it is written
+    }
+    before = now;
+  }).catch(() => {});
+  const events = new Channel();
+  events.onmessage = line => {
+    for (const e of read(line)) {
+      if (e.session) session = e.session;
+      if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); wait.children[1].textContent = 'Writing'; if (!queued) { queued = true; requestAnimationFrame(paint); } }
+      if (e.doing) wait.children[1].textContent = e.doing;
+      if (e.used?.length) { e.used.forEach(f => named.add(f)); compare(); }
+      if (e.failed) turn.failed = e.failed;
+    }
+  };
+  let prompt = message;
+  if (at.path.startsWith('/decks/')) {
+    say('where');
+    await new Promise(r => setTimeout(r, 60));
+    prompt = `[The user has ${at.path.slice(1)} open on slide ${at.slide}.]\n\n${prompt}`;
+  }
+  if (missed.length) prompt = `[Earlier in this chat, with another assistant:\n${missed.map(t => `${t.who === 'you' ? 'User' : AGENTS[t.who]?.name}: ${t.text}`).join('\n').slice(-8000)}]\n\n${prompt}`;
+  await invoke('chat', { agent, model: chat.model[agent] || null, session: session || null, prompt, events }).catch(why => { turn.failed ||= String(why); });
+  await compare();
+  if (turn.files.length) {
+    turn.version = version;
+    turn.listed = before.get('decks/list.js') !== first.get('decks/list.js'); // a new deck also changed the menu
+  }
+  clearInterval(clock);
+  paint();
+  wait.remove();
+  if (stopped) { turn.stopped = true; delete turn.failed; }
+  else if (!turn.text && !turn.failed) turn.failed = `${name} stopped without an answer.`;
+  play(turn.stopped ? 'stop' : turn.failed ? 'fail' : 'done');
+  const stay = pinned();
+  finish(el, turn);
+  if (turn.failed && !turn.files.length) el.append(make('button', { className: 'again', textContent: 'Try again', onclick: () => { if (busy) return; chat.turns.splice(-2); draw(); submit(message); } }));
+  if (stay) log.scrollTop = log.scrollHeight;
+  chat.turns.push(turn);
+  if (session) chat.sessions[agent] = { id: session, seen: chat.turns.length };
+  remember();
+  if (at.path === '/' && turn.files.length) say('reload');
+  busy = false;
+  document.body.classList.remove('busy');
+  Object.assign(send, { title: 'Send' }).setAttribute('aria-label', 'Send');
+}
+
+const grow = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; document.body.classList.toggle('typed', !!text.value.trim()); };
+const submit = async message => { if (message && await ready() && !busy) { text.value = ''; grow(); ask(message); } };
+text.addEventListener('input', grow);
+text.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) $('ask').requestSubmit(); }
+  if (e.key === 'Escape' && busy) { stopped = true; invoke('chat_stop'); }
+});
+$('ask').addEventListener('submit', e => {
+  e.preventDefault();
+  if (busy) { stopped = true; invoke('chat_stop'); } else submit(text.value.trim());
+});
+$('fresh').onclick = () => { if (busy) return; chat.turns = []; chat.sessions = {}; remember(); draw(); text.focus(); };
+draw();
+label();
+
+startBackup({ invoke, make, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
