@@ -36,14 +36,14 @@ class SaveTest(unittest.TestCase):
         return response.status, response.getheader("ETag")
 
     def test_saves_in_a_row(self):
-        _, version = self.ask("HEAD")
+        _, version = self.ask("GET")
         status, version = self.ask("PUT", body="second", If_Match=version)
         self.assertEqual(status, 204)
         self.assertEqual(self.ask("PUT", body="third", If_Match=version)[0], 204)
         self.assertEqual(self.deck.read_text(), "third")
 
     def test_out_of_date_tab_cannot_overwrite(self):
-        _, version = self.ask("HEAD")
+        _, version = self.ask("GET")
         self.deck.write_text("agent's work")
         self.assertEqual(self.ask("PUT", body="old tab", If_Match=version)[0], 412)
         self.assertEqual(self.ask("PUT", body="old tab")[0], 412)
@@ -52,7 +52,7 @@ class SaveTest(unittest.TestCase):
     def test_only_decks_from_this_computer(self):
         self.assertEqual(self.ask("PUT", "/index.html", "x")[0], 403)
         self.assertEqual(self.ask("PUT", "/decks/new.html", "x")[0], 403)
-        _, version = self.ask("HEAD")
+        _, version = self.ask("GET")
         self.assertEqual(self.ask("PUT", body="x", If_Match=version, Host="evil.example")[0], 403)
         self.assertEqual(self.deck.read_text(), "first")
 

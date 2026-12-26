@@ -22,8 +22,10 @@
   }
   addEventListener('popstate', e => { if (e.state?.kit === 'guard') location.replace('../index.html'); });
 
-  const SEL = 'h1,h2,h3,p,li,.big,.term,.pr,.table-wrap,.graph,.logo-lockup,.steps>div,.terms>div,.why>div,.rules>div,.vs>div:not(.vs-mid),.recap li,.kit-text';
+  const SEL = 'h1,h2,h3,p,li,.big,.term,.pr,.table-wrap,.graph,.steps>div,.terms>div,.why>div,.rules>div,.vs>div:not(.vs-mid),.recap li,.kit-text';
   const SNAP = 6; // px
+  const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+  const combo = k => MAC ? `⌘${k}` : `Ctrl+${k}`;
   const version = document.querySelector('meta[name="deck-version"]')?.content || '1';
   // a saved snapshot is tied to the deck version; bump deck-version when a deck's source changes
   const KEY = `deck-doc:${location.pathname}:v${version}`;
@@ -32,7 +34,6 @@
   const cur = () => slidesNow().findIndex(s => s.classList.contains('is-active'));
   const go = n => window.show?.(n);
   const mark = () => slidesNow().forEach(s => s.querySelectorAll(SEL).forEach(el => el.setAttribute('data-kit', '')));
-  try { Object.keys(localStorage).filter(k => k.startsWith('deck-edits:')).forEach(k => localStorage.removeItem(k)); } catch {}
 
   // ---------- document state: snapshot, load, history ----------
   const clean = root => {
@@ -47,7 +48,8 @@
     });
     return root;
   };
-  const snapshot = () => slidesNow().map(s => clean(s.cloneNode(true)).outerHTML).join('\n');
+  const htmlOf = s => clean(s.cloneNode(true)).outerHTML;
+  const snapshot = () => slidesNow().map(htmlOf).join('\n');
   const load = (html, at) => {
     const old = slidesNow();
     const tpl = document.createElement('template');
@@ -163,11 +165,11 @@
     <button class="kit-row" data-act="text">${icon(I.text)}<span>Text box</span>${key('T')}</button>
     <h4>Selection</h4>
     <p class="kit-sel-info">Nothing selected</p>
-    <button class="kit-row" data-act="dup" disabled>${icon(I.copy)}<span>Duplicate</span>${key('Ctrl D')}</button>
+    <button class="kit-row" data-act="dup" disabled>${icon(I.copy)}<span>Duplicate</span>${key(combo('D'))}</button>
     <button class="kit-row" data-act="delete" disabled>${icon(I.trash)}<span>Delete</span>${key('Del')}</button>
     <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
     <div class="kit-status" role="status" aria-live="polite"></div>
-    <button class="kit-save" data-act="save">${icon(I.save)}<span>Save to file</span> ${key('Ctrl S')}</button>`;
+    <button class="kit-save" data-act="save">${icon(I.save)}<span>Save to file</span> ${key(combo('S'))}</button>`;
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
   const selInfo = side.querySelector('.kit-sel-info');
   // screen pixels map to stage pixels through the deck's single scale
@@ -272,7 +274,7 @@
     requestAnimationFrame(() => {
       const anims = slidesNow()[cur()].getAnimations({ subtree: true });
       anims.forEach(a => { a.cancel(); a.play(); });
-      // ponytail: looping effects stop wherever they are when the replay ends
+      // looping effects stop wherever they are when the replay ends
       const end = Math.max(0, ...anims.map(a => a.effect.getComputedTiming().endTime).filter(Number.isFinite));
       playTimer = setTimeout(() => body.classList.remove('kit-play'), Math.min(end, 16000) + 200);
     });
@@ -310,7 +312,7 @@
     for (const el of sel) el.classList.contains('kit-text') ? el.remove() : (el.style.visibility = 'hidden');
     select([]);
     commit();
-    toast(`Deleted ${n} ${n === 1 ? 'item' : 'items'}. Ctrl+Z brings it back.`);
+    toast(`Deleted ${n} ${n === 1 ? 'item' : 'items'}. ${combo('Z')} brings it back.`);
   };
 
   // ---------- text editing ----------
@@ -536,15 +538,13 @@
   addEventListener('resize', () => { positionBox(); build(); });
 
   // ---------- slide thumbnails: overview (O) and the strip along the bottom in edit mode ----------
-  const tileFor = (s, k, at, edit) => {
+  const tileFor = (s, edit) => {
     const tile = document.createElement('div');
-    tile.className = 'kit-tile' + (k === at ? ' is-current' : '');
+    tile.className = 'kit-tile';
     tile.tabIndex = 0;
-    tile.dataset.i = k;
     tile.draggable = edit;
-    tile.setAttribute('aria-label', `Slide ${k + 1}`);
     tile.innerHTML = `<div class="kit-thumb"><div class="kit-stage"></div></div>
-      <div class="kit-tile-foot"><span>${String(k + 1).padStart(2, '0')}</span>
+      <div class="kit-tile-foot"><span></span>
       ${edit ? `<button data-ov="dup" title="Duplicate slide" aria-label="Duplicate slide">${icon(I.copy)}</button><button data-ov="del" title="Delete slide" aria-label="Delete slide">${icon(I.trash)}</button>` : ''}</div>`;
     const stage = tile.querySelector('.kit-stage');
     Object.assign(stage.style, { width: '1920px', height: '1080px', background: 'var(--bg)' });
@@ -564,8 +564,18 @@
     return tile;
   };
   const fill = (grid, edit) => {
-    const list = slidesNow(), at = cur();
-    grid.replaceChildren(...list.map((s, k) => tileFor(s, k, at, edit)));
+    const old = [...grid.children], at = cur();
+    // a slide that did not change keeps its thumbnail; building one copies the whole slide
+    slidesNow().forEach((s, k) => {
+      const html = htmlOf(s), hit = old.findIndex(t => t.html === html);
+      const tile = hit > -1 ? old.splice(hit, 1)[0] : Object.assign(tileFor(s, edit), { html });
+      tile.dataset.i = k;
+      tile.setAttribute('aria-label', `Slide ${k + 1}`);
+      tile.classList.toggle('is-current', k === at);
+      tile.querySelector('.kit-tile-foot span').textContent = String(k + 1).padStart(2, '0');
+      if (grid.children[k] !== tile) grid.insertBefore(tile, grid.children[k] || null);
+    });
+    old.forEach(t => t.remove());
     requestAnimationFrame(() => grid.querySelectorAll('.kit-thumb').forEach(t => { t.firstElementChild.style.transform = `scale(${t.clientWidth / 1920})`; }));
   };
   const buildOverview = () => {
@@ -573,7 +583,7 @@
     ov.innerHTML = `
       <div class="kit-ov-head">
         <h2>Slides</h2><span>${slidesNow().length} slides</span>
-        <p>${edit ? 'Drag to reorder · Ctrl+D duplicates · Delete removes · Enter opens' : 'Click a slide to jump to it'}</p>
+        <p>${edit ? `Drag to reorder · ${combo('D')} duplicates · Delete removes · Enter opens` : 'Click a slide to jump to it'}</p>
         ${edit ? '<button data-ov="reset">Reset all edits</button>' : ''}
         <button data-ov="close">Close <kbd>Esc</kbd></button>
       </div>
@@ -652,7 +662,7 @@
     if (slidesNow().length === 1) return toast('A deck needs at least one slide');
     keepActive(() => { slidesNow()[k].remove(); return k; });
     focusTile(k, root);
-    toast('Slide deleted. Ctrl+Z brings it back.');
+    toast(`Slide deleted. ${combo('Z')} brings it back.`);
   };
   const resetAll = () => {
     if (last === orig) return toast('No edits to reset');
@@ -662,7 +672,7 @@
     load(orig, cur());
     persist();
     build();
-    toast('All edits reset. Ctrl+Z brings them back.');
+    toast(`All edits reset. ${combo('Z')} brings them back.`);
   };
 
   let dragFrom = null;
@@ -791,7 +801,6 @@
   bar.addEventListener('click', onTool);
   side.addEventListener('click', onTool);
 
-  // ---------- save into the .html ----------
   // ---------- save into the .html, then keep it saved ----------
   const serialize = () => {
     const doc = document.documentElement.cloneNode(true);
@@ -805,6 +814,37 @@
     doc.removeAttribute('data-theme'); // the viewer's choice, not part of the deck
     doc.querySelectorAll('#aurora, #bar').forEach(n => n.removeAttribute('style'));
     return '<!doctype html>\n' + doc.outerHTML;
+  };
+  // The deck as its author wrote it. A save puts the slides that changed into this text and leaves the rest
+  // alone, so formatting and comments survive and a diff shows only the edit.
+  let source = null;
+  const readSource = text => {
+    const at = [], tag = /<section\b|<\/section>/g;
+    let depth = 0, start = 0;
+    for (let m; (m = tag.exec(text));) {
+      if (m[0] === '<section') { if (!depth++) start = m.index; }
+      else if (!--depth) at.push([start, tag.lastIndex]);
+    }
+    const written = at.map(([a, b]) => text.slice(a, b));
+    const html = written.map(w => {
+      const tpl = document.createElement('template');
+      tpl.innerHTML = w;
+      return tpl.content.firstElementChild && clean(tpl.content.firstElementChild).outerHTML;
+    });
+    if (!at.length || html.join('\n') !== orig) return; // slides built some other way: save the page itself
+    source = {
+      slides: new Map(html.map((h, k) => [h, written[k]])),
+      gaps: at.slice(1).map(([a], k) => text.slice(at[k][1], a)),
+      head: text.slice(0, at[0][0]),
+      tail: text.slice(at.at(-1)[1]),
+      count: at.length,
+    };
+  };
+  const deckText = () => {
+    if (!source) return serialize();
+    const now = slidesNow().map(htmlOf);
+    const tail = now.length === source.count ? source.tail : source.tail.replace(/(id="tot">)\d+/, (_, id) => id + String(now.length).padStart(2, '0'));
+    return source.head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(h) ?? h)).join('') + tail;
   };
   const fileName = decodeURIComponent(location.pathname.split('/').pop()) || 'deck.html';
 
@@ -869,7 +909,7 @@
     request.catch(err => console.warn('Full screen unavailable:', err.message));
   };
   const portableHTML = async () => {
-    const doc = new DOMParser().parseFromString(serialize(), 'text/html');
+    const doc = new DOMParser().parseFromString(deckText(), 'text/html');
     doc.documentElement.dataset.theme = document.documentElement.dataset.theme; // export looks the way it does now
     const assets = new Map();
     await inlineStyles(doc, assets);
@@ -942,13 +982,13 @@
   const forgetDraft = () => { try { localStorage.removeItem(KEY); } catch {} };
   // the version of the file this tab has open; the server refuses a save made from any other
   // shortcut: read just after the page loads, so an edit in those few milliseconds is missed; send it with the page if that ever happens
-  let opened = served ? fetch(location.pathname, { method: 'HEAD' }).then(res => res.headers.get('ETag')).catch(() => null) : null;
+  let opened = served ? fetch(location.pathname).then(async res => { readSource(await res.text()); return res.headers.get('ETag'); }).catch(() => null) : null;
   const put = async version => {
     if (conflict) return version;
     setSave('saving');
     const sent = last;
     try {
-      const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body: serialize() });
+      const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body: deckText() });
       if (res.status === 412) {
         conflict = true;
         forgetDraft(); // or a reload would bring this tab's older copy back
@@ -974,7 +1014,7 @@
         && await file.requestPermission({ mode: 'readwrite' }) !== 'granted') return setSave('paused');
       setSave('saving');
       const w = await file.createWritable();
-      await w.write(serialize());
+      await w.write(deckText());
       await w.close();
       setSave('saved', `to ${file.name}`);
     } catch (err) {
@@ -996,7 +1036,7 @@
     stopTyping();
     if (!served && !file) {
       if (!window.showSaveFilePicker) {
-        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([serialize()], { type: 'text/html' })), download: fileName });
+        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([deckText()], { type: 'text/html' })), download: fileName });
         a.click();
         return toast('Downloaded. Replace the original file with it.');
       }
