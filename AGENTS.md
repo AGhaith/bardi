@@ -60,7 +60,7 @@ Keep this structure and these ids; the scripts depend on them. For a small label
 
 ## The canvas
 
-Every slide is exactly 1920 by 1080 pixels and is scaled to fit the screen. Size everything in `px`, never `vw`, `vh` or media queries. `.wrap` holds the content and is 1580px wide. Text is 28px by default; keep anything people must read at 22px or more.
+Every slide is exactly 1920 by 1080 pixels and is scaled to fit the screen. Size everything in `px`, never `vw`, `vh` or media queries. `.wrap` holds the content and is 1580px wide. Text is 28px by default. Someone at the back of a room has to read it: use 28px or more for anything that matters, and 22px only for captions, code and axis labels.
 
 ## Blocks
 
@@ -84,7 +84,25 @@ In code, escape `<`, `>` and `&`. Colour it with spans: `.k` keyword, `.s` strin
 
 ## Motion
 
-Animation is the main reason people use Bardi, so give every deck at least one moment built for its subject: a diagram that draws itself, a chart that counts up, a process that plays out. `welcome.html` has nine to learn from.
+Animation is the main reason people use Bardi. A deck of headings, lists and tables is a failed deck, however correct it is.
+
+- **Open with a scene, not a title beside a picture.** The first slide fills the whole 1920 by 1080 canvas with something from the subject, moving, with the title set into it.
+- **Build two or three more big moments** for a deck of about ten slides: a process that plays out, a cutaway that comes apart, a camera that travels, a chart that grows. Draw them at 900px or larger, or edge to edge.
+- **At most one slide in three may be only text or a table.** For each of the others, ask what the audience should see happen, and draw that.
+- **Give drawings depth:** several layers, light and shadow, small details and secondary movement. One flat shape in the middle of a slide looks unfinished.
+
+`welcome.html` shows the level to aim for. Read how its slides are built, then make something new for your subject instead of copying its scenes. The techniques:
+
+| Effect | How |
+| --- | --- |
+| Scene that fills the slide | An `svg` or `div` with `position: absolute; inset: 0`, placed before `.wrap` in the `section` |
+| Depth | Three or more layers that move by different amounts |
+| Camera move | One wide SVG group, animated with `transform` between stops |
+| Line that draws itself | `pathLength="1"` with `stroke-dasharray` and `stroke-dashoffset` |
+| Reveal | `clip-path` or a mask that grows from the point of interest |
+| Many small parts | Repeat one element, with `--i` or `--d` for its delay |
+
+Rules for every animation:
 
 - Put `data-a` on a block to animate it in, and `style="--i:N"` to set its turn. Higher numbers arrive later.
 - Animate one idea per slide, and make the motion explain something. Do not animate every word.
@@ -109,7 +127,8 @@ Animation is the main reason people use Bardi, so give every deck at least one m
 - One idea per slide. The heading says the point, not the topic: "Cold water ruins espresso", not "Water temperature".
 - Slides support a speaker. Cut any sentence the speaker will say aloud.
 - Vary the layout. Three slides in a row with the same block feels like a form.
-- Do not invent facts, figures or quotes. Ask, or mark them clearly as placeholders.
+- Fill the canvas. If the bottom third is empty, make the picture or the type bigger.
+- Do not invent facts, figures or quotes. Ask, or mark them clearly as placeholders. When you finish, list every number and claim that came from your own knowledge, with its slide, so the user can check it.
 
 ## Check your work
 
