@@ -9,10 +9,10 @@
 // Only the slide on screen renders, and one WebGL context serves the whole deck. Thumbnails, edit mode and reduced
 // motion show second `still`, so pick a moment when everything has arrived. Nothing is written to the page.
 (() => {
-  const scenes = new Map(), root = document.documentElement, painted = new WeakSet();
+  const scenes = new Map(), root = document.documentElement;
   const embed = () => root.classList.contains('kit-embed'); // a preview in the menu
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let gl = null, env = null, frame = 0, scale = 1, slow = 0, last = 0;
+  let painted = new WeakSet(), gl = null, env = null, frame = 0, scale = 1, slow = 0, last = 0;
 
   const renderer = () => {
     if (gl) return gl;
@@ -23,6 +23,20 @@
     env = make.fromScene(new THREE.RoomEnvironment(), .04).texture; // soft studio light for every material
     make.dispose();
     return gl;
+  };
+
+  // a picture on the slide, <img id="map" src="img/map.webp" alt="" hidden>, as a texture; the scene is drawn again once it is there
+  const picture = id => {
+    const map = new THREE.Texture(), img = document.getElementById(id);
+    map.anisotropy = 8;
+    img.decode().then(() => {
+      map.image = img;
+      map.needsUpdate = true;
+      painted = new WeakSet();
+      wake();
+      later(paintNext);
+    }, () => console.error(`3D scene: the picture "${id}" did not load`));
+    return map;
   };
 
   const draw = (canvas, t, size = 1) => {
@@ -36,7 +50,7 @@
         s.scene.environmentIntensity = .4;
         s.camera = new THREE.PerspectiveCamera(35, w / h, .1, 200);
         s.camera.position.set(0, 0, 10);
-        s.update = s.build({ THREE, scene: s.scene, camera: s.camera, renderer: gl }) || (() => {});
+        s.update = s.build({ THREE, scene: s.scene, camera: s.camera, renderer: gl, picture }) || (() => {});
       }
       s.update(t, root.dataset.theme === 'light');
       gl.setSize(Math.round(w * size), Math.round(h * size), false);
