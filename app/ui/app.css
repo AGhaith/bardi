@@ -156,7 +156,7 @@ body:not(.typed, .busy) #send { background: var(--raised); color: var(--muted); 
 .orb { width: 26vh; height: 26vh; margin: -13vh; transform: translateX(var(--sx)); transition: transform 1.7s cubic-bezier(.45, 0, .25, 1); }
 .orb i { inset: 0; border-radius: 50%; transform: translateY(var(--sy)); transition: transform 1.7s cubic-bezier(.3, 0, .1, 1), background-color 1.4s, box-shadow 1.4s; }
 .sun i { background: #fff6e3; box-shadow: 0 0 9vh 2vh rgb(255 244 218 / .75), 0 0 34vh 12vh rgb(255 232 190 / .5); }
-[data-step="0"] .sun { --sx: 53vw; --sy: 54vh; } [data-step="1"] .sun { --sx: 91vw; --sy: 21vh; } [data-step="2"] .sun { --sx: 95vw; --sy: 54vh; } .calm .sun { --sx: 97vw; --sy: 90vh; }
+.sun { --sx: 53vw; --sy: 54vh; } [data-step="1"] .sun { --sx: 91vw; --sy: 21vh; } [data-step="2"] .sun { --sx: 95vw; --sy: 54vh; } .calm .sun { --sx: 97vw; --sy: 90vh; }
 [data-step="1"] .sun i { background: #fffdf6; } [data-step="2"] .sun i { background: #ffe0a8; box-shadow: 0 0 10vh 2vh rgb(255 214 150 / .7), 0 0 44vh 14vh rgb(255 178 104 / .5); }
 .moon { --sx: 60vw; --sy: 84vh; width: 13vh; height: 13vh; margin: -6.5vh; } .calm .moon { --sx: 91vw; --sy: 15vh; transition-delay: .15s; }
 .moon i { background: #f6e9d2; box-shadow: 0 0 5vh rgb(246 226 190 / .4), 0 0 26vh 5vh rgb(240 210 165 / .16); }
