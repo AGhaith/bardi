@@ -26,6 +26,7 @@
   }
   addEventListener('popstate', e => { if (e.state?.kit === 'guard') location.replace('../index.html'); });
 
+  const LOOKS = ['', 'broadsheet', 'blueprint', 'glacier', 'fig']; // their colours are in theme.css
   const SEL = 'h1,h2,h3,p,li,.big,.term,.pr,.table-wrap,.graph,.steps>div,.terms>div,.why>div,.rules>div,.vs>div:not(.vs-mid),.recap li,.kit-text';
   const SNAP = 6; // px
   const version = document.querySelector('meta[name="deck-version"]')?.content || '1';
@@ -53,11 +54,16 @@
     return root;
   };
   const htmlOf = s => clean(s.cloneNode(true)).outerHTML;
-  const snapshot = () => slidesNow().map(htmlOf).join('\n');
+  // the look belongs to the deck, so it is part of every snapshot: undo, saving and the presenter view all get it
+  const LOOK = /^<!--look:([\w-]*)-->/;
+  const slidesText = () => slidesNow().map(htmlOf).join('\n');
+  const snapshot = () => (document.documentElement.dataset.look ? `<!--look:${document.documentElement.dataset.look}-->` : '') + slidesText();
+  const wear = look => { if (look) document.documentElement.dataset.look = look; else document.documentElement.removeAttribute('data-look'); };
   const load = (html, at) => {
     const old = slidesNow();
     const tpl = document.createElement('template');
-    tpl.innerHTML = html;
+    wear(html.match(LOOK)?.[1]);
+    tpl.innerHTML = html.replace(LOOK, '');
     old[0].before(tpl.content);
     old.forEach(s => s.remove());
     mark();
@@ -164,6 +170,8 @@
     <button class="kit-row" data-act="presenter" title="A second window with your notes, the next slide and a timer">${icon(I.screens)}<span>Presenter view</span>${key('S')}</button>
     <button class="kit-row" data-act="play">${icon(I.play)}<span>Play animations</span>${key('A')}</button>
     <button class="kit-row" data-act="theme">${icon(I.theme)}<span>Light or dark</span>${key('D')}</button>
+    <h4>Look</h4>
+    <div class="kit-looks" role="group" aria-label="Look">${LOOKS.map(l => `<button data-look-name="${l}" aria-pressed="false" title="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}" aria-label="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}"></button>`).join('')}</div>
     <h4>History</h4>
     <div class="kit-pair">
       <button class="kit-row" data-act="undo">${icon(I.undo)}<span>Undo</span></button>
@@ -178,6 +186,8 @@
     <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
     <div class="kit-status" role="status" aria-live="polite"></div>
     <button class="kit-save" data-act="save">${icon(I.save)}<span>Save to file</span> ${key('Ctrl S')}</button>`;
+  const drawLooks = () => side.querySelectorAll('[data-look-name]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lookName === (document.documentElement.dataset.look || '')));
+  drawLooks();
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
   const selInfo = side.querySelector('.kit-sel-info');
   // screen pixels map to stage pixels through the deck's single scale
@@ -652,6 +662,7 @@
   }
   let stripQueued = false;
   onCommit = () => {
+    drawLooks();
     if (stripQueued || mode !== 'edit') return;
     stripQueued = true;
     requestAnimationFrame(() => { stripQueued = false; buildStrip(); });
@@ -836,8 +847,9 @@
   const onTool = e => {
     const b = e.target.closest('button');
     if (!b) return;
-    const a = b.dataset.act;
-    if (b.dataset.mode === 'present') present();
+    const a = b.dataset.act, look = b.dataset.lookName;
+    if (look !== undefined) { stopTyping(); wear(look); drawLooks(); commit(); }
+    else if (b.dataset.mode === 'present') present();
     else if (b.dataset.mode === 'edit') editDeck();
     else if (a === 'slides') ov.hidden ? openOverview() : closeOverview();
     else if (a === 'edit') editDeck();
@@ -895,7 +907,7 @@
       tpl.innerHTML = w;
       return tpl.content.firstElementChild && clean(tpl.content.firstElementChild).outerHTML;
     });
-    if (!at.length || html.join('\n') !== orig) return; // slides built some other way: save the page itself
+    if (!at.length || html.join('\n') !== orig.replace(LOOK, '')) return; // slides built some other way: save the page itself
     source = {
       slides: new Map(html.map((h, k) => [h, written[k]])),
       bare: new Map(html.map((h, k) => [noteless(h), written[k].replace(/\s*<aside class="notes"[^>]*>[\s\S]*?<\/aside>/, '')])),
@@ -909,7 +921,9 @@
     if (!source) return serialize();
     const now = slidesNow().map(htmlOf);
     const tail = now.length === source.count ? source.tail : source.tail.replace(/(id="tot">)\d+/, (_, id) => id + String(now.length).padStart(2, '0'));
-    return source.head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(h) ?? withNote(h))).join('') + tail;
+    const look = document.documentElement.dataset.look;
+    const head = source.head.replace(/<html\b[^>]*>/, tag => tag.replace(/\s+data-look="[^"]*"/, '').replace(/>$/, look ? ` data-look="${look}">` : '>'));
+    return head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(h) ?? withNote(h))).join('') + tail;
   };
   const fileName = decodeURIComponent(location.pathname.split('/').pop()) || 'deck.html';
 
@@ -938,6 +952,9 @@
     return assets.get(url);
   };
   const inlineCSS = async (css, base, assets) => {
+    // fonts this deck does not use stay out of the file
+    const used = new Set([...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/['"]/g, '')));
+    css = css.replace(/@font-face\s*{[^}]*?font-family:\s*['"]?([^'";]+)['"]?;[^}]*}/g, (face, family) => used.has(family) ? face : '');
     const pattern = /url\(\s*(['"]?)(.*?)\1\s*\)/gi;
     const urls = await Promise.all([...css.matchAll(pattern)].map(async match =>
       `url("${await embeddedURL(match[2].trim(), base, assets)}")`));
@@ -977,6 +994,7 @@
     const doc = new DOMParser().parseFromString(deckText(), 'text/html');
     doc.documentElement.dataset.theme = document.documentElement.dataset.theme; // export looks the way it does now
     const assets = new Map();
+    await document.fonts.ready;
     doc.querySelectorAll('aside.notes').forEach(n => n.remove()); // the file goes to the audience
     await inlineStyles(doc, assets);
     await inlineScripts(doc);

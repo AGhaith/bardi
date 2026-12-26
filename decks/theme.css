@@ -44,6 +44,41 @@
     --glow-2: #ebbe7038;
     --glow-3: #f6f2e6;
   }
+
+  /* Looks: <html data-look="blueprint">. Each sets its own few colours for dark and light, the rest are mixed from
+     them. To add one, copy a pair here and add its name to LOOKS in kit.js. */
+  [data-look] {
+    --bg-2: color-mix(in oklab, var(--bg), var(--fg) 9%);
+    --panel: color-mix(in oklab, var(--bg), var(--fg) 5%);
+    --panel-line: color-mix(in oklab, var(--bg), var(--fg) 20%);
+    --line: color-mix(in oklab, var(--bg), var(--fg) 16%);
+    --muted: color-mix(in oklab, var(--fg), var(--bg) 22%);
+    --comment: color-mix(in oklab, var(--fg), var(--bg) 26%);
+    --hit: color-mix(in oklab, var(--bg), var(--accent-fill) 24%);
+    --letterbox: #000;
+    --shadow: #000a;
+    --glow-1: color-mix(in oklab, var(--bg), var(--fg) 8%);
+    --glow-2: color-mix(in oklab, transparent, var(--accent-fill) 9%);
+    --glow-3: color-mix(in oklab, var(--bg), var(--fg) 5%);
+  }
+  [data-look][data-theme="light"] {
+    --letterbox: color-mix(in oklab, var(--bg), var(--fg) 14%);
+    --glow-1: color-mix(in oklab, var(--bg), var(--accent-fill) 14%);
+    --glow-2: color-mix(in oklab, transparent, var(--accent-fill) 22%);
+    --glow-3: color-mix(in oklab, var(--bg), var(--accent-fill) 8%);
+    --shadow: color-mix(in oklab, transparent, var(--fg) 20%);
+  }
+  [data-look="broadsheet"] { --bg: #141312; --fg: #f8f6f1; --accent: #ff7d6e; --accent-fill: #ff7d6e; --on-accent: #1a0d0b; --accent-2: #a9c4e6; --warn: #ffb35c; --display: "Newsreader", Georgia, serif; }
+  [data-look="broadsheet"][data-theme="light"] { --bg: #f8f7f3; --fg: #161412; --accent: #a81d14; --accent-fill: #ffc2b8; --on-accent: #1a0d0b; --accent-2: #24507e; --warn: #8a4b00; }
+  [data-look="broadsheet"] :is(h1, h2) { font-weight: 600; letter-spacing: -.028em; }
+  [data-look="blueprint"] { --bg: #0b2a5b; --fg: #f2f7ff; --accent: #ffd95e; --accent-fill: #ffd95e; --on-accent: #0b2147; --accent-2: #8fd6ff; --warn: #ffb4a0; --display: "Archivo", system-ui, sans-serif; }
+  [data-look="blueprint"][data-theme="light"] { --bg: #edf3fb; --fg: #0b2a5b; --accent: #0a55b8; --accent-fill: #ffd95e; --on-accent: #0b2147; --accent-2: #006a72; --warn: #a3341c; }
+  [data-look="blueprint"] :is(h1, h2) { font-stretch: 118%; font-weight: 650; letter-spacing: -.025em; }
+  [data-look="glacier"] { --bg: #0b1a1f; --fg: #f1fafb; --accent: #7fe3e8; --accent-fill: #7fe3e8; --on-accent: #06262a; --accent-2: #c3b8ff; --warn: #ffb09c; }
+  [data-look="glacier"][data-theme="light"] { --bg: #f1f8f9; --fg: #0c2329; --accent: #00656f; --accent-fill: #8fe4e8; --on-accent: #06262a; --accent-2: #5143a8; --warn: #a3341c; }
+  [data-look="fig"] { --bg: #24101f; --fg: #fff4ef; --accent: #ff9d78; --accent-fill: #ff9d78; --on-accent: #2b0f16; --accent-2: #c7d98a; --warn: #ffd166; --display: "Archivo", system-ui, sans-serif; }
+  [data-look="fig"][data-theme="light"] { --bg: #fdf4f0; --fg: #30112a; --accent: #a5264c; --accent-fill: #ffb394; --on-accent: #2b0f16; --accent-2: #4b6011; --warn: #8a4b00; }
+  [data-look="fig"] :is(h1, h2) { font-stretch: 70%; font-weight: 850; letter-spacing: -.01em; line-height: .96; }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; }
   body {
