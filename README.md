@@ -62,12 +62,19 @@ A deck opens in edit mode. Click to select, drag to move, double-click to change
 | `←` `→` | Previous or next slide |
 | `D` | Switch between light and dark |
 | `O` | See and reorder all slides |
+| `S` | Open the presenter view in a second window |
+| `L` | Laser pointer, while presenting |
+| `H` | Spotlight, while presenting. Scroll to resize it |
+| `I` | Pen (ink), while presenting. Drawings clear when the slide changes |
+| `Esc` | Put the laser, spotlight or pen away, then leave full screen |
 | `T` | Add a text box |
 | `A` | Replay the slide's animations |
 | `Ctrl+Z` | Undo |
 | `M` | Back to the menu |
 
-**Export HTML** in the sidebar gives you one file to send. It opens in any browser, offline, without Bardi.
+**Notes and presenter view.** Type what you want to say in the **Notes** field under each slide. Press `S` to open the presenter view: the current and next slide, your notes, a timer and the clock. Put it on your laptop screen, the deck on the projector, and move through the slides from either window. If nothing opens, allow pop-ups for the page. The presenter view and the pointing tools need the deck opened through `serve.py` or a website, not as a file.
+
+**Export HTML** in the sidebar gives you one file to send. It opens in any browser, offline, without Bardi. Your notes are left out of it. They are still in the deck file, so anyone who has that file, or your website, can read them.
 
 > [!IMPORTANT]
 > If your agent changes a deck you have open, reload the tab to see it. Until you do, the editor refuses to save, so your tab cannot overwrite the agent's work.

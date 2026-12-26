@@ -86,6 +86,27 @@
   transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease);
 }
 .kit-side::-webkit-scrollbar { display: none; }
+
+/* notes for the slide on screen, between it and the strip */
+.kit-notes {
+  position: fixed; left: 252px; right: 12px; bottom: 148px; z-index: 20; height: 58px;
+  display: none; align-items: flex-start; gap: 14px; padding: 8px 14px;
+  background: var(--kit-solid); border: 1px solid var(--kit-line); border-radius: 12px;
+  font: 500 .82rem/20px var(--kit-font); color: var(--kit-muted); cursor: text;
+}
+.kit-edit .kit-notes { display: flex; }
+.kit-notes textarea {
+  flex: 1; height: 40px; padding: 0; border: 0; outline: 0; resize: none; background: transparent;
+  font: 400 .9rem/20px var(--kit-font); color: var(--kit-fg); caret-color: var(--kit-accent);
+  scrollbar-width: none;
+}
+.kit-notes textarea::placeholder { color: var(--kit-muted); }
+.kit-notes:focus-within { height: 140px; border-color: var(--kit-accent); box-shadow: 0 0 0 1px var(--kit-accent), 0 24px 48px -16px var(--kit-shadow); }
+.kit-notes:focus-within textarea { height: 122px; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent; }
+
+/* laser, spotlight and pen: under the toolbar, over the slide */
+.kit-fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 19; cursor: none; touch-action: none; }
+.kit-fx[data-tool="pen"] { cursor: crosshair; }
 .kit-edit .kit-side { transform: none; opacity: 1; pointer-events: auto; }
 .kit-side h4 { margin: 16px 8px 4px; font: 500 .68rem/1 var(--kit-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--kit-muted); }
 .kit-side a, .kit-side button {
@@ -118,6 +139,8 @@
   font: 400 .8rem/1.2 var(--kit-font); color: var(--kit-fg); white-space: nowrap;
   animation: kitToast 2.4s var(--kit-ease) both;
 }
+/* or edit mode's freeze would hold every toast at its invisible last frame */
+body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state: running !important; }
 @keyframes kitToast { from { opacity: 0; transform: translateY(8px); } 12%, 80% { opacity: 1; transform: none; } to { opacity: 0; } }
 
 /* ---------- edit mode on the slide ---------- */
