@@ -14,7 +14,7 @@
     };
     try { localStorage.setItem('bardi-theme', next); } catch {}
     // cross-fades the whole page as one picture; gradients and SVG cannot transition their colours.
-    if (fade && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(change);
+    if (fade && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(change).ready.catch(() => {}); // resizing the window ends it early
     else change();
   };
   apply();

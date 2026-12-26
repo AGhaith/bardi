@@ -168,20 +168,29 @@ pub fn save_picture(app: tauri::AppHandle, request: tauri::ipc::Request) -> Resu
     let name = request.headers().get("name").and_then(|p| server::decode(p.to_str().ok()?)).ok_or("No name")?;
     let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err("No picture".into()) };
     if !body.starts_with(b"\x89PNG") { return Err("Not a picture".into()) }
-    new_picture(&app.path().download_dir().map_err(text)?, &name, body).map_err(text)
+    new_file(&app.path().download_dir().map_err(text)?, &name, " code", "png", body).map_err(text)
 }
 
-fn new_picture(dir: &Path, name: &str, body: &[u8]) -> io::Result<String> {
+/// The same for a deck in one .bardi file.
+#[tauri::command(async)]
+pub fn save_deck(app: tauri::AppHandle, request: tauri::ipc::Request) -> Result<String, String> {
+    let name = request.headers().get("name").and_then(|p| server::decode(p.to_str().ok()?)).ok_or("No name")?;
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err("No deck".into()) };
+    if !body.starts_with(b"\x1f\x8b") { return Err("Not a deck".into()) }
+    new_file(&app.path().download_dir().map_err(text)?, &name, "", "bardi", body).map_err(text)
+}
+
+fn new_file(dir: &Path, name: &str, after: &str, end: &str, body: &[u8]) -> io::Result<String> {
     let plain: String = name.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '-' }).take(80).collect();
     for n in 1..1000 {
-        let file = if n == 1 { format!("{plain} code.png") } else { format!("{plain} code {n}.png") };
+        let file = if n == 1 { format!("{plain}{after}.{end}") } else { format!("{plain}{after} {n}.{end}") };
         match fs::OpenOptions::new().write(true).create_new(true).open(dir.join(&file)) {
             Ok(mut to) => return io::Write::write_all(&mut to, body).map(|_| file),
             Err(why) if why.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(why) => return Err(why),
         }
     }
-    Err(io::Error::other("Too many codes with that name in Downloads."))
+    Err(io::Error::other("Too many files with that name in Downloads."))
 }
 
 const KEPT: usize = 30;
@@ -285,10 +294,10 @@ mod tests {
     fn a_picture_never_replaces_a_file_or_leaves_the_folder() {
         let dir = std::env::temp_dir().join(format!("bardi-picture-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
-        assert_eq!(new_picture(&dir, "my deck", b"a").unwrap(), "my deck code.png");
-        assert_eq!(new_picture(&dir, "my deck", b"b").unwrap(), "my deck code 2.png");
+        assert_eq!(new_file(&dir, "my deck", " code", "png", b"a").unwrap(), "my deck code.png");
+        assert_eq!(new_file(&dir, "my deck", " code", "png", b"b").unwrap(), "my deck code 2.png");
         assert_eq!(fs::read(dir.join("my deck code.png")).unwrap(), b"a");
-        assert_eq!(new_picture(&dir, "../../x", b"c").unwrap(), "------x code.png");
+        assert_eq!(new_file(&dir, "../../x", " code", "png", b"c").unwrap(), "------x code.png");
         fs::remove_dir_all(dir).unwrap();
     }
 

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The .bardi file type. The same as fileAssociations in tauri.conf.json, plus its icon, which Tauri has no setting for. -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Bardi deck</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Owner</string>
+      <key>CFBundleTypeIconFile</key><string>deck</string>
+      <key>LSItemContentTypes</key>
+      <array><string>io.github.aghaith.bardi.deck</string></array>
+    </dict>
+  </array>
+  <key>UTExportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>io.github.aghaith.bardi.deck</string>
+      <key>UTTypeDescription</key><string>Bardi deck</string>
+      <key>UTTypeIconFile</key><string>deck</string>
+      <key>UTTypeConformsTo</key>
+      <array><string>public.data</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array><string>bardi</string></array>
+        <key>public.mime-type</key>
+        <array><string>application/x-bardi</string></array>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>

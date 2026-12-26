@@ -2,6 +2,7 @@
 
 mod agents;
 mod library;
+mod opened;
 mod server;
 mod update;
 
@@ -19,10 +20,18 @@ fn server_url(port: tauri::State<Port>) -> String {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // on Windows a double-click starts the app again: hand the file to the one that is open. Must be the first plugin
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, folder| {
+        if let Some(file) = args.get(1) { opened::open(app, PathBuf::from(folder).join(file)); }
+        if let Some(window) = app.get_webview_window("main") { let _ = window.unminimize(); let _ = window.set_focus(); }
+    }));
+    builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(agents::Running::default())
         .manage(update::Found::default())
+        .manage(opened::Opened::default())
         .setup(|app| {
             let root = std::env::var_os("BARDI_HOME")
                 .map(PathBuf::from)
@@ -35,6 +44,8 @@ fn main() {
             })?;
             app.manage(Port(port));
             app.manage(Library(root));
+            #[cfg(not(target_os = "macos"))]
+            if let Some(file) = std::env::args_os().nth(1) { opened::open(app.handle(), file.into()); }
             let handle = app.handle().clone();
             let opened = AtomicUsize::new(0);
 
@@ -69,6 +80,9 @@ fn main() {
             library::read_file,
             library::write_file,
             library::save_picture,
+            library::save_deck,
+            opened::opened_file,
+            opened::preview_deck,
             library::keep_version,
             library::restore_version,
             agents::agent_status,
@@ -85,6 +99,11 @@ fn main() {
         .run(|app, event| {
             // an agent must not keep changing files after the app is closed
             match event {
+                #[cfg(target_os = "macos")]
+                tauri::RunEvent::Opened { urls } => {
+                    if let Some(file) = urls.iter().find_map(|u| u.to_file_path().ok()) { opened::open(app, file); }
+                    if let Some(window) = app.get_webview_window("main").filter(|w| w.is_visible().unwrap_or(false)) { let _ = window.unminimize(); let _ = window.set_focus(); }
+                }
                 tauri::RunEvent::Exit => app.state::<agents::Running>().stop(),
                 // a presenter window left open must not keep the app running
                 tauri::RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == "main" => app.exit(0),

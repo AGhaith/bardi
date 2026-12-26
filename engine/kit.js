@@ -1212,7 +1212,7 @@
     if (e.data !== 'portable' || !['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'].includes(e.origin)) return;
     stopTyping();
     const portable = decodeURIComponent(location.pathname);
-    try { e.source.postMessage({ portable, title: document.title, html: await portableHTML() }, '*'); }
+    try { e.source.postMessage({ portable, title: document.title, source: deckText(), html: await portableHTML() }, '*'); }
     catch (err) { e.source.postMessage({ portable, why: `The deck could not be prepared. ${err.message}` }, '*'); }
   });
 

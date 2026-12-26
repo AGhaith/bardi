@@ -111,6 +111,14 @@ To release:
 
 `app/ui/sand.js` draws the desert behind it with one small WebGL shader. It stops when the store closes, and stands still for people who ask for less motion. Words sit straight on it, so keep its colours within the contrast rule in both themes.
 
+## Deck files
+
+A `.bardi` file is gzipped JSON: `{ "bardi": 1, "html": …, "images": { "decks/img/a.webp": base64 } }`. The HTML is the deck file as it is, notes included. Raise the number only if an older app could not read the file. `app/ui/opened.js` writes and reads it, and `app/src/opened.rs` takes the file from the system: an event on the Mac, an argument on Windows, where a second start hands it to the app that is open.
+
+A file can come from anyone, so it is shown before it is added. The server gives that page (`/opened/deck`) a sandbox policy: no address of its own, nothing but its own content and `engine/`. Adding uses `arrange()` in `bundle.js`, the same as the store, so no file here is replaced. From then on it runs next to the other decks, which is why the page warns about code and shows it.
+
+The file type is declared twice: `fileAssociations` in `app/tauri.conf.json`, and `app/Info.plist`, which adds the Mac icon. `app/hooks.nsh` sets the Windows icon. The drawings are `app/icons/source/deck*.svg`, packed like the app icon into `deck.icns` and `deck.ico`.
+
 ## Sharing
 
 The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `service/`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep one empty module around the square, or phones stop reading it.
