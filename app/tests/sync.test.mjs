@@ -1,6 +1,6 @@
-// node app/ui/sync.test.mjs
+// node app/tests/sync.test.mjs
 import assert from 'node:assert/strict';
-import { copyName, listMissing, plan } from './sync.js';
+import { copyName, listMissing, plan } from '../ui/sync.js';
 
 const step = (local, remote, known) => plan(local ? [{ path: 'a', stamp: local }] : [], remote ? [{ path: 'a', rev: remote }] : [], known ? { a: known } : {})[0]?.do;
 const k = { stamp: 's1', rev: 1 };

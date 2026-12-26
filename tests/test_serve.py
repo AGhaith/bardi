@@ -1,12 +1,14 @@
-"""Checks the rules for saving decks. Run it with `python3 test_serve.py`."""
+"""Checks the rules for saving decks. Run it with `python3 tests/test_serve.py`."""
 import http.client
 import http.server
+import sys
 import tempfile
 import threading
 import unittest
 from pathlib import Path
 
-import serve
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import serve  # noqa: E402
 
 
 class SaveTest(unittest.TestCase):

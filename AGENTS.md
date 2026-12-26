@@ -1,6 +1,6 @@
 # Building decks with Bardi
 
-You are in a repo of HTML slide decks. Each deck is one file in `decks/`. There is no framework, build step or dependency; do not add any. If you are changing Bardi itself rather than a deck, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first.
+You are in a repo of HTML slide decks. Each deck is one file in `decks/`; what makes them run is in `engine/`. There is no framework, build step or dependency; do not add any. If you are changing Bardi itself rather than a deck, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first.
 
 ## Before you write
 
@@ -24,11 +24,11 @@ Read [bardi.md](bardi.md) as well. It teaches how to plan a deck, what to animat
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="deck-version" content="1">
 <title>Deck title</title>
-<script src="theme.js"></script>
-<link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="kit.css">
-<script src="kit.js" defer></script>
+<script src="../engine/theme.js"></script>
+<link rel="stylesheet" href="../engine/fonts/fonts.css">
+<link rel="stylesheet" href="../engine/theme.css">
+<link rel="stylesheet" href="../engine/kit.css">
+<script src="../engine/kit.js" defer></script>
 <style>
   /* styles only this deck needs */
 </style>
@@ -47,7 +47,7 @@ Read [bardi.md](bardi.md) as well. It teaches how to plan a deck, what to animat
   <div class="counter" aria-live="polite"><b id="cur">01</b> / <span id="tot">01</span></div>
   <div class="progress" id="bar"></div>
 </div>
-<script src="deck.js"></script>
+<script src="../engine/deck.js"></script>
 </body>
 </html>
 ```
@@ -158,8 +158,8 @@ three.js is included; do not load it from the internet. Slide 7 of `blocks.html`
 ```
 
 ```html
-<script src="three.js"></script>
-<script src="scene.js"></script>
+<script src="../engine/three.js"></script>
+<script src="../engine/scene.js"></script>
 <script>
   scene3d('planet', ({ THREE, scene, camera }) => {
     const planet = new THREE.Mesh(new THREE.SphereGeometry(2, 64, 48), new THREE.MeshStandardMaterial({ color: '#e0a03c', roughness: .6 }));
@@ -205,7 +205,7 @@ Slides 1 and 4 of `welcome.html` show how far this goes: a desert, and an eclips
 
 ## Colour and type
 
-- Use the variables at the top of `decks/theme.css`, never fixed colours. That is what makes a deck work in both light and dark.
+- Use the variables at the top of `engine/theme.css`, never fixed colours. That is what makes a deck work in both light and dark.
 - `--accent` is for text and lines. `--accent-fill` is for filled areas, with `--on-accent` text on it.
 - `.hl` marks the key words in a heading. Use it at most once per slide.
 - **Pick a look that fits the subject.** `<html lang="en" data-look="blueprint">` changes colours and headings together. `broadsheet` is a newspaper with serif headings, `blueprint` is technical, `glacier` is cold and clean, `fig` is warm and loud. Without the attribute a deck uses Papyrus, the sand look. All of them have a light and a dark version.

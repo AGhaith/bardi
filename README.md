@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/bardi-on-dark.svg">
-    <img src="docs/bardi-on-light.svg" alt="Bardi" width="320">
+    <source media="(prefers-color-scheme: dark)" srcset="engine/bardi-on-dark.svg">
+    <img src="engine/bardi-on-light.svg" alt="Bardi" width="320">
   </picture>
 </p>
 
@@ -12,8 +12,8 @@
 <p align="center">
   <a href="https://aghaith.github.io/bardi/decks/welcome.html">
     <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="docs/social.jpg">
-      <img src="docs/demo.webp" alt="Two slides from the Welcome deck. Wind lifts sand off the dunes and it forms the word Bardi. Then the Moon passes in front of the Sun, seen from space and from the ground." width="720">
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/social.jpg">
+      <img src="docs/img/demo.webp" alt="Two slides from the Welcome deck. Wind lifts sand off the dunes and it forms the word Bardi. Then the Moon passes in front of the Sun, seen from space and from the ground." width="720">
     </picture>
   </a>
 </p>
@@ -49,8 +49,8 @@ On Windows, double-click `start.bat` instead.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/editor-dark.jpg">
-    <img src="docs/editor-light.jpg" alt="The Bardi editor: tools on the left, the current slide in the middle, all slides in a strip below" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/editor-dark.jpg">
+    <img src="docs/img/editor-light.jpg" alt="The Bardi editor: tools on the left, the current slide in the middle, all slides in a strip below" width="860">
   </picture>
 </p>
 
@@ -106,4 +106,4 @@ Editor improvements, tooling, translations and example decks are welcome. Start 
 
 ## License
 
-[MIT](LICENSE). The bundled fonts, Archivo, Bricolage Grotesque, JetBrains Mono and Newsreader, use the [SIL Open Font License](decks/fonts/OFL.txt). The Earth and Moon maps in the Welcome deck are made from images by NASA Earth Observatory and NASA's Scientific Visualization Studio.
+[MIT](LICENSE). The bundled fonts, Archivo, Bricolage Grotesque, JetBrains Mono and Newsreader, use the [SIL Open Font License](engine/fonts/OFL.txt). The Earth and Moon maps in the Welcome deck are made from images by NASA Earth Observatory and NASA's Scientific Visualization Studio.

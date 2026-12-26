@@ -8,8 +8,14 @@ This is for people changing Bardi itself. To build a deck, read [AGENTS.md](../A
 index.html          Menu. Reads decks/list.js and shows a live preview of each deck.
 serve.py            Local server. Serves files and saves decks.
 start.bat           Starts serve.py on Windows.
-decks/
+decks/              Only decks: what a person makes.
   list.js           The decks shown in the menu.
+  welcome.html      Demo deck: what the animation can do.
+  dot.html          Demo deck: flat 2D animation, HTML and CSS only.
+  lock.html         Example talk: one 3D object in four situations.
+  blocks.html       Reference deck: every common layout block.
+  img/              Pictures used on slides.
+engine/             What every deck and the menu run on.
   deck.js           Navigation and scaling, for every deck.
   theme.css         Slide theme: colour variables, layout blocks, animations.
   theme.js          Light and dark, for the menu, the editor and the slides.
@@ -18,15 +24,15 @@ decks/
   scene.js          3D scenes: clock, rendering, thumbnails. Only decks with 3D load it.
   three.js          three.js in one file. Do not edit.
   fonts/            Self-hosted fonts and their license.
-  welcome.html      Demo deck: what the animation can do.
-  dot.html          Demo deck: flat 2D animation, HTML and CSS only.
-  blocks.html       Reference deck: every common layout block.
-  *.html            One file per deck.
+  bardi-on-*.svg    The logo, for dark and light backgrounds.
 app/                Desktop app for Mac and Windows.
-docs/               This file, the logo and screenshots.
+service/            Online part of the app: backup, share links and the store.
+tests/              Checks for serve.py. The app and the service keep their own.
+docs/               This file, the privacy page and screenshots.
+bardi.md            The skill that teaches agents to make good decks.
 ```
 
-A change to a shared file affects every deck, so check them all.
+A change in `engine/` affects every deck, so check them all.
 
 ## The stage
 
@@ -101,11 +107,11 @@ To release:
 
 ## Deck store
 
-`app/ui/store.js` shows the store and `app/backup/store.js` keeps it. An upload has two files: the page people watch, which runs in the same closed frame as a shared deck, and the deck they download, with its pictures. They are made on the author's computer and could differ, so the keeper sees every piece of code in the download before approving it. A downloaded deck runs next to the person's other decks. `on_navigation` in `main.rs` and the server's policy keep it from sending anything away, but it could still change them.
+`app/ui/store.js` shows the store and `service/store.js` keeps it. An upload has two files: the page people watch, which runs in the same closed frame as a shared deck, and the deck they download, with its pictures. They are made on the author's computer and could differ, so the keeper sees every piece of code in the download before approving it. A downloaded deck runs next to the person's other decks. `on_navigation` in `main.rs` and the server's policy keep it from sending anything away, but it could still change them.
 
 ## Sharing
 
-The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `app/backup`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep one empty module around the square, or phones stop reading it.
+The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `service/`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep one empty module around the square, or phones stop reading it.
 
 ## The server
 
@@ -122,7 +128,7 @@ npx @tauri-apps/cli@2.13.1 dev
 
 `build` instead of `dev` makes the app. The **Desktop app** workflow on GitHub builds it for Mac and Windows. No Apple or Microsoft certificate is used, so both systems warn before opening one. The Mac app is signed ad hoc (`"signingIdentity": "-"`); without that, macOS calls a downloaded copy damaged and will not open it.
 
-The icon has three drawings in `app/`: `icon-16.svg` for 16 and 24 pixels, `icon-32.svg` for 32, and `icon.svg` for everything larger. Thin cuts blur at small sizes, so `tauri icon` with one file is not enough: render each drawing at its own sizes, then pack them into `icon.icns` and `icon.ico`.
+The icon has three drawings in `app/icons/source/`: `icon-16.svg` for 16 and 24 pixels, `icon-32.svg` for 32, and `icon.svg` for everything larger. Thin cuts blur at small sizes, so `tauri icon` with one file is not enough: render each drawing at its own sizes, then pack them into `icon.icns` and `icon.ico`.
 
 `Bardi.icon` is the Mac icon for macOS 26 and later, with its own dark and clear versions. `icons/Assets.car` is that icon compiled, and is the file the build uses, because compiling needs Xcode 26. After changing `Bardi.icon`, put it in the `icon` list in `tauri.conf.json` in place of `icons/Assets.car`, build with Xcode 26, copy `Contents/Resources/Assets.car` out of the app, and restore the list.
 
@@ -132,7 +138,7 @@ app/src/server.rs   serve.py again, in Rust, with the same four protections.
 app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates add new example decks and refresh the ones nobody changed (`.delivered` holds them as delivered). A deck the person edited, deleted or made is never touched.
 app/src/agents.rs   Runs Claude Code, Codex or the Antigravity CLI for the chat.
 app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), welcome.js (first launch; img/ holds the dune pictures behind it), backup.js (account and backup), sync.js, pack.js (makes uploads smaller), sound.js (made in code, no audio files).
-app/backup/         The backup service: a Cloudflare Worker, Neon and R2.
+app/tests/          Tests of the window's scripts.
 ```
 
 **The deck is in a frame from another origin** (`http://127.0.0.1:8767`), so a script in a deck cannot reach the app. They talk only through `postMessage`, in `theme.js`. Set `BARDI_HOME` to use another folder while testing.
@@ -145,4 +151,4 @@ app/backup/         The backup service: a Cloudflare Worker, Neon and R2.
 
 **Google sign-in.** The app asks the service to start, keeps a secret half called `challenge`, and opens Google's page in the browser. Google returns through the service to `http://127.0.0.1:<port>/signed-in` with the other half. `server.rs` passes that to the window, and only both halves together give a session. To see the welcome screens again, remove `welcomed` from the app's local storage.
 
-Tests: `cargo test`, `node ui/agents.test.mjs`, `node ui/sync.test.mjs` and `node ui/pack.test.mjs`, all in `app/`. `npm test` in `app/backup/` checks the service.
+Tests: `cargo test` and `node tests/<name>.test.mjs` for each file there, all in `app/`. `npm test` in `service/` checks the service.
