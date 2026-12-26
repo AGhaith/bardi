@@ -103,6 +103,8 @@ app/supabase.sql    The table for backups.
 
 **Chat.** Each message starts the agent's own command line tool once, and later messages continue its session. `agents.rs` gives every agent the same limits: it may read and change files in the library, but not outside it. `agents.js` turns their three output formats into the same few events. To add an agent, add its arguments in `arguments()`, its reader and name in `agents.js`, and a case in `agents.test.mjs`. If someone switches agents in the middle of a chat, the new one is sent what it missed.
 
+**Undo.** Before each message `library.rs` copies the decks to `.history/` in the library and keeps the last 30 copies. Undo puts the changed files back, after making another copy, so it can be undone too.
+
 **Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup.
 
 Tests: `cargo test`, `node ui/agents.test.mjs` and `node ui/sync.test.mjs`, all in `app/`.

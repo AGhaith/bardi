@@ -64,6 +64,9 @@ main { position: relative; height: calc(100% - var(--bar)); overflow: hidden; }
 .file:hover { background: var(--raised); }
 .file span { overflow: hidden; text-overflow: ellipsis; }
 .file em { font-style: normal; color: var(--accent); }
+.undo { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; min-height: 28px; }
+.undo button { height: 28px; padding: 0 8px; margin-left: -8px; color: var(--fg); }
+.undo span + button { margin-left: 0; }
 .again { justify-self: start; border: 1px solid var(--line); color: var(--fg); }
 .error { color: var(--warn); }
 .quiet { color: var(--muted); font-size: 13px; }

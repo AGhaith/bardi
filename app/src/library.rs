@@ -87,6 +87,53 @@ pub fn write_file(library: State<Library>, request: tauri::ipc::Request) -> Resu
     server::save(&file, body).map_err(text)
 }
 
+const KEPT: usize = 30;
+
+/// Copies the decks and the list as they are now, so a chat message can be undone. Returns the copy's name.
+fn keep(root: &Path) -> io::Result<String> {
+    let history = root.join(".history");
+    fs::create_dir_all(&history)?;
+    let mut old: Vec<u64> = fs::read_dir(&history)?.flatten().filter_map(|e| e.file_name().to_str()?.parse().ok()).collect();
+    old.sort_unstable();
+    let name = old.last().map_or(1, |n| n + 1);
+    let to = history.join(name.to_string()).join("decks");
+    fs::create_dir_all(&to)?;
+    for entry in fs::read_dir(root.join("decks"))?.flatten() {
+        let file = entry.file_name();
+        if is_users(&Path::new("decks").join(&file)) { fs::copy(entry.path(), to.join(&file))?; }
+    }
+    for n in old.iter().rev().skip(KEPT - 1) { fs::remove_dir_all(history.join(n.to_string()))?; }
+    Ok(name.to_string())
+}
+
+/// Puts files back the way copy `name` has them; one that was not there yet is taken away.
+/// Everything is copied first, so the returned name undoes this too.
+fn put_back(root: &Path, name: &str, files: &[String]) -> io::Result<String> {
+    let from = root.join(".history").join(name);
+    if name.is_empty() || !name.bytes().all(|b| b.is_ascii_digit()) || !from.is_dir() || files.iter().any(|f| !backed_up(f) || !is_users(Path::new(f))) {
+        return Err(io::Error::other("That version is no longer kept."));
+    }
+    let bodies: Vec<_> = files.iter().map(|f| fs::read(from.join(f)).ok()).collect(); // before `keep` clears the oldest
+    let now = keep(root)?;
+    for (file, body) in files.iter().zip(bodies) {
+        let target = root.join(file);
+        match body {
+            Some(body) => server::save(&target, &body)?,
+            None if target.exists() => fs::remove_file(target)?,
+            None => {}
+        }
+    }
+    Ok(now)
+}
+
+#[tauri::command(async)]
+pub fn keep_version(library: State<Library>) -> Result<String, String> { keep(&library.0).map_err(text) }
+
+#[tauri::command(async)]
+pub fn restore_version(library: State<Library>, version: String, files: Vec<String>) -> Result<String, String> {
+    put_back(&library.0, &version, &files).map_err(text)
+}
+
 #[tauri::command]
 pub fn open_folder(library: State<Library>) -> Result<(), String> {
     let program = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
@@ -103,6 +150,30 @@ mod tests {
         for no in ["decks/kit.js", "index.html", "../x.html", "decks/../x.html", "decks/..\\x.html", "decks/img/../../a.png", "decks/C:x.html", "/decks/a.html", "decks/.a.html"] {
             assert!(!backed_up(no), "{no}");
         }
+    }
+
+    #[test]
+    fn a_message_can_be_undone_and_redone() {
+        let root = std::env::temp_dir().join(format!("bardi-history-{}", std::process::id()));
+        fs::create_dir_all(root.join("decks")).unwrap();
+        let (a, b) = (root.join("decks/a.html"), root.join("decks/b.html"));
+        fs::write(&a, "before").unwrap();
+        let point = keep(&root).unwrap();
+        fs::write(&a, "after").unwrap();
+        fs::write(&b, "new deck").unwrap();
+        let files = ["decks/a.html".to_string(), "decks/b.html".to_string()];
+        let redo = put_back(&root, &point, &files).unwrap();
+        assert_eq!(fs::read_to_string(&a).unwrap(), "before");
+        assert!(!b.exists());
+        put_back(&root, &redo, &files).unwrap();
+        assert_eq!(fs::read_to_string(&a).unwrap(), "after");
+        assert_eq!(fs::read_to_string(&b).unwrap(), "new deck");
+        for (name, file) in [("../x", "decks/a.html"), ("99", "decks/a.html"), (&point, "decks/kit.js"), (&point, "../a.html")] {
+            assert!(put_back(&root, name, &[file.to_string()]).is_err(), "{name} {file}");
+        }
+        for _ in 0..40 { keep(&root).unwrap(); }
+        assert_eq!(fs::read_dir(root.join(".history")).unwrap().count(), KEPT);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

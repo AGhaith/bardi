@@ -71,8 +71,26 @@ const answer = turn => {
   write(body, turn.text);
   return make('div', { className: 'answer' }, make('div', { className: 'by', textContent: AGENTS[turn.who]?.name || turn.who }), body);
 };
+const undoRow = turn => {
+  const row = make('div', { className: 'undo' });
+  const fill = () => row.replaceChildren(...(turn.undone ? [make('span', { textContent: 'Changes undone.' })] : []), make('button', { textContent: turn.undone ? 'Bring them back' : 'Undo changes', onclick: async e => {
+    if (busy) return;
+    e.target.disabled = true;
+    try {
+      turn.version = await invoke('restore_version', { version: turn.version, files: [...turn.files, ...(turn.listed ? ['decks/list.js'] : [])] });
+      turn.undone = !turn.undone;
+      play(turn.undone ? 'stop' : 'change', 3);
+      remember();
+      fill();
+      if (turn.files.includes(at.path.slice(1)) && !(await stamps()).has(at.path.slice(1))) deck.src = home; // the open deck is gone
+      else if (at.path === '/' || turn.files.includes(at.path.slice(1))) say('reload');
+    } catch (why) { row.replaceChildren(make('span', { className: 'error', textContent: String(why) })); }
+  } }));
+  fill();
+  return row;
+};
 const finish = (el, turn) => {
-  if (turn.files?.length) el.append(make('div', { className: 'files' }, ...turn.files.map(fileRow)));
+  if (turn.files?.length) el.append(make('div', { className: 'files' }, ...turn.files.map(fileRow)), ...(turn.version ? [undoRow(turn)] : []));
   if (turn.failed) el.append(make('p', { className: 'error', textContent: turn.failed }));
   if (turn.stopped) el.append(make('p', { className: 'quiet', textContent: 'Stopped.' }));
 };
@@ -187,7 +205,8 @@ async function ask(message) {
   add(el);
   const start = Date.now(), clock = setInterval(() => { const s = Math.round((Date.now() - start) / 1000); if (s > 4) wait.lastChild.textContent = s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; }, 1000);
   const parts = new Map(), named = new Set();
-  let edits = 0, queued = false, before = await stamps(), session = thread?.id, checking = Promise.resolve();
+  const version = await invoke('keep_version').catch(() => null), first = await stamps();
+  let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
   const paint = () => { queued = false; const stay = pinned(); write(body, turn.text = [...parts.values()].join('\n\n')); if (stay) log.scrollTop = log.scrollHeight; };
   // an agent names a deck when it reads one too, so only a changed file counts
   const compare = () => checking = checking.then(async () => {
@@ -218,6 +237,10 @@ async function ask(message) {
   if (missed.length) prompt = `[Earlier in this chat, with another assistant:\n${missed.map(t => `${t.who === 'you' ? 'User' : AGENTS[t.who]?.name}: ${t.text}`).join('\n').slice(-8000)}]\n\n${prompt}`;
   await invoke('chat', { agent, model: chat.model[agent] || null, session: session || null, prompt, events }).catch(why => { turn.failed ||= String(why); });
   await compare();
+  if (turn.files.length) {
+    turn.version = version;
+    turn.listed = before.get('decks/list.js') !== first.get('decks/list.js'); // a new deck also changed the menu
+  }
   clearInterval(clock);
   paint();
   wait.remove();
