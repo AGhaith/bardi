@@ -5,7 +5,9 @@ mod library;
 mod server;
 
 use std::path::PathBuf;
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use tauri::webview::NewWindowResponse;
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 pub struct Library(pub PathBuf);
 struct Port(u16);
@@ -26,12 +28,24 @@ fn main() {
             let port = server::start(root.clone())?;
             app.manage(Port(port));
             app.manage(Library(root));
+            let handle = app.handle().clone();
+            let opened = AtomicUsize::new(0);
 
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Bardi")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(900.0, 600.0)
-                .visible(false); // ui/app.js shows it once it has something to show
+                .visible(false) // ui/app.js shows it once it has something to show
+                // the presenter view is the only second window; its label is in no capability, so it cannot call the app
+                .on_new_window(move |url, features| {
+                    if !is_presenter(&url, port) { return NewWindowResponse::Deny; }
+                    let label = format!("presenter-{}", opened.fetch_add(1, Ordering::Relaxed));
+                    let blank = WebviewUrl::External("about:blank".parse().unwrap());
+                    match WebviewWindowBuilder::new(&handle, label, blank).window_features(features).title("Presenter view").inner_size(1280.0, 720.0).build() {
+                        Ok(window) => NewWindowResponse::Create { window },
+                        Err(_) => NewWindowResponse::Deny,
+                    }
+                });
             #[cfg(target_os = "macos")]
             let window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true)
                 .traffic_light_position(tauri::LogicalPosition::new(16.0, 22.0)); // centred in the 44px bar
@@ -57,7 +71,12 @@ fn main() {
         .expect("Bardi could not start")
         .run(|app, event| {
             // an agent must not keep changing files after the app is closed
-            if let tauri::RunEvent::Exit = event { app.state::<agents::Running>().stop(); }
+            match event {
+                tauri::RunEvent::Exit => app.state::<agents::Running>().stop(),
+                // a presenter window left open must not keep the app running
+                tauri::RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == "main" => app.exit(0),
+                _ => {}
+            }
         });
 }
 
@@ -65,4 +84,18 @@ fn main() {
 fn show_window(window: tauri::WebviewWindow) -> tauri::Result<()> {
     window.show()?;
     window.set_focus()
+}
+
+fn is_presenter(url: &tauri::Url, port: u16) -> bool {
+    url.scheme() == "http" && url.host_str() == Some("127.0.0.1") && url.port() == Some(port)
+        && url.path().starts_with("/decks/") && url.query_pairs().any(|(key, _)| key == "presenter")
+}
+
+#[test]
+fn only_the_presenter_view_may_open_a_window() {
+    let ask = |url: &str| is_presenter(&url.parse().unwrap(), 4000);
+    assert!(ask("http://127.0.0.1:4000/decks/a.html?presenter=x#2"));
+    assert!(!ask("http://127.0.0.1:4000/decks/a.html"));
+    assert!(!ask("http://127.0.0.1:4001/decks/a.html?presenter=x"));
+    assert!(!ask("https://example.com/decks/a.html?presenter=x"));
 }
