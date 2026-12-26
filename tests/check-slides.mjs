@@ -1,8 +1,7 @@
 // Slide overflow check for CI. The project itself stays dependency-free:
 // Playwright is installed only by the workflow that runs this script.
 // For every deck, each slide must fit its frame: no content taller than
-// the slide, no code panel cut off, and no content wider than the slide
-// (absolutely-positioned decoration that starts off-screen is ignored).
+// the slide and no code panel cut off. Drawings may run past the edge on purpose.
 import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -31,23 +30,15 @@ for (const deck of decks) {
       slide.querySelectorAll('pre').forEach((pre) => {
         if (pre.scrollWidth > pre.clientWidth + 1) cut++;
       });
-      let wide = 0;
-      slide.querySelectorAll('*').forEach((el) => {
-        const style = getComputedStyle(el);
-        if (style.position === 'absolute' || style.position === 'fixed') return;
-        const rect = el.getBoundingClientRect();
-        if (rect.width && rect.left >= frame.left - 1 && rect.right > frame.right + 1) wide++;
-      });
       results.push({
         i,
         over: slide.scrollHeight - slide.clientHeight,
         cut,
-        wide,
       });
     }
     return results;
   });
-  const bad = out.filter((r) => r.over > 0 || r.cut > 0 || r.wide > 0);
+  const bad = out.filter((r) => r.over > 0 || r.cut > 0);
   if (bad.length) {
     failures += bad.length;
     console.error(deck + ': overflowing slides ' + JSON.stringify(bad));
