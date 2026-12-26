@@ -13,7 +13,7 @@
   <a href="https://aghaith.github.io/bardi/decks/welcome.html">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/social.jpg">
-      <img src="docs/img/demo.webp" alt="Two slides from the Welcome deck. Wind lifts sand off the dunes and it forms the word Bardi. Then the Moon passes in front of the Sun, seen from space and from the ground." width="720">
+      <img src="docs/img/demo.webp" alt="Slides from two Bardi decks. Wind lifts sand off the dunes and it forms the word Bardi. One typed sentence draws four towers. The Moon passes in front of the Sun. Dots gather into a flying bird, and an orange dot opens into a landscape with windmills and a train." width="720">
     </picture>
   </a>
 </p>
