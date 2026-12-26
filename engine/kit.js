@@ -120,6 +120,11 @@
   const nudgePx = (el, dx, dy) => { const [x, y] = getT(el), k = K(); place(el, x + dx / k, y + dy / k); };
   const hidden = el => el.style.visibility === 'hidden';
   const visibleItems = () => [...(slidesNow()[cur()]?.querySelectorAll('[data-kit]') || [])].filter(el => !hidden(el));
+  // what was clicked; a drawing laid over the whole slide does not hide the words under it
+  const itemAt = e => {
+    const slide = e.target.closest('.slide.is-active'), item = '.slide.is-active [data-kit]';
+    return slide && (e.target.closest(item) || document.elementsFromPoint(e.clientX, e.clientY).map(el => el.closest(item)).find(el => el && !hidden(el)));
+  };
   // when a group and its children are both picked, keep only the group so nothing moves twice
   const outermost = els => els.filter(el => !els.some(o => o !== el && o.contains(el)));
   const touches = (q, l, t, r, b) => q.width && !(q.right < l || q.left > r || q.bottom < t || q.top > b);
@@ -379,7 +384,7 @@
   }
   document.addEventListener('dblclick', e => {
     if (mode !== 'edit') return;
-    const el = e.target.closest('.slide.is-active [data-kit]');
+    const el = itemAt(e);
     if (!el) return;
     select([el]);
     startTyping(el);
@@ -571,7 +576,7 @@
   document.addEventListener('pointerdown', e => {
     if (mode !== 'edit' || e.button !== 0 || e.target.closest('.kit-bar, .kit-side, .kit-box, .kit-overview, .kit-strip, .kit-notes')) return;
     field.blur(); // preventDefault below would leave it focused
-    let el = e.target.closest('.slide.is-active [data-kit]');
+    let el = itemAt(e);
     if (el?.isContentEditable) return; // let the caret move
     stopTyping();
     e.preventDefault();
@@ -1044,7 +1049,7 @@
       tx.onerror = () => reject(tx.error);
     };
   });
-  let file = null, saveTimer = null, conflict = false;
+  let file = null, saveTimer = null, conflict = false, leaving = false;
   const status = side.querySelector('.kit-status');
   const saveLabel = side.querySelector('.kit-save span');
   const STATES = {
@@ -1064,16 +1069,20 @@
   // opened through serve.py: the server writes this very file, no dialog needed
   const web = location.protocol.startsWith('http');
   const served = web && ['127.0.0.1', 'localhost'].includes(location.hostname);
-  const forgetDraft = () => { try { localStorage.removeItem(KEY); } catch {} };
+  const forgetDraft = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(BASE); } catch {} };
+  // which version of the file a draft was made from. An older draft must not replace what somebody wrote since
+  const BASE = `${KEY}:of`;
+  let known = null;
+  const dateDraft = () => { try { localStorage.setItem(BASE, known || ''); } catch {} };
   // the version of the file this tab has open; the server refuses a save made from any other
   // shortcut: read just after the page loads, so an edit in those few milliseconds is missed; send it with the page if that ever happens
-  let opened = served ? fetch(location.pathname).then(async res => { readSource(await res.text()); return res.headers.get('ETag'); }).catch(() => null) : null;
+  let opened = served ? fetch(location.pathname).then(async res => { readSource(await res.text()); return known = res.headers.get('ETag'); }).catch(() => null) : null;
   const put = async version => {
     if (conflict) return version;
     setSave('saving');
-    const sent = last;
+    const sent = last, body = deckText();
     try {
-      const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body: deckText() });
+      const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body, keepalive: leaving && body.length < 20000 });
       if (res.status === 412) {
         conflict = true;
         forgetDraft(); // or a reload would bring this tab's older copy back
@@ -1082,9 +1091,10 @@
         return version;
       }
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      if (last === sent) forgetDraft(); // the file has it now
+      known = res.headers.get('ETag');
+      if (last === sent) forgetDraft(); else dateDraft(); // the file has it now
       setSave('saved', `to ${fileName}`);
-      return res.headers.get('ETag');
+      return known;
     } catch (err) {
       setSave('error', `${err.message}. Is serve.py still running?`);
       return version;
@@ -1092,6 +1102,7 @@
   };
   const write = async () => {
     clearTimeout(saveTimer);
+    saveTimer = null;
     if (served) return opened = opened.then(put); // one at a time: each save needs the version the one before it made
     if (!file) return setSave('local');
     try {
@@ -1111,6 +1122,7 @@
   onPersist = () => {
     if (conflict) return forgetDraft();
     if (!served && !file) return setSave('local');
+    if (served) dateDraft();
     setSave('saving');
     clearTimeout(saveTimer);
     saveTimer = setTimeout(write, 800);
@@ -1140,7 +1152,22 @@
   if (served) {
     // edits made earlier that only reached the browser get written now
     setSave('saved', `to ${fileName}`);
-    if (last !== orig) write();
+    if (last !== orig) {
+      let base = null;
+      try { base = localStorage.getItem(BASE); } catch {}
+      opened.then(version => {
+        if (!base || !version || base === version) return write();
+        load(orig, cur());
+        last = orig;
+        past.length = 0;
+        forgetDraft();
+        onCommit();
+        toast('This deck was changed since you left it. A last edit that was never saved is not in it.', 7000);
+      });
+    }
+    // leaving right after an edit: do not wait for the timer
+    addEventListener('pagehide', () => { leaving = true; stopTyping(); commit(); if (saveTimer) write(); });
+    addEventListener('pageshow', () => { leaving = false; });
   } else {
     setSave('local');
     handles('readonly', st => st.get(location.pathname))

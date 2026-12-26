@@ -211,12 +211,12 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 @keyframes kitOv { from { opacity: 0; } }
 .kit-ov-head { display: flex; align-items: center; gap: 16px; max-width: 1400px; margin: 0 auto 28px; }
 .kit-ov-head h2 { font: 700 1.6rem/1 var(--kit-font); letter-spacing: -.02em; margin: 0; text-transform: none; color: var(--kit-fg); }
-.kit-ov-head > span { font: 400 .8rem var(--kit-mono); color: var(--kit-muted); }
+.kit-ov-head > span { white-space: nowrap; font: 400 .8rem var(--kit-mono); color: var(--kit-muted); }
 .kit-ov-head p { margin: 0 auto 0 16px; color: var(--kit-muted); font-size: .85rem; max-width: none; }
 .kit-ov-head button {
   display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px;
   border: 1px solid var(--kit-line); border-radius: 999px; background: transparent; color: var(--kit-fg);
-  font: 500 .8rem var(--kit-font); cursor: pointer;
+  font: 500 .8rem var(--kit-font); cursor: pointer; white-space: nowrap;
 }
 .kit-ov-head button kbd { margin-left: 2px; }
 .kit-ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px 24px; max-width: 1400px; margin: 0 auto; }
@@ -266,6 +266,16 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 @keyframes kitSpin { to { transform: rotate(360deg); } }
 
 .kit-bar button:disabled { opacity: .5; cursor: wait; }
+
+/* low windows: every button stays in sight without scrolling */
+@media (max-height: 745px) {
+  .kit-side a, .kit-side button { min-height: 28px; }
+  .kit-side h4 { margin-top: 9px; }
+  .kit-sel-info { display: none; }
+}
+@media (max-height: 625px) {
+  .kit-side h4 { height: 0; margin: 4px 0 0; overflow: hidden; }
+}
 
 /* phones: people come to watch, so only what helps there, in finger size */
 @media (pointer: coarse) and (max-width: 950px) {
