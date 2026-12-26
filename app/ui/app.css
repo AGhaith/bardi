@@ -49,7 +49,8 @@ main { position: relative; height: calc(100% - var(--bar)); overflow: hidden; }
 /* the store fades over the deck and away again; the deck stays behind it until that is done */
 #deck, #sand, #store { transition: display .26s allow-discrete, opacity .26s ease; }
 :is(#sand, #store)[hidden] { opacity: 0; pointer-events: none; }
-@starting-style { :is(#sand, #store):not([hidden]) { opacity: 0; } }
+#opened { transition: opacity .22s ease; }
+@starting-style { :is(#sand, #store, #opened):not([hidden]) { opacity: 0; } }
 /* a store deck's picture grows into its page (store.js) */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .24s; }
