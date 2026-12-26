@@ -94,12 +94,14 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 
-// phones and tablets have no arrow keys: tap to go on, tap the left quarter to go back
+// phones and tablets have no arrow keys: swipe, or tap to go on and tap the left quarter to go back
 let down = null;
 addEventListener('pointerdown', e => { down = e; });
 addEventListener('pointerup', e => {
   if (e.pointerType !== 'touch' || !down || document.body.classList.contains('kit-edit')) return;
-  if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 12 || !e.target.closest?.('.stage')) return;
+  const x = e.clientX - down.clientX, y = e.clientY - down.clientY;
+  if (Math.abs(x) > 40 && Math.abs(x) > 2 * Math.abs(y)) return show(i + (x < 0 ? 1 : -1));
+  if (Math.hypot(x, y) > 12 || !e.target.closest?.('.stage')) return;
   show(i + (e.clientX < innerWidth / 4 ? -1 : 1));
 });
 

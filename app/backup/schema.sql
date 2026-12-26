@@ -11,3 +11,14 @@ create table public.files (
 );
 -- Only the Worker reads this table. With no policies, every other role sees nothing, even if the Data API is turned on.
 alter table public.files enable row level security;
+
+-- One row per shared deck. The page itself is in the bardi-shared bucket under `id`, which is also its address.
+create table public.shares (
+  owner uuid not null,
+  path text not null check (length(path) < 300),
+  id text not null unique,
+  size integer not null check (size >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (owner, path)
+);
+alter table public.shares enable row level security;

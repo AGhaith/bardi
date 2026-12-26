@@ -192,5 +192,5 @@ export function startBackup({ invoke, listen, port, make, privacy, root, dot, on
   draw();
   backUp();
   setInterval(() => { if (!document.hidden) backUp(); }, 60000);
-  return { google, turnOn };
+  return { google, turnOn, api, user: () => user };
 }

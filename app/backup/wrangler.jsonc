@@ -4,7 +4,8 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-20",
   "observability": { "enabled": true },
-  "r2_buckets": [{ "binding": "DECKS", "bucket_name": "bardi-decks" }],
+  "r2_buckets": [{ "binding": "DECKS", "bucket_name": "bardi-decks" }, { "binding": "SHARED", "bucket_name": "bardi-shared" }],
+  "vars": { "SHARE_URL": "https://bardi-share.bardi-backup.workers.dev" }, // where wrangler.share.jsonc is deployed
   "ratelimits": [{ "name": "ATTEMPTS", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }]
   // secrets, set with `npx wrangler secret put`: DATABASE_URL, NEON_AUTH_BASE_URL
 }

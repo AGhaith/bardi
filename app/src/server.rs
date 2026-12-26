@@ -79,6 +79,10 @@ fn mime(file: &Path) -> &'static str {
     }
 }
 
+/// A deck can run any script, so a page from here may load and talk to this server only: a deck from somebody else
+/// cannot send the other decks away.
+const RULES: &str = "default-src 'self' data: blob: 'unsafe-inline'; object-src 'none'; form-action 'none'; base-uri 'self'";
+
 /// What the browser shows once Google sends the person back. The app decides whether the sign-in was real.
 const SIGNED_IN: &str = r#"<!doctype html><html lang="en"><meta charset="utf-8"><title>Bardi</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;font:400 18px/1.5 system-ui,sans-serif;background:light-dark(#fdfcf9,#151513);color:light-dark(#191917,#fdfcf9)}h1{font-size:40px;line-height:1.1;margin:0 0 8px}p{margin:0}</style><h1>Back to Bardi</h1><p>You can close this tab. The app takes it from here.</p></html>"#;
 
@@ -104,6 +108,7 @@ fn answer(mut request: Request, root: &Path, port: u16, signed_in: &dyn Fn(&str)
             request.respond(Response::from_data(body)
                 .with_header(header("Content-Type", mime(&file)))
                 .with_header(header("Cache-Control", "no-store"))
+                .with_header(header("Content-Security-Policy", RULES))
                 .with_header(header("ETag", &version)))
         }
         Method::Put if is_deck(root, &file) => {
@@ -174,6 +179,7 @@ mod tests {
         assert!(send("GET", "/signed-in?verifier=x", &me, "", "").starts_with("HTTP/1.1 200"));
         assert_eq!(told.recv().unwrap(), "verifier=x");
         let page = send("GET", "/decks/a%20b.html", &me, "", "");
+        assert!(page.contains("default-src 'self'"));
         let version = page.lines().find_map(|l| l.strip_prefix("ETag: ")).unwrap().to_string();
         assert!(send("PUT", "/decks/a%20b.html", &me, "If-Match: \"old\"\r\n", "two").starts_with("HTTP/1.1 412"));
         assert!(send("PUT", "/decks/kit.js", &me, "", "x").starts_with("HTTP/1.1 403"));

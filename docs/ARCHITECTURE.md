@@ -85,9 +85,13 @@ export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 `portableHTML()` takes the saved page, embeds styles, fonts and images from the page, removes `kit.js` and `theme.js`, and adds a full-screen key. It needs the server running to read the files.
 
+## Sharing
+
+The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `app/backup`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep one empty module around the square, or phones stop reading it.
+
 ## The server
 
-`serve.py` listens only on `127.0.0.1`. It writes only to existing `.html` files directly inside `decks/`, and replaces them in one step so a crash cannot leave half a file. It refuses saves whose `Host` header is not the local address, so a website cannot write to your decks by pointing its own domain at your computer. It also refuses saves from a tab whose copy is out of date. Keep all four protections.
+`serve.py` listens only on `127.0.0.1`. It writes only to existing `.html` files directly inside `decks/`, and replaces them in one step so a crash cannot leave half a file. It refuses saves whose `Host` header is not the local address, so a website cannot write to your decks by pointing its own domain at your computer. It also refuses saves from a tab whose copy is out of date. Keep all four protections. The desktop app's server (`app/src/server.rs`) adds a fifth: a policy that stops pages from loading or sending anything outside it.
 
 ## The desktop app
 
