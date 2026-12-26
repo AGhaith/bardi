@@ -3,7 +3,7 @@ use crate::{server, Library};
 use std::{fs, io, path::{Path, PathBuf}, time::UNIX_EPOCH};
 use tauri::{Manager, State};
 
-/// Belongs to the user: written once, never updated by the app.
+/// Belongs to the user. The app only touches an example deck here, and only while it is still exactly as delivered.
 fn is_users(path: &Path) -> bool {
     path == Path::new("decks/list.js") || (path.starts_with("decks") && path.extension().is_some_and(|e| e == "html"))
 }
@@ -17,27 +17,83 @@ fn walk(dir: &Path, base: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
     Ok(())
 }
 
-/// First start: copy everything. Later: bring the shared files up to date, keeping a copy of any the user changed.
+/// The example decks as the app delivered them, to tell which ones the user changed or deleted.
+const DELIVERED: &str = ".delivered";
+
+/// First start: copy everything. Later: bring the shared files up to date, keeping a copy of any the user changed,
+/// add new example decks, and refresh the ones the user never touched.
 pub fn prepare(from: &Path, to: &Path) -> io::Result<()> {
-    let first = !to.join("decks/list.js").exists();
+    let list = Path::new("decks/list.js");
+    let first = !to.join(list).exists();
     let mut files = Vec::new();
     walk(from, from, &mut files)?;
-    for file in files {
+    let (decks, shared): (Vec<_>, Vec<_>) = files.into_iter().filter(|f| f != list).partition(|f| is_users(f));
+    for file in shared {
         let (source, target) = (from.join(&file), to.join(&file));
         if target.exists() {
-            if is_users(&file) { continue }
             let (new, old) = (fs::read(&source)?, fs::read(&target)?);
             if new == old { continue }
             let kept = to.join("replaced-by-update").join(&file);
             fs::create_dir_all(kept.parent().unwrap_or(to))?;
             fs::write(kept, old)?;
-        } else if is_users(&file) && !first {
-            continue; // a sample deck the user deleted stays deleted
         }
         fs::create_dir_all(target.parent().unwrap_or(to))?;
         fs::copy(source, target)?;
     }
-    Ok(())
+
+    let delivered = to.join(DELIVERED);
+    fs::create_dir_all(delivered.join("decks"))?;
+    fs::create_dir_all(to.join("decks"))?;
+    let mut fresh = Vec::new();
+    for file in decks {
+        let (new, before) = (fs::read(from.join(&file))?, fs::read(delivered.join(&file)).ok());
+        let ours = match fs::read(to.join(&file)) {
+            Ok(now) => now == new || before.is_some_and(|b| b == now),
+            Err(why) if why.kind() == io::ErrorKind::NotFound => first || before.is_none(), // deleted by the user: stays deleted
+            Err(_) => false,
+        };
+        if ours { fresh.push((file, new)) }
+    }
+    // The list goes first: if this stops halfway, the next start still adds the missing decks.
+    let new = fs::read_to_string(from.join(list))?;
+    if first {
+        fs::write(to.join(list), &new)?;
+    } else if let (Ok(now), false) = (fs::read_to_string(to.join(list)), fresh.is_empty()) {
+        let names: Vec<_> = fresh.iter().map(|(f, _)| f.to_string_lossy().replace('\\', "/")).collect();
+        let merged = merge_list(&now, &fs::read_to_string(delivered.join(list)).unwrap_or_default(), &new, &names);
+        if merged != now { server::save(&to.join(list), merged.as_bytes())? }
+    }
+    for (file, new) in fresh {
+        for target in [to.join(&file), delivered.join(&file)] {
+            if fs::read(&target).map_or(true, |now| now != new) { server::save(&target, &new)? }
+        }
+    }
+    fs::write(delivered.join(list), new)
+}
+
+/// The entries of a deck list: (deck file, the entry's text). They are written one property per line.
+fn entries(list: &str) -> Vec<(&str, &str)> {
+    list.split_inclusive("\n  },\n").filter_map(|part| {
+        let text = &part[part.rfind("  {\n    file: '")?..];
+        Some((text.split('\'').nth(1)?, text))
+    }).filter(|(_, text)| text.ends_with("  },\n")).collect()
+}
+
+/// The user's list with the entries of `names` added or brought up to date. An entry the user changed stays as it is.
+fn merge_list(now: &str, before: &str, new: &str, names: &[String]) -> String {
+    let [mut out, before, new] = [now, before, new].map(|s| s.replace("\r\n", "\n"));
+    let (before, new) = (entries(&before), entries(&new));
+    for (i, (file, text)) in new.iter().enumerate().filter(|(_, (file, _))| names.iter().any(|n| n == file)) {
+        if out.contains(&format!("{file}'")) || out.contains(&format!("{file}\"")) {
+            if let Some((_, old)) = before.iter().find(|(f, _)| f == file) { out = out.replacen(old, text, 1) }
+            continue;
+        }
+        // behind the example it follows in the app's own list, or at the top
+        let place = new[..i].iter().rev().find_map(|(_, t)| out.find(t).map(|at| at + t.len()))
+            .or_else(|| out.find("window.DECKS = [\n").map(|at| at + "window.DECKS = [\n".len()));
+        if let Some(at) = place { out.insert_str(at, text) }
+    }
+    if out == now.replace("\r\n", "\n") { now.to_string() } else { out }
 }
 
 /// The app's own files as they are now, so that a chat cannot change them. `from` is the copy inside the app; it only says which files those are.
@@ -257,6 +313,59 @@ mod tests {
         for _ in 0..40 { keep(&root).unwrap(); }
         assert_eq!(fs::read_dir(root.join(".history")).unwrap().count(), KEPT);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn updates_bring_new_and_better_examples() {
+        let base = std::env::temp_dir().join(format!("bardi-examples-{}", std::process::id()));
+        let (from, to) = (base.join("from"), base.join("to"));
+        let entry = |name: &str, about: &str| format!("  {{\n    file: 'decks/{name}.html',\n    about: '{about}',\n  }},\n");
+        let list = |all: &[(&str, &str)]| format!("// decks\nwindow.DECKS = [\n{}];\n", all.iter().map(|(n, a)| entry(n, a)).collect::<String>());
+        let ship = |all: &[(&str, &str)]| {
+            fs::create_dir_all(from.join("decks")).unwrap();
+            fs::write(from.join("decks/list.js"), list(all)).unwrap();
+            for (name, body) in all { fs::write(from.join(format!("decks/{name}.html")), body).unwrap(); }
+            prepare(&from, &to).unwrap();
+        };
+        let read = |p: &str| fs::read_to_string(to.join("decks").join(p)).unwrap();
+        ship(&[("same", "1"), ("edited", "1"), ("gone", "1")]);
+
+        // the user changes one, deletes one, and adds their own
+        fs::write(to.join("decks/edited.html"), "mine").unwrap();
+        fs::remove_file(to.join("decks/gone.html")).unwrap();
+        fs::write(to.join("decks/own.html"), "own").unwrap();
+        fs::write(to.join("decks/list.js"), list(&[("own", "x"), ("same", "1"), ("edited", "1")])).unwrap();
+
+        let second = [("same", "2"), ("new", "2"), ("edited", "2"), ("gone", "2")];
+        for _ in 0..2 { // a second start changes nothing more
+            ship(&second);
+            assert_eq!(["same.html", "new.html", "edited.html", "own.html"].map(read), ["2", "2", "mine", "own"]);
+            assert!(!to.join("decks/gone.html").exists());
+            assert_eq!(read("list.js"), list(&[("own", "x"), ("same", "2"), ("new", "2"), ("edited", "1")]));
+        }
+
+        // a new example the user deletes stays deleted, and their own deck with the name of a later example is safe
+        fs::remove_file(to.join("decks/new.html")).unwrap();
+        fs::write(to.join("decks/list.js"), list(&[("own", "x"), ("same", "2")])).unwrap();
+        ship(&[("same", "3"), ("new", "3"), ("own", "3")]);
+        assert_eq!(["same.html", "own.html"].map(read), ["3", "own"]);
+        assert!(!to.join("decks/new.html").exists());
+        assert_eq!(read("list.js"), list(&[("own", "x"), ("same", "3")]));
+
+        // a list written another way is left alone, apart from a new entry
+        fs::write(to.join("decks/list.js"), "window.DECKS = [\n  { file: \"decks/same.html\" }\n];\n").unwrap();
+        ship(&[("same", "4"), ("later", "4")]);
+        assert_eq!(read("list.js"), format!("window.DECKS = [\n{}  {{ file: \"decks/same.html\" }}\n];\n", entry("later", "4")));
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn the_real_list_can_be_merged() {
+        let list = include_str!("../../decks/list.js").replace("\r\n", "\n");
+        let found = entries(&list);
+        assert_eq!(found.len(), list.matches("file: '").count());
+        let without = list.replace(found[1].1, "");
+        assert_eq!(merge_list(&without, "", &list, &[found[1].0.to_string()]), list);
     }
 
     #[test]
