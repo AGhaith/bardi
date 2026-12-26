@@ -20,7 +20,7 @@ export function startProfile({ make, api, user, keep, finish, play, root }) {
     const [file] = pick.files;
     pick.value = '';
     if (!file) return;
-    try { place(await open(file)); } catch { draw(); problem.textContent = 'That picture cannot be opened. Try a JPEG or PNG.'; }
+    try { place(await open(file)); } catch { portrait(); problem.textContent = 'That picture cannot be opened. Try a JPEG or PNG.'; }
   } });
   const send = async (path, body, said) => {
     const id = user()?.id, me = await (await api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
@@ -29,8 +29,8 @@ export function startProfile({ make, api, user, keep, finish, play, root }) {
     play('done');
     draw(said);
   };
-  const face = (me, size = '') => {
-    const el = make('span', { className: `face ${size}` });
+  const face = me => {
+    const el = make('span', { className: 'face' });
     if (me?.picture) el.append(make('img', { src: me.picture, alt: '' }));
     else el.textContent = [...(me?.name || user().email)][0].toUpperCase();
     return el;
@@ -47,14 +47,35 @@ export function startProfile({ make, api, user, keep, finish, play, root }) {
     const later = me.next && new Date(me.next) > new Date();
     const note = p(said || (later ? `You can change your username again on ${new Date(me.next).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}.` : ''), 'note');
     note.setAttribute('role', 'status');
-    root.replaceChildren(who, make('div', { className: 'row' }, button(me.picture ? 'Change picture' : 'Add a picture', () => pick.click()),
-      ...(later ? [] : [button('Change username', rename)]),
-      ...(me.picture ? [button('Remove picture', async e => { e.target.disabled = true; try { await send('/me/picture', { picture: '' }); } catch (x) { draw(); problem.textContent = why(x); } })] : [])), note, problem, pick);
+    const edit = button('', portrait, 'edit');
+    edit.title = edit.ariaLabel = me.picture ? 'Change your picture' : 'Add a picture';
+    who.firstChild.replaceWith(edit);
+    edit.append(face(me));
+    edit.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19zM14.5 6l3.5 3.5"/></svg>');
+    root.replaceChildren(who, ...(later ? [] : [make('div', { className: 'row' }, button('Change username', rename))]), note, problem);
+  }
+
+  const back = () => { draw(); root.querySelector('.edit')?.focus(); };
+  // what you have now, and what to do with it
+  function portrait() {
+    const me = user().me, all = [];
+    const choose = button(me.picture ? 'Change picture' : 'Choose a picture', () => pick.click(), 'main');
+    all.push(choose);
+    if (me.picture) all.push(button('Remove', async () => {
+      all.forEach(b => { b.disabled = true; });
+      try { await send('/me/picture', { picture: '' }); }
+      catch (x) { problem.textContent = why(x); all.forEach(b => { b.disabled = false; }); }
+    }));
+    all.push(button('Cancel', back));
+    problem.textContent = '';
+    const view = make('div', { className: 'place', onkeydown: e => { if (e.key === 'Escape') back(); } }, face(me), p(me.picture ? 'Do you want to change your picture?' : 'Do you want to add a picture?'), make('div', { className: 'row' }, ...all), problem, pick);
+    root.replaceChildren(view);
+    choose.focus({ preventScroll: true });
   }
 
   function rename() {
     const me = user().me, input = make('input', { name: 'username', value: me.username, required: true, pattern: '[A-Za-z0-9_]{3,20}', title: '3 to 20 letters, numbers or underscores', maxLength: 20, autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
-    const ok = make('button', { className: 'main', textContent: 'Save' }), no = button('Cancel', () => { draw(); root.querySelectorAll('.row button')[1]?.focus(); });
+    const ok = make('button', { className: 'main', textContent: 'Save' }), no = button('Cancel', () => { draw(); root.querySelector('.row button')?.focus(); });
     input.setAttribute('aria-describedby', 'rename-hint');
     problem.textContent = '';
     const form = make('form', { onkeydown: e => { if (e.key === 'Escape' && !ok.disabled) no.click(); }, onsubmit: async e => {
@@ -97,7 +118,7 @@ export function startProfile({ make, api, user, keep, finish, play, root }) {
       problem.textContent = '';
       try { await send('/me/picture', { picture: small.toDataURL('image/jpeg', .85) }); }
       catch (x) { problem.textContent = why(x); ok.disabled = no.disabled = false; }
-    } }), no = button('Cancel', () => draw());
+    } }), no = button('Cancel', back);
     show();
     problem.textContent = '';
     root.replaceChildren(make('div', { className: 'place' }, canvas, make('label', {}, 'Zoom', size)), problem, make('div', { className: 'row' }, ok, no));
