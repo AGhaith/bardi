@@ -13,15 +13,15 @@ float dune(float x, float k) {
 void main() {
   vec2 p = gl_FragCoord.xy / size.y; float px = 1.5 / size.y, far = distance(p, light);
   float horizon = smoothstep(.95, .35, p.y);
-  vec3 low = mix(vec3(.080, .081, .080), mix(vec3(.990, .980, .955), vec3(.992, .938, .840), horizon), day), glow = mix(vec3(.86, .90, .97), vec3(1., .77, .40), day);
-  vec3 color = low + (glow - low * day) * (exp(-far * 3.2) * mix(.13, .30, day) + exp(-max(far - disc, 0.) * 15.) * mix(.13, .42, day));
+  vec3 low = mix(vec3(.080, .081, .080), mix(vec3(.800, .868, .925), vec3(.965, .955, .935), horizon), day), glow = mix(vec3(.86, .90, .97), vec3(1., .975, .92), day);
+  vec3 color = low + (glow - low * day) * (exp(-far * 3.2) * mix(.13, .45, day) + exp(-max(far - disc, 0.) * 15.) * mix(.13, .50, day));
   float round = smoothstep(disc + px, disc - px, far);
   if (round > 0.) {
     vec2 q = (p - light) / disc; float z = sqrt(max(0., 1. - dot(q, q)));
     vec2 on = q / (.55 + .45 * z); // spots crowd together toward the edge, as on a ball
     float seas = smoothstep(.42, .74, noise(on * 2.3 + 17.3) * .5 + noise(on * 5.1 + 2.) * .33 + noise(on * 12.) * .17), pits = noise(on * 15. + 3.) * .6 + noise(on * 31.) * .4;
     vec3 moon = vec3(.955, .962, .975) * (1. - seas * .20) * (.90 + pits * .17) * (.70 + .30 * z) * mix(.62, 1., smoothstep(-.95, .15, dot(vec3(q, z), vec3(-.55, .45, .55))));
-    vec3 sun = mix(vec3(1., .80, .42), vec3(1., .965, .80), pow(z, .7));
+    vec3 sun = mix(vec3(1., .95, .80), vec3(1., .998, .985), pow(z, .5));
     color = mix(color, mix(moon, sun, day), round);
   }
   vec2 cell = floor(p * 46.); float star = hash(cell);
@@ -35,10 +35,10 @@ void main() {
     float lit = clamp(dot(normalize(vec2(-slope, .55)), to), 0., 1.);
     // wind takes sand off the crest
     float gust = noise(vec2(p.x * 5. + time * .55 + k * 9., p.y * 70. - time * .2)) * noise(vec2(p.x * 1.6 + time * .22, k * 5.));
-    color = mix(color, mix(vec3(.50, .49, .47), vec3(.90, .73, .45), day), step(deep, 0.) * exp(deep * (46. - k * 6.)) * gust * mix(.42, .7, day));
+    color = mix(color, mix(vec3(.50, .49, .47), vec3(1., .975, .93), day), step(deep, 0.) * exp(deep * (46. - k * 6.)) * gust * mix(.42, .7, day));
     float ripple = sin((deep * (150. - k * 22.) + noise(vec2(p.x * 7., deep * 9. + k)) * 5. + p.x * 16.) * 1.5) * smoothstep(0., .05, deep) * (.25 + k * .25);
     float shade = lit * (1. - smoothstep(0., .34, deep) * .55) + ripple * .075 * (.4 + lit);
-    vec3 sand = mix(mix(vec3(.070, .073, .078), vec3(.206, .212, .222), shade), mix(vec3(.925, .855, .725), vec3(.992, .955, .870), shade), day);
+    vec3 sand = mix(mix(vec3(.070, .073, .078), vec3(.206, .212, .222), shade), mix(vec3(.852, .824, .815), vec3(.990, .930, .835), shade), day);
     sand += glow * exp(-under * 190.) * lit * mix(.12, .10, day);
     sand = mix(sand, low, (3. - k) * .13); // haze
     color = mix(color, sand, smoothstep(-px, px, deep));
