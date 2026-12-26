@@ -24,8 +24,6 @@
 
   const SEL = 'h1,h2,h3,p,li,.big,.term,.pr,.table-wrap,.graph,.steps>div,.terms>div,.why>div,.rules>div,.vs>div:not(.vs-mid),.recap li,.kit-text';
   const SNAP = 6; // px
-  const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
-  const combo = k => MAC ? `⌘${k}` : `Ctrl+${k}`;
   const version = document.querySelector('meta[name="deck-version"]')?.content || '1';
   // a saved snapshot is tied to the deck version; bump deck-version when a deck's source changes
   const KEY = `deck-doc:${location.pathname}:v${version}`;
@@ -165,11 +163,11 @@
     <button class="kit-row" data-act="text">${icon(I.text)}<span>Text box</span>${key('T')}</button>
     <h4>Selection</h4>
     <p class="kit-sel-info">Nothing selected</p>
-    <button class="kit-row" data-act="dup" disabled>${icon(I.copy)}<span>Duplicate</span>${key(combo('D'))}</button>
+    <button class="kit-row" data-act="dup" disabled>${icon(I.copy)}<span>Duplicate</span>${key('Ctrl D')}</button>
     <button class="kit-row" data-act="delete" disabled>${icon(I.trash)}<span>Delete</span>${key('Del')}</button>
     <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
     <div class="kit-status" role="status" aria-live="polite"></div>
-    <button class="kit-save" data-act="save">${icon(I.save)}<span>Save to file</span> ${key(combo('S'))}</button>`;
+    <button class="kit-save" data-act="save">${icon(I.save)}<span>Save to file</span> ${key('Ctrl S')}</button>`;
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
   const selInfo = side.querySelector('.kit-sel-info');
   // screen pixels map to stage pixels through the deck's single scale
@@ -312,7 +310,7 @@
     for (const el of sel) el.classList.contains('kit-text') ? el.remove() : (el.style.visibility = 'hidden');
     select([]);
     commit();
-    toast(`Deleted ${n} ${n === 1 ? 'item' : 'items'}. ${combo('Z')} brings it back.`);
+    toast(`Deleted ${n} ${n === 1 ? 'item' : 'items'}. Ctrl+Z brings it back.`);
   };
 
   // ---------- text editing ----------
@@ -583,7 +581,7 @@
     ov.innerHTML = `
       <div class="kit-ov-head">
         <h2>Slides</h2><span>${slidesNow().length} slides</span>
-        <p>${edit ? `Drag to reorder · ${combo('D')} duplicates · Delete removes · Enter opens` : 'Click a slide to jump to it'}</p>
+        <p>${edit ? 'Drag to reorder · Ctrl+D duplicates · Delete removes · Enter opens' : 'Click a slide to jump to it'}</p>
         ${edit ? '<button data-ov="reset">Reset all edits</button>' : ''}
         <button data-ov="close">Close <kbd>Esc</kbd></button>
       </div>
@@ -662,7 +660,7 @@
     if (slidesNow().length === 1) return toast('A deck needs at least one slide');
     keepActive(() => { slidesNow()[k].remove(); return k; });
     focusTile(k, root);
-    toast(`Slide deleted. ${combo('Z')} brings it back.`);
+    toast('Slide deleted. Ctrl+Z brings it back.');
   };
   const resetAll = () => {
     if (last === orig) return toast('No edits to reset');
@@ -672,7 +670,7 @@
     load(orig, cur());
     persist();
     build();
-    toast(`All edits reset. ${combo('Z')} brings them back.`);
+    toast('All edits reset. Ctrl+Z brings them back.');
   };
 
   let dragFrom = null;
