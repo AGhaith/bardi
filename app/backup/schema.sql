@@ -4,6 +4,7 @@ create table public.files (
   path text not null check (length(path) < 300),
   object text not null,
   size integer not null check (size >= 0),
+  mark text, -- fingerprint of the file before the app compressed it
   rev bigint not null default 1,
   updated_at timestamptz not null default now(),
   primary key (owner, path)

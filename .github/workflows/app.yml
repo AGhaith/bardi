@@ -32,6 +32,7 @@ jobs:
           key: ${{ matrix.os }}-${{ hashFiles('app/Cargo.lock') }}
       - run: node ui/agents.test.mjs
       - run: node ui/sync.test.mjs
+      - run: node ui/pack.test.mjs
       - run: npm ci && npm test
         working-directory: app/backup
       - run: cargo test --release --locked

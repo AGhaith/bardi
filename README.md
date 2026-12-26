@@ -85,7 +85,7 @@ There is also a small app for Mac and Windows, in [`app/`](app/), with your deck
 
 - **Chat** uses the agent you already have: Claude Code, Codex or the Antigravity CLI. Pick the agent and model under the message box. You sign in to it yourself, and Bardi never sees your password. Usage counts towards your own plan.
 - **Sounds** mark each change and the finish, so you can look away while the agent works. The speaker button turns them off.
-- **Backup** can keep a copy of your decks in a database you own, so you find them on your other computers. It is off until you set it up.
+- **No account needed.** Use it as a guest and everything Bardi saves stays on your computer. Sign in with Google or an email only if you want a copy of your decks on our server, up to 100 MB. Backup is off until you turn it on, and you can delete it all from the app. See the [privacy notes](docs/PRIVACY.md).
 - Your decks are ordinary files in the `Bardi` folder in your home folder.
 
 There is no download yet. [Build it yourself](docs/ARCHITECTURE.md#the-desktop-app).
