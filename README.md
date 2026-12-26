@@ -96,4 +96,4 @@ Editor improvements, tooling, translations and example decks are welcome. Start 
 
 ## License
 
-[MIT](LICENSE). The bundled fonts, Bricolage Grotesque and JetBrains Mono, use the [SIL Open Font License](decks/fonts/OFL.txt).
+[MIT](LICENSE). The bundled fonts, Bricolage Grotesque and JetBrains Mono, use the [SIL Open Font License](decks/fonts/OFL.txt). The Earth and Moon maps in the Welcome deck are made from images by NASA Earth Observatory and NASA's Scientific Visualization Studio.

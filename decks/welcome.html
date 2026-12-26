@@ -7,7 +7,7 @@
 <meta property="og:description" content="Animated slides, built by your coding agent.">
 <meta property="og:image" content="https://aghaith.github.io/bardi/docs/social.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="deck-version" content="3">
+<meta name="deck-version" content="5">
 <title>Welcome to Bardi</title>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -18,43 +18,24 @@
   /* Everything here is CSS and SVG. Each animation ends on the finished picture, so thumbnails,
      edit mode and reduced motion all show a complete slide. */
   .slide { overflow: hidden; }
-  .ask, .weave, .ground, .tower, .sky, .stars, .halo, .corona, .sun, .moon, .bead, .layers, .world, .blind, .fill { position: absolute; }
+  .ask, .weave, .world, .blind, .fill { position: absolute; }
   p.ask { left: 170px; bottom: 92px; max-width: none; font: 400 26px/1.3 var(--mono); color: var(--muted); }
   .ask b { color: var(--accent); font-weight: 400; }
   @property --count { syntax: "<integer>"; inherits: true; initial-value: 0; }
 
-  /* 1. dunes: the canvas only adds flying grains, the finished name is always in the page */
-  .desert, .desert > * { position: absolute; inset: 0; }
-  .desert { overflow: hidden; }
-  .desert svg { width: 100%; height: 100%; overflow: visible; }
-  .dune { --nm-1: #ffe9bd; --nm-2: #dc9f45; --sky: linear-gradient(#0f0e0d, #1c1611 35%, #4b2f1b 58%, #9a5a26 72%); --d1: #4a301d; --d2: #6f4726; --d2s: #2c1c12; --dn-1: #a56a30; --dn-2: #3a2414; --d4: #1a110b; --rip: #ffd48a26; --veil: #d99a4a; }
-  [data-theme="light"] .dune { --nm-1: #5a3a12; --nm-2: #2e1c08; --sky: linear-gradient(#fdfcf9, #fbf1da 40%, #f7dca4 70%); --d1: #f0d3a0; --d2: #ebbe70; --d2s: #cf9a4a; --dn-1: #f3cf8e; --dn-2: #dba44e; --d4: #b97d31; --rip: #8a571a2e; --veil: #fff1cf; }
-  .haze { background: var(--sky); }
-  .d1 { fill: var(--d1); } .d2 { fill: var(--d2); } .d2s { fill: var(--d2s); } .d4 { fill: var(--d4); }
-  .edge { fill: none; stroke: var(--dn-1); stroke-width: 3; opacity: .7; }
-  .ripples path { fill: none; stroke: var(--rip); stroke-width: 5; }
-  .is-active .haze { animation: fade-in 1.6s ease both; }
-  .is-active .far { animation: heave 2.2s var(--ease) both, slide-by 40s ease-in-out 2.2s infinite alternate; --hy: 260px; --sx: -30px; }
-  .is-active .mid { animation: heave 2.3s var(--ease) .12s both, slide-by 34s ease-in-out 2.4s infinite alternate; --hy: 380px; --sx: -70px; }
-  .is-active .near { animation: heave 2.4s var(--ease) .24s both, slide-by 30s ease-in-out 2.6s infinite alternate; --hy: 520px; --sx: -120px; }
-  .is-active .front { animation: heave 2.6s var(--ease) .36s both, slide-by 26s ease-in-out 3s infinite alternate; --hy: 520px; --sx: -190px; }
-  @keyframes heave { from { transform: translateY(var(--hy)) scaleY(.7); } }
-  @keyframes slide-by { to { transform: translateX(var(--sx)); } }
-  .is-active .ripples { animation: creep 7s linear infinite; }
-  @keyframes creep { to { transform: translateY(24px); } }
+  /* 1. desert: sky, dunes and sand are the 3D scene, the finished name is real SVG on top */
+  .dune canvas, .tall canvas, .eclipse canvas, .apart canvas { position: absolute; left: 0; top: 0; }
+  .dune { --nm-1: #ffefc9; --nm-2: #dc9f45; }
+  [data-theme="light"] .dune { --nm-1: #5a3a12; --nm-2: #2e1c08; }
   .dune .name { position: absolute; left: 340px; top: 230px; width: 1240px; margin: 0; max-width: none; line-height: 0; }
-  .dune .name svg { width: 1240px; height: auto; }
-  .is-active .name { animation: uncover 2.6s linear 1.7s both; mask: linear-gradient(97deg, #000 46%, transparent 54%) 0 0 / 220% 100% no-repeat; }
+  .dune .name svg { width: 1240px; height: auto; filter: drop-shadow(0 14px 26px #0006); }
+  [data-theme="light"] .dune .name svg { filter: drop-shadow(0 10px 22px #7a4e1233); }
+  .is-active .name { animation: uncover 2s cubic-bezier(.4, 0, .5, 1) 2.4s both; mask: linear-gradient(97deg, #000 46%, transparent 54%) 0 0 / 220% 100% no-repeat; }
   @keyframes uncover { from { mask-position: 100% 0; } to { mask-position: 0 0; } }
-  .veil { background: radial-gradient(closest-side, var(--veil), transparent) 0 0 / 1500px 1080px no-repeat; opacity: 0; filter: blur(30px); }
-  .is-active .veil { animation: veil 3.6s cubic-bezier(.4, .1, .6, .9) .7s both; }
-  @keyframes veil { from { opacity: 0; transform: translateX(-1500px); } 35%, 65% { opacity: .6; } to { opacity: 0; transform: translateX(1900px); } }
   .sun-dot { position: absolute; left: 1489.9px; top: 232.2px; width: 90.1px; height: 73.4px; border-radius: 8px; background: #ebbe70; box-shadow: 0 0 60px 6px #ebbe7055; }
   .is-active .sun-dot { animation: sun-up 3.3s cubic-bezier(.3, 0, .15, 1) 2.2s backwards, sun-square .8s var(--ease-io) 5s backwards; }
-  @keyframes sun-up { from { transform: translate(-560px, 640px) scale(2.7); } 55% { transform: translate(-170px, 60px) scale(2.2); } 82% { transform: translate(0, -46px) scale(1.25); } }
+  @keyframes sun-up { from { opacity: 0; transform: translate(-240px, 420px) scale(2.2); } 4% { opacity: 1; } 60% { transform: translate(-60px, 20px) scale(1.8); } 82% { transform: translate(0, -30px) scale(1.2); } }
   @keyframes sun-square { from { border-radius: 50%; height: 90.1px; background: #fff0c8; box-shadow: 0 0 150px 60px #ffc96a99; } }
-  .is-active .grains { animation: clock 3600s linear infinite; }
-  @keyframes clock { to { outline-color: transparent; } } /* runs the canvas, see the script at the end */
   .stage:has(.dune.is-active) :is(.counter, .counter b, .brand) { color: #fdf3dc; }
   [data-theme="light"] .stage:has(.dune.is-active) :is(.counter, .counter b, .brand) { color: #191917; }
 
@@ -130,123 +111,47 @@
   .is-active.voice .shout { animation: invert-ink 1s step-end 2.66s backwards; }
   @keyframes invert-ink { 0%, 9% { color: #191917; } 22%, 100% { color: var(--shout); } }
 
-  /* 4. one day in 9.4s: the camera pulls back for every taller tower. The sky is the same in both themes */
-  .tall .air, .tall .city, .air > * { position: absolute; inset: 0; }
-  .tall h2 { position: absolute; left: 170px; top: 120px; max-width: 9ch; font-size: 112px; color: #fdfcf9; }
-  .tall .ask { color: #c5c0b0; } .tall .ask b { color: #ebbe70; }
-  .air { overflow: hidden; background: linear-gradient(#100f0d, #1d1712 34%, #4a2a18 60%, #9a4e1f 74%, #d98a3d 81%); }
-  .air .gold { background: linear-gradient(#4f4325, #7d6433 35%, #c79a4c 62%, #f3d58e 81%); opacity: 0; }
-  .air .dawn { background: linear-gradient(#14130f, #2b241a 40%, #6b4630 68%, #b5735a 81%); opacity: 0; }
-  .is-active .gold { animation: gold 9.4s linear both; }
-  @keyframes gold { 0% { opacity: 0; } 30%, 62% { opacity: 1; } 100% { opacity: 0; } }
-  .is-active .dawn { animation: dawn 2.6s linear both; }
-  @keyframes dawn { from { opacity: 1; } }
-  .night { width: 100%; height: 100%; fill: #fff; opacity: .8; }
-  .is-active .night { animation: fade-in 1.8s ease 8s both; }
-  .air .day-sun { inset: auto; left: 0; top: 0; width: 170px; height: 170px; border-radius: 50%; background: #fff6d8; box-shadow: 0 0 70px 30px #ffe6a0, 0 0 260px 130px #ffc96a77; offset-path: path("M-120 900C300 250 1000 60 1420 420S1560 900 1580 1060"); offset-rotate: 0deg; offset-distance: 100%; }
-  .is-active .day-sun { animation: day 9.4s cubic-bezier(.3, .1, .6, .9) both; }
-  @keyframes day { from { offset-distance: 0%; background: #ffd0a0; } 45% { background: #fff6d8; } 100% { background: #ff9d52; } }
-  .clouds { width: 100%; height: 100%; overflow: visible; fill: #ffe3b5; opacity: .16; filter: blur(12px); }
-  .is-active .clouds { animation: clouds 9.6s linear both, clouds-on 60s linear 9.6s infinite alternate; }
-  @keyframes clouds { from { opacity: .6; transform: translateX(-900px); } 70% { opacity: .55; } to { opacity: .16; transform: none; } }
-  @keyframes clouds-on { to { transform: translateX(260px); } }
-  .city { transform-origin: 0 0; }
-  .is-active .city { animation: pull-back 8.8s linear both; }
-  @keyframes pull-back {
-    0%, 22% { transform: translate(117px, -1910px) scale(3.2); animation-timing-function: var(--ease-io); }
-    35%, 45% { transform: translate(-618px, -1649px) scale(2.9); animation-timing-function: var(--ease-io); }
-    57%, 70% { transform: translate(-646px, -868px) scale(2); animation-timing-function: var(--ease-io); }
-    100% { transform: none; }
-  }
-  .earth { position: absolute; left: -2000px; right: -2000px; top: 868px; height: 1400px; background: linear-gradient(#17130e, #0e0d0b 200px); box-shadow: 0 -2px 0 #f0b66a66; }
-  .tower { left: calc(var(--x) + 60px); bottom: 212px; width: var(--w); height: var(--h); }
-  .tower svg { position: relative; display: block; width: 100%; height: 100%; }
-  .tower defs * { visibility: visible; }
-  .tower .skin { fill: #2a2118; }
-  .tower .side { fill: #15110c; opacity: .75; }
-  .tower .course { stroke: #0006; stroke-width: 1; }
-  .is-active .skin { animation: weather 9.4s linear both; }
-  @keyframes weather { 0% { fill: #5d4433; } 30%, 60% { fill: #a98650; } }
-  .is-active .tower .side { animation: shade-on 9.4s linear both; }
-  @keyframes shade-on { 0%, 60% { opacity: .38; } }
-  .is-active .tower svg { animation: tower var(--t) cubic-bezier(.3, 0, .15, 1) var(--d) both; }
-  @keyframes tower { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
-  .is-active .tower .lights { animation: lights-on 1.5s steps(9) 8.5s both; }
-  @keyframes lights-on { from { opacity: 0; } }
-  .wire { fill: none; stroke: #ffc35c; stroke-width: 1.5; opacity: .75; } .deck { fill: none; stroke: #ffe0a0; stroke-width: 5; }
-  .flood { fill: url(#flood); } .w0 { fill: #ebbe70; } .w1 { fill: #fff3d6; } .w2 { fill: #ffd98a; }
-  .is-active .w0 { animation: blink 3.1s steps(2) infinite alternate; } .is-active .w2 { animation: blink 4.3s steps(2) -2s infinite alternate; }
-  @keyframes blink { 0%, 60% { opacity: 1; } 100% { opacity: .25; } }
-  .beacon { fill: #ff5a3c; } .is-active .beacon { animation: beacon 1.2s ease-in-out infinite alternate; }
-  @keyframes beacon { from { opacity: .15; } }
-  .tw { fill: #fff; opacity: .8; } .is-active .tw { animation: twinkle 1.4s ease-in-out var(--w) infinite; }
-  @keyframes twinkle { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
-  .beam { position: absolute; left: 50%; top: 8px; width: 900px; height: 130px; margin-top: -65px; transform-origin: 0 50%; background: linear-gradient(90deg, #fff0c0aa, #fff0c000 85%); clip-path: polygon(0 49%, 100% 0, 100% 100%, 0 51%); transform: rotate(-24deg); opacity: .7; }
-  .is-active .beam { animation: fade-in .8s ease 9.2s backwards, search 7s ease-in-out 9.2s infinite alternate; }
-  @keyframes search { from { transform: rotate(-168deg); } to { transform: rotate(-12deg); } }
-  .tower p { position: absolute; left: 50%; translate: -50% 0; white-space: nowrap; }
-  .tower .name { top: calc(100% + 20px); font-size: 26px; color: #d8d2c0; }
-  .is-active .tower:nth-of-type(2) { --away: away 6.6s linear 1.9s both; }
-  .is-active .tower:nth-of-type(2) .name { animation: fade-in .6s ease var(--d) backwards, var(--away); }
-  .is-active .tower:nth-of-type(2) .metres { animation: metres var(--t) cubic-bezier(.3, 0, .15, 1) var(--d) both, var(--away); }
-  @keyframes away { 6%, 88% { filter: opacity(0); } }
-  .is-active .tower:nth-of-type(n+3) .name { animation: fade-in .6s ease var(--d) both; }
-  .tower .metres { bottom: calc(100% + 12px); color: #fdfcf9; font: 700 40px/1 var(--display); font-variant-numeric: tabular-nums; --count: var(--m); counter-reset: m var(--count); }
-  .metres b { font-weight: inherit; }
-  .metres b::before { content: counter(m); }
-  .is-active .tower:nth-of-type(n+3) .metres { animation: metres var(--t) cubic-bezier(.3, 0, .15, 1) var(--d) both; }
-  @keyframes metres { from { --count: 0; transform: translateY(var(--h)); opacity: 0; } 12% { opacity: 1; } to { --count: var(--m); } }
-  .fireworks { width: 100%; height: 100%; fill: none; }
-  .fireworks { --f0: #ebbe70; --f1: #fff3d6; --f2: #ff8a5c; --f3: #7fd1c2; }
-  .burst path { stroke: var(--c); stroke-width: 4; stroke-linecap: round; stroke-dasharray: .42 2; stroke-dashoffset: -.52; opacity: .75; }
-  .burst circle { opacity: .12; transform-box: fill-box; transform-origin: center; }
-  .is-active .burst path { animation: firework 3.4s cubic-bezier(.1, .6, .3, 1) var(--d) infinite both; }
-  @keyframes firework { 0% { opacity: 0; stroke-dashoffset: .3; } 4% { opacity: 1; } 45% { opacity: .9; stroke-dashoffset: -.72; } 70%, 100% { opacity: 0; stroke-dashoffset: -.95; } }
-  .is-active .burst circle { animation: flash 3.4s ease-out var(--d) infinite both; }
-  @keyframes flash { 0% { opacity: 0; transform: scale(.2); } 6% { opacity: .5; } 40%, 100% { opacity: 0; transform: scale(1.5); } }
+  /* 4. one day in 11s: the camera visits each tower, then pulls back to one true scale.
+     Labels sit on the final camera, where 100 m is 90px and the ground is at y 860 */
+  .tall { --ink: #fdfcf9; --ink-2: #d8d2c0; }
+  [data-theme="light"] .tall { --ink: #191917; --ink-2: #3c372a; }
+  .tall h2 { position: absolute; left: 170px; top: 110px; max-width: 9ch; font-size: 112px; color: var(--ink); }
+  .tall .ask { color: var(--ink-2); } .tall .ask b { color: var(--accent); }
+  .tag, .cap { position: absolute; color: var(--ink); white-space: nowrap; }
+  .tag { left: calc(var(--x) - 150px); top: 0; width: 300px; height: 100%; text-align: center; }
+  .tag p, .cap p { max-width: none; width: max-content; color: var(--ink); white-space: nowrap; }
+  .cap p { margin: 0; }
+  .tag p { position: absolute; left: 0; right: 0; margin: 0 auto; }
+  .tag .metres { top: var(--top); font: 800 48px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .tag .name { top: 876px; font-size: 28px; line-height: 36px; color: var(--ink); }
+  .is-active .tag { animation: fade-in .7s ease calc(10.6s + var(--k) * .18s) both; }
+  .cap { right: 150px; top: 640px; text-align: right; opacity: 0; }
+  .cap .metres { font: 800 144px/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; --count: var(--m); counter-reset: m var(--count); }
+  .cap .metres b { font-weight: inherit; }
+  .cap .metres b::before { content: counter(m); }
+  .cap .name { margin-left: auto; font-size: 40px; color: var(--ink-2); }
+  .cap .metres { margin-left: auto; }
+  .is-active.tall .ask { animation-delay: 11.4s; }
+  .is-active .cap { animation: cap var(--len) linear var(--at) both; }
+  .is-active .cap .metres { animation: count 1.1s cubic-bezier(.3, 0, .15, 1) var(--at) both; }
+  @keyframes cap { 0% { opacity: 0; transform: translateY(30px); } 14%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-20px); } }
+  @keyframes count { from { --count: 0; } }
+  .stage:has(.tall.is-active) :is(.counter, .counter b, .brand) { color: #d8d2c0; }
+  [data-theme="light"] .stage:has(.tall.is-active) :is(.counter, .counter b, .brand) { color: #191917; }
 
-  /* 5. eclipse */
-  .eclipse .sky, .eclipse .stars { inset: 0; }
-  .eclipse .sky { background: #0b0b0a; }
-  .is-active .sky { animation: dusk 6s ease-in both; }
-  @keyframes dusk { 0%, 30% { background: #ecd9a6; } 70% { background: #7d6538; } 100% { background: #0b0b0a; } }
-  .stars { fill: #fff; }
-  .is-active .stars { animation: stars 2.5s ease 5.4s both; }
-  @keyframes stars { from { opacity: 0; } }
-  .eclipse .wrap { position: relative; z-index: 1; }
-  .eclipse h2 { max-width: 8ch; font-size: 128px; color: #fdfcf9; }
-  .eclipse .lead { max-width: 24ch; color: #dcd9cc; }
-  .eclipse .ask { color: #b9b8af; z-index: 1; }
-  .eclipse .ask b { color: #ebbe70; }
-  .is-active.eclipse h2 { animation: surface 1s var(--ease) .26s backwards, ink 6s ease-in both; }
-  @keyframes ink { 0%, 53% { color: #191917; } 59%, 100% { color: #fdfcf9; } }
-  .is-active.eclipse .lead, .is-active.eclipse .ask { animation-delay: 5.6s; }
-  .sun, .corona, .moon, .bead { left: 1330px; top: 540px; border-radius: 50%; translate: -50% -50%; }
-  .sun { width: 420px; height: 420px; background: #fffbe8; box-shadow: 0 0 120px 50px #fff3c0; }
-  .is-active .sun { animation: sun 6s ease-in both; }
-  @keyframes sun { 0%, 60% { box-shadow: 0 0 120px 50px #fff3c0; } 100% { box-shadow: 0 0 46px 10px #fff8dc; } }
-  .eclipse .sun { box-shadow: 0 0 46px 10px #fff8dc; }
-  .moon { width: 428px; height: 428px; background: #0b0b0a; }
-  .is-active .moon { animation: moon 6s cubic-bezier(.3, 0, .5, 1) both; }
-  @keyframes moon { from { transform: translate(640px, -330px); background: #e3cf9b; } 35% { background: #a98e55; } 80% { background: #1c1912; } to { transform: none; } }
-  .halo { inset: 0; overflow: hidden; }
-  .corona { width: 1180px; height: 1180px; background: conic-gradient(from 20deg, #fff0, #fffc 8%, #fff2 15%, #fff9 24%, #fff1 33%, #fffd 45%, #fff2 54%, #fffa 63%, #fff1 72%, #fffc 84%, #fff1 93%, #fff0); mask: radial-gradient(circle, #000 34%, #0006 44%, transparent 68%); filter: blur(16px); opacity: .8; }
-  .is-active .corona { animation: corona 1.6s var(--ease) 5.5s both, turn 90s linear infinite; }
-  @keyframes corona { from { opacity: 0; scale: .6; } }
-  @keyframes turn { to { rotate: 360deg; } }
-  .bead { width: 60px; height: 60px; margin: -148px 0 0 148px; background: #fff; box-shadow: 0 0 90px 50px #fff, 0 0 220px 110px #fff8; opacity: 0; }
-  .is-active .bead { animation: bead 1.5s ease 5.2s both; }
-  @keyframes bead { 25% { opacity: 1; transform: scale(1.3); } to { opacity: 0; transform: scale(.2); } }
-  .stage:has(.eclipse.is-active, .tall.is-active) :is(.counter, .counter b, .brand) { color: #b9b8af; }
-
-  .sky::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 1330px 540px, #fff4cc66, transparent 420px, #1a120699 1500px); }
-  .is-active .sky::after { animation: sky-fade 6s ease-in both; }
-  .eclipse .sky::after { opacity: .12; }
-  @keyframes sky-fade { 0%, 70% { opacity: 1; } 100% { opacity: .12; } }
-  .shoot, .lens { position: absolute; inset: 0; overflow: hidden; }
-  .shoot::before { content: ""; position: absolute; left: 640px; top: 90px; width: 260px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #fff, transparent); transform: rotate(-24deg); opacity: 0; }
-  .is-active .shoot::before { animation: shoot 7s linear 7.5s infinite; }
-  @keyframes shoot { 0% { opacity: 0; transform: rotate(-24deg) translateX(420px) scaleX(.2); } 3% { opacity: 1; } 11%, 100% { opacity: 0; transform: rotate(-24deg) translateX(-640px); } }
+  /* 5. eclipse: space looks the same in both themes */
+  .eclipse { background: #050504; }
+  .eclipse .ridge { position: absolute; inset: 0; pointer-events: none; }
+  .is-active .ridge { animation: ridge 1.6s var(--ease) 7.8s both; }
+  @keyframes ridge { from { clip-path: inset(100% 0 0 0); } }
+  .eclipse .words { position: absolute; left: 170px; top: 120px; }
+  .eclipse h2 { max-width: none; font-size: 128px; margin-bottom: 28px; color: #fdfcf9; }
+  .eclipse .lead { max-width: 30ch; color: #e8e5da; }
+  .eclipse .ask { color: #ded9ca; } .eclipse .ask b { color: #ebbe70; }
+  .is-active.eclipse .ask { animation-delay: 10.9s; }
+  .is-active.eclipse .words { animation: step-aside 10.6s linear both; }
+  @keyframes step-aside { 0%, 45% { opacity: 1; } 51%, 94% { opacity: 0; } 100% { opacity: 1; } }
+  .stage:has(.eclipse.is-active) :is(.counter, .counter b, .brand) { color: #c9c4b4; }
 
   /* 6. code that builds the thing beside it */
   .build .cols { align-items: center; grid-template-columns: 1.05fr 1fr; }
@@ -273,31 +178,19 @@
   .is-active .spot { animation: fade-in .8s ease 5.1s backwards, spot .62s cubic-bezier(.2, .7, .4, 1) 6.4s infinite alternate; }
   @keyframes spot { from { transform: scale(1.1); } to { transform: scale(.55); opacity: .35; } }
 
-  /* 7. a slide taken apart */
-  .layers { right: 120px; top: 150px; width: 1000px; height: 780px; perspective: 2600px; }
-  .pile, .pile > div { position: absolute; transform-style: preserve-3d; }
-  .pile { inset: 170px 80px 0 120px; transform: rotateX(56deg) rotateZ(-36deg); }
-  .is-active .pile { animation: tip 1.6s var(--ease-io) .5s backwards, sway 9s ease-in-out 3.4s infinite alternate; }
-  @keyframes tip { from { transform: none; } }
-  @keyframes sway { from { transform: rotateX(56deg) rotateZ(-36deg); } to { transform: rotateX(50deg) rotateZ(-22deg); } }
-  .pile > div { inset: 0 0 auto 0; height: 450px; border-radius: 14px; border: 3px solid color-mix(in srgb, var(--muted) 55%, transparent); transform: translateZ(calc(var(--z) * 130px)); }
-  .is-active .pile > div { animation: lift 1.4s var(--ease) both; animation-delay: calc(var(--z) * 140ms + 1.7s); }
-  @keyframes lift { from { transform: translateZ(0); } }
-  .l-page { background: linear-gradient(135deg, var(--bg-2), var(--panel)); box-shadow: 0 40px 90px var(--shadow); }
-  .l-grid { background: linear-gradient(var(--panel-line), var(--panel-line)) 50% 0 / 3px 100% no-repeat, repeating-linear-gradient(0deg, transparent 0 87px, var(--panel-line) 87px 90px); }
-  .l-words { padding: 60px; font: 800 92px/1 var(--display); letter-spacing: -.03em; }
-  .l-motion svg { width: 100%; height: 100%; overflow: visible; }
-  .l-motion path { fill: none; stroke: var(--accent-fill); stroke-width: 16; stroke-linecap: round; stroke-dasharray: 1; }
-  .is-active .l-motion path { animation: draw 2.6s var(--ease-io) 2.8s infinite alternate both; }
+  /* 7. a slide taken apart: four glass slabs in 3D, named in turn */
   .apart .wrap { position: relative; }
-  .apart h2 { max-width: 7ch; font-size: 112px; }
-  .apart ol { list-style: none; padding: 0; display: grid; gap: 14px; font-size: 34px; font-weight: 600; }
-
+  .apart h2 { max-width: 9ch; font-size: 112px; }
+  .apart ol { list-style: none; padding: 0; display: grid; gap: 14px; font-size: 40px; font-weight: 600; }
   .apart li { transform-origin: 0 50%; }
-  .is-active.apart li { animation: rise .8s var(--ease) both, name-it 8s ease-in-out infinite; animation-delay: calc(var(--i) * 70ms + .2s), calc((var(--i) - 19) / 3 * 2s + 4.4s); }
-  @keyframes name-it { 0%, 27%, 100% { color: var(--fg); transform: none; } 6%, 21% { color: var(--accent); transform: translateX(18px) scale(1.12); } }
-  .is-active .pile > div { animation: lift 1.4s var(--ease) both, light-it 8s ease-in-out infinite; animation-delay: calc(var(--z) * 140ms + 1.7s), calc(var(--z) * 2s + 4.4s); }
-  @keyframes light-it { 0%, 27%, 100% { border-color: color-mix(in srgb, var(--muted) 55%, transparent); box-shadow: none; } 6%, 21% { border-color: var(--accent-fill); box-shadow: 0 0 70px #ebbe7066, inset 0 0 90px #ebbe7033; } }
+  .is-active.apart li { animation: rise .8s var(--ease) both, name-it 8s linear infinite; animation-delay: calc(var(--i) * 70ms + .2s), calc((var(--i) - 19) / 3 * 2s + 4.4s); }
+  @keyframes name-it { 0%, 25%, 100% { color: var(--fg); transform: none; } 3%, 22% { color: var(--accent); transform: translateX(22px) scale(1.14); } }
+
+  /* keyframes and boxes the 2D slides below share */
+  .lens { position: absolute; inset: 0; overflow: hidden; }
+  @keyframes turn { to { rotate: 360deg; } }
+  @keyframes heave { from { transform: translateY(var(--hy)) scaleY(.7); } }
+  @keyframes slide-by { to { transform: translateX(var(--sx)); } }
 
   /* 8. one line draws four scenes, then the camera pulls back. All times share one clock:
      into the sun at 2.5s, a page hits the camera at 6.2s, through the screen at 8.4s, pull-back at 13.9s */
@@ -464,7 +357,6 @@
   .fin .motes i { background: #7a4e12; }
   .topics { clip-path: inset(1px 0 2px); }
   .is-active.journey .ask { animation-delay: 15.2s; }
-  .stage:has(.eclipse.is-active) :is(.counter, .counter b, .brand) { animation: ink 6s ease-in both; }
 </style>
 </head>
 <body>
@@ -472,22 +364,9 @@
 <div class="stage">
 
 <section class="slide dune" aria-label="Slide 1: Bardi">
-  <div class="desert" aria-hidden="true">
-    <div class="haze"></div>
-    <svg class="far" viewBox="0 0 1920 1080"><path class="d1" d="M-200 660C60 610 260 560 470 590S880 690 1130 630S1560 520 1800 590S2150 650 2200 650V1300H-200Z"/></svg>
-    <svg class="mid" viewBox="0 0 1920 1080">
-      <path class="d2" d="M-200 690C0 640 120 545 250 520C400 590 620 690 960 735V1300H-200Z"/><path class="d2s" d="M-200 690C0 640 120 545 250 520C215 610 330 680 280 780C240 880 340 1000 320 1300H-200Z"/>
-      <path class="d2" d="M700 760C1000 740 1290 560 1510 505C1640 590 1850 670 2200 700V1300H700Z"/><path class="d2s" d="M700 760C1000 740 1290 560 1510 505C1460 610 1590 690 1520 800C1470 890 1600 1000 1560 1300H700Z"/>
-    </svg>
-  </div>
+  <canvas data-scene="desert" width="1920" height="1080" aria-label="A desert at low sun. Sand lifts off the dunes and settles into the word Bardi."></canvas>
   <div class="sun-dot"></div>
   <h1 class="name"><svg viewBox="40 -4 2229 722" role="img" aria-label="Bardi"><defs><linearGradient id="nm" x2="0" y2="1"><stop offset="0" stop-color="var(--nm-1)"/><stop offset="1" stop-color="var(--nm-2)"/></linearGradient></defs><path id="bardi-mark" fill="url(#nm)" d="M40 700V40H306Q367 40 414.5 51Q462 62 495.5 83.5Q529 105 546.5 137Q564 169 564 212Q564 252 547.5 284Q531 316 494.5 335.5Q458 355 399 360V369Q500 374 545.5 416Q591 458 591 527Q591 585 561 623Q531 661 473.5 680.5Q416 700 331 700ZM202 570H324Q375 570 403 551.5Q431 533 431 499Q431 461 399.5 442.5Q368 424 305 424H202ZM202 314H289Q346 314 376 295Q406 276 406 239Q406 204 379 186.5Q352 169 298 169H202ZM769 714Q729 714 693 700Q657 686 634 654.5Q611 623 611 570Q611 521 630 490.5Q649 460 681 441.5Q713 423 751 413.5Q789 404 826 397Q878 387 904 381Q930 375 939.5 367Q949 359 949 345Q949 316 927.5 301Q906 286 871 286Q849 286 827 294Q805 302 791 322.5Q777 343 778 381L634 371Q632 308 653 266.5Q674 225 710.5 201.5Q747 178 790.5 168Q834 158 877 158Q956 158 1007 187.5Q1058 217 1082.5 272.5Q1107 328 1107 407V501Q1107 534 1107 567.5Q1107 601 1107 634Q1107 667 1107 700H967Q967 664 967 627Q967 590 967 549H961Q957 594 931.5 631.5Q906 669 864.5 691.5Q823 714 769 714ZM836 596Q853 596 872.5 589.5Q892 583 909.5 568Q927 553 938 526.5Q949 500 949 461V437L976 434Q968 447 949.5 455Q931 463 908 467.5Q885 472 861.5 476.5Q838 481 818 488.5Q798 496 785.5 508.5Q773 521 773 543Q773 569 791.5 582.5Q810 596 836 596ZM1159 700V413V172H1299V382H1307Q1313 298 1330.5 249.5Q1348 201 1374.5 180.5Q1401 160 1434 160Q1452 160 1471.5 165Q1491 170 1510 181L1502 361Q1480 348 1459 341.5Q1438 335 1419 335Q1387 335 1365 353Q1343 371 1331.5 406Q1320 441 1320 491V700ZM1732 714Q1675 714 1629.5 683Q1584 652 1557.5 589Q1531 526 1531 430Q1531 339 1555 278.5Q1579 218 1623 188Q1667 158 1726 158Q1772 158 1807.5 177Q1843 196 1866 237Q1889 278 1898 344H1907Q1902 310 1897 277Q1892 244 1889.5 213Q1887 182 1887 155V0H2049V514V700H1908V537H1901Q1890 595 1867.5 634.5Q1845 674 1811.5 694Q1778 714 1732 714ZM1789 585Q1808 585 1826 576.5Q1844 568 1858 550Q1872 532 1880.5 505Q1889 478 1889 441V434Q1889 404 1883 380.5Q1877 357 1867 340.5Q1857 324 1844 313.5Q1831 303 1816.5 298Q1802 293 1788 293Q1757 293 1736 314Q1715 335 1705 368.5Q1695 402 1695 441Q1695 480 1706 513Q1717 546 1738 565.5Q1759 585 1789 585ZM2107 700V172H2269V700Z"/></svg></h1>
-  <div class="desert" aria-hidden="true">
-    <div class="veil"></div>
-    <svg class="near" viewBox="0 0 1920 1080"><defs><linearGradient id="dn" x2="0" y2="1"><stop offset="0" stop-color="var(--dn-1)"/><stop offset=".55" stop-color="var(--dn-2)"/></linearGradient></defs><path fill="url(#dn)" d="M-200 668C200 612 520 618 820 628S1380 606 1640 640S2080 720 2200 712V1300H-200Z"/><g class="ripples"><path d="M-100 745C250 699 520 767 900 737S1500 705 2050 769"/><path d="M-100 769C250 721 520 791 900 761S1500 729 2050 793"/><path d="M-100 793C250 743 520 815 900 785S1500 753 2050 817"/><path d="M-100 817C250 765 520 839 900 809S1500 777 2050 841"/><path d="M-100 841C250 787 520 863 900 833S1500 801 2050 865"/><path d="M-100 865C250 809 520 887 900 857S1500 825 2050 889"/><path d="M-100 889C250 831 520 911 900 881S1500 849 2050 913"/><path d="M-100 913C250 853 520 935 900 905S1500 873 2050 937"/><path d="M-100 937C250 875 520 959 900 929S1500 897 2050 961"/><path d="M-100 961C250 897 520 983 900 953S1500 921 2050 985"/><path d="M-100 985C250 919 520 1007 900 977S1500 945 2050 1009"/><path d="M-100 1009C250 941 520 1031 900 1001S1500 969 2050 1033"/><path d="M-100 1033C250 963 520 1055 900 1025S1500 993 2050 1057"/><path d="M-100 1057C250 985 520 1079 900 1049S1500 1017 2050 1081"/><path d="M-100 1081C250 1007 520 1103 900 1073S1500 1041 2050 1105"/></g></svg>
-    <svg class="front" viewBox="0 0 1920 1080"><path class="d4" d="M-200 905C140 812 520 860 900 950S1660 1040 2200 900V1300H-200Z"/><path class="edge" d="M-200 905C140 812 520 860 900 950S1660 1040 2200 900"/></svg>
-    <canvas class="grains" width="1920" height="1080"></canvas>
-  </div>
 </section>
 
 <section class="slide cover" aria-label="Slide 2: Tell it. Show it.">
@@ -547,45 +426,26 @@
 </section>
 
 <section class="slide tall" aria-label="Slide 4: How tall is tall?">
-  <div class="air" aria-hidden="true">
-    <i class="gold"></i><i class="dawn"></i>
-    <svg class="night" viewBox="0 0 1920 1080"><circle cx="990" cy="374" r="1.2"/><circle cx="850" cy="58" r="1.2"/><circle cx="1754" cy="60" r="1.2"/><circle cx="268" cy="414" r="1.6"/><circle cx="1539" cy="79" r="1.6"/><circle cx="1647" cy="210" r="1.2"/><circle cx="1442" cy="53" r="1.2"/><circle cx="789" cy="355" r="1.6"/><circle cx="207" cy="70" r="1.6"/><circle cx="439" cy="215" r="2.2"/><circle cx="1281" cy="211" r="1.2"/><circle cx="710" cy="249" r="1.6"/><circle cx="1214" cy="228" r="1.2"/><circle cx="17" cy="341" r="1.2"/><circle cx="556" cy="116" r="1.6"/><circle cx="1155" cy="318" r="1.2"/><circle cx="1346" cy="346" r="2.2"/><circle cx="532" cy="287" r="2.2"/><circle cx="1003" cy="160" r="2.2"/><circle cx="1457" cy="395" r="2.2"/><circle cx="795" cy="160" r="2.2"/><circle cx="1012" cy="47" r="1.6"/><circle cx="621" cy="393" r="1.6"/><circle cx="897" cy="122" r="1.2"/><circle cx="153" cy="102" r="1.2"/><circle cx="244" cy="422" r="1.2"/><circle cx="930" cy="307" r="2.2"/><circle cx="1128" cy="131" r="1.6"/><circle cx="1551" cy="174" r="1.6"/><circle cx="1284" cy="353" r="1.2"/><circle cx="1678" cy="266" r="2.2"/><circle cx="384" cy="402" r="1.2"/><circle cx="1188" cy="214" r="1.2"/><circle cx="425" cy="37" r="2.2"/><circle cx="138" cy="96" r="1.6"/><circle cx="753" cy="405" r="1.2"/><circle cx="624" cy="293" r="1.2"/><circle cx="298" cy="30" r="1.6"/><circle cx="1199" cy="100" r="2.2"/><circle cx="290" cy="398" r="1.2"/><circle cx="1866" cy="416" r="1.6"/><circle cx="173" cy="258" r="1.2"/><circle cx="1849" cy="0" r="1.2"/><circle cx="1497" cy="50" r="2.2"/><circle cx="1439" cy="393" r="2.2"/><circle cx="1001" cy="128" r="2.2"/><circle cx="1431" cy="202" r="1.2"/><circle cx="1766" cy="3" r="1.6"/><circle cx="541" cy="387" r="2.2"/><circle cx="910" cy="241" r="2.2"/><circle cx="1644" cy="369" r="2.2"/><circle cx="1132" cy="398" r="2.2"/><circle cx="1592" cy="116" r="1.6"/><circle cx="659" cy="350" r="2.2"/><circle cx="947" cy="18" r="1.2"/><circle cx="390" cy="144" r="1.2"/><circle cx="1588" cy="132" r="1.6"/><circle cx="576" cy="341" r="1.2"/><circle cx="171" cy="241" r="1.6"/><circle cx="1481" cy="102" r="1.6"/><circle cx="949" cy="161" r="2.2"/><circle cx="39" cy="37" r="1.6"/><circle cx="43" cy="384" r="1.2"/><circle cx="160" cy="269" r="1.6"/><circle cx="1163" cy="355" r="1.6"/><circle cx="339" cy="25" r="1.2"/><circle cx="492" cy="131" r="1.6"/><circle cx="1589" cy="148" r="1.6"/><circle cx="1493" cy="104" r="1.2"/><circle cx="1589" cy="23" r="1.2"/></svg>
-    <div class="day-sun"></div>
-    <svg class="clouds" viewBox="0 0 1920 1080"><ellipse cx="300" cy="420" rx="330" ry="26"/><ellipse cx="520" cy="455" rx="240" ry="18"/><ellipse cx="1250" cy="330" rx="380" ry="24"/><ellipse cx="1500" cy="365" rx="260" ry="18"/><ellipse cx="2150" cy="480" rx="340" ry="26"/><ellipse cx="2400" cy="300" rx="300" ry="20"/><ellipse cx="-300" cy="560" rx="320" ry="20"/><ellipse cx="900" cy="600" rx="300" ry="16"/></svg>
-    <svg class="fireworks" viewBox="0 0 1920 1080"><defs><radialGradient id="fw0"><stop offset="0" stop-color="#ebbe70"/><stop offset="1" stop-color="#ebbe70" stop-opacity="0"/></radialGradient><radialGradient id="fw1"><stop offset="0" stop-color="#fff3d6"/><stop offset="1" stop-color="#fff3d6" stop-opacity="0"/></radialGradient><radialGradient id="fw2"><stop offset="0" stop-color="#ff8a5c"/><stop offset="1" stop-color="#ff8a5c" stop-opacity="0"/></radialGradient><radialGradient id="fw3"><stop offset="0" stop-color="#7fd1c2"/><stop offset="1" stop-color="#7fd1c2" stop-opacity="0"/></radialGradient></defs><g class="burst" style="--c:var(--f0);--d:9.6s"><circle cx="1650" cy="300" r="260" fill="url(#fw0)"/><path pathLength="1" d="M1650 300Q1778 302 1856 365"/><path pathLength="1" d="M1650 300Q1777 336 1856 423"/><path pathLength="1" d="M1650 300Q1765 365 1836 468"/><path pathLength="1" d="M1650 300Q1745 375 1803 479"/><path pathLength="1" d="M1650 300Q1716 407 1756 533"/><path pathLength="1" d="M1650 300Q1685 406 1706 526"/><path pathLength="1" d="M1650 300Q1664 414 1673 540"/><path pathLength="1" d="M1650 300Q1634 422 1625 557"/><path pathLength="1" d="M1650 300Q1616 409 1595 532"/><path pathLength="1" d="M1650 300Q1578 410 1534 542"/><path pathLength="1" d="M1650 300Q1563 372 1510 471"/><path pathLength="1" d="M1650 300Q1549 349 1486 433"/><path pathLength="1" d="M1650 300Q1541 325 1474 395"/><path pathLength="1" d="M1650 300Q1520 308 1440 376"/><path pathLength="1" d="M1650 300Q1538 276 1469 317"/><path pathLength="1" d="M1650 300Q1538 233 1469 255"/><path pathLength="1" d="M1650 300Q1548 214 1486 226"/><path pathLength="1" d="M1650 300Q1579 196 1535 193"/><path pathLength="1" d="M1650 300Q1599 178 1567 167"/><path pathLength="1" d="M1650 300Q1637 168 1629 151"/><path pathLength="1" d="M1650 300Q1669 185 1681 171"/><path pathLength="1" d="M1650 300Q1688 193 1712 183"/><path pathLength="1" d="M1650 300Q1709 206 1745 202"/><path pathLength="1" d="M1650 300Q1741 216 1797 224"/><path pathLength="1" d="M1650 300Q1758 235 1824 256"/><path pathLength="1" d="M1650 300Q1763 270 1832 308"/><path pathLength="1" d="M1650 300Q1723 303 1767 340"/><path pathLength="1" d="M1650 300Q1718 326 1759 378"/><path pathLength="1" d="M1650 300Q1696 348 1724 410"/><path pathLength="1" d="M1650 300Q1672 362 1685 432"/><path pathLength="1" d="M1650 300Q1648 378 1646 464"/><path pathLength="1" d="M1650 300Q1625 373 1609 455"/><path pathLength="1" d="M1650 300Q1598 353 1567 422"/><path pathLength="1" d="M1650 300Q1590 329 1554 379"/><path pathLength="1" d="M1650 300Q1570 303 1522 343"/><path pathLength="1" d="M1650 300Q1578 273 1534 294"/><path pathLength="1" d="M1650 300Q1597 241 1564 243"/><path pathLength="1" d="M1650 300Q1622 235 1604 230"/><path pathLength="1" d="M1650 300Q1650 223 1650 213"/><path pathLength="1" d="M1650 300Q1676 228 1692 221"/><path pathLength="1" d="M1650 300Q1707 247 1742 252"/><path pathLength="1" d="M1650 300Q1722 266 1766 283"/></g><g class="burst" style="--c:var(--f3);--d:10.2s"><circle cx="1190" cy="330" r="214" fill="url(#fw3)"/><path pathLength="1" d="M1190 330Q1287 325 1346 369"/><path pathLength="1" d="M1190 330Q1295 357 1360 427"/><path pathLength="1" d="M1190 330Q1287 379 1347 461"/><path pathLength="1" d="M1190 330Q1262 394 1306 480"/><path pathLength="1" d="M1190 330Q1245 406 1279 498"/><path pathLength="1" d="M1190 330Q1227 415 1250 513"/><path pathLength="1" d="M1190 330Q1201 440 1207 561"/><path pathLength="1" d="M1190 330Q1183 421 1178 520"/><path pathLength="1" d="M1190 330Q1149 422 1123 527"/><path pathLength="1" d="M1190 330Q1137 409 1104 503"/><path pathLength="1" d="M1190 330Q1109 400 1060 495"/><path pathLength="1" d="M1190 330Q1103 376 1050 452"/><path pathLength="1" d="M1190 330Q1086 362 1022 434"/><path pathLength="1" d="M1190 330Q1090 336 1029 387"/><path pathLength="1" d="M1190 330Q1101 304 1046 333"/><path pathLength="1" d="M1190 330Q1095 276 1036 297"/><path pathLength="1" d="M1190 330Q1112 258 1064 266"/><path pathLength="1" d="M1190 330Q1130 251 1093 251"/><path pathLength="1" d="M1190 330Q1148 231 1122 223"/><path pathLength="1" d="M1190 330Q1176 232 1167 220"/><path pathLength="1" d="M1190 330Q1209 224 1221 211"/><path pathLength="1" d="M1190 330Q1230 239 1255 232"/><path pathLength="1" d="M1190 330Q1249 244 1286 241"/><path pathLength="1" d="M1190 330Q1262 266 1306 273"/><path pathLength="1" d="M1190 330Q1272 286 1322 304"/><path pathLength="1" d="M1190 330Q1297 302 1362 338"/><path pathLength="1" d="M1190 330Q1252 333 1289 365"/><path pathLength="1" d="M1190 330Q1244 352 1277 394"/><path pathLength="1" d="M1190 330Q1233 369 1259 420"/><path pathLength="1" d="M1190 330Q1213 391 1227 459"/><path pathLength="1" d="M1190 330Q1191 394 1192 463"/><path pathLength="1" d="M1190 330Q1164 387 1148 452"/><path pathLength="1" d="M1190 330Q1144 374 1116 431"/><path pathLength="1" d="M1190 330Q1133 355 1097 401"/><path pathLength="1" d="M1190 330Q1130 332 1093 362"/><path pathLength="1" d="M1190 330Q1133 304 1098 319"/><path pathLength="1" d="M1190 330Q1142 285 1113 289"/><path pathLength="1" d="M1190 330Q1168 273 1154 268"/><path pathLength="1" d="M1190 330Q1186 269 1184 262"/><path pathLength="1" d="M1190 330Q1212 272 1226 266"/><path pathLength="1" d="M1190 330Q1235 285 1263 288"/><path pathLength="1" d="M1190 330Q1249 307 1286 323"/></g><g class="burst" style="--c:var(--f1);--d:10.8s"><circle cx="1740" cy="520" r="195" fill="url(#fw1)"/><path pathLength="1" d="M1740 520Q1834 518 1891 563"/><path pathLength="1" d="M1740 520Q1834 546 1891 609"/><path pathLength="1" d="M1740 520Q1827 564 1881 638"/><path pathLength="1" d="M1740 520Q1808 586 1850 672"/><path pathLength="1" d="M1740 520Q1792 605 1824 705"/><path pathLength="1" d="M1740 520Q1772 606 1792 703"/><path pathLength="1" d="M1740 520Q1756 616 1765 722"/><path pathLength="1" d="M1740 520Q1724 609 1715 708"/><path pathLength="1" d="M1740 520Q1704 608 1682 708"/><path pathLength="1" d="M1740 520Q1690 589 1659 672"/><path pathLength="1" d="M1740 520Q1669 579 1625 660"/><path pathLength="1" d="M1740 520Q1660 560 1611 628"/><path pathLength="1" d="M1740 520Q1646 542 1589 601"/><path pathLength="1" d="M1740 520Q1645 518 1586 564"/><path pathLength="1" d="M1740 520Q1657 504 1606 536"/><path pathLength="1" d="M1740 520Q1657 477 1605 496"/><path pathLength="1" d="M1740 520Q1667 460 1622 469"/><path pathLength="1" d="M1740 520Q1694 451 1666 449"/><path pathLength="1" d="M1740 520Q1709 440 1690 432"/><path pathLength="1" d="M1740 520Q1725 437 1716 427"/><path pathLength="1" d="M1740 520Q1748 435 1754 424"/><path pathLength="1" d="M1740 520Q1766 442 1783 434"/><path pathLength="1" d="M1740 520Q1790 447 1821 445"/><path pathLength="1" d="M1740 520Q1810 459 1853 467"/><path pathLength="1" d="M1740 520Q1826 471 1878 489"/><path pathLength="1" d="M1740 520Q1825 493 1878 520"/><path pathLength="1" d="M1740 520Q1794 519 1827 544"/><path pathLength="1" d="M1740 520Q1795 540 1829 580"/><path pathLength="1" d="M1740 520Q1776 554 1797 600"/><path pathLength="1" d="M1740 520Q1759 567 1770 619"/><path pathLength="1" d="M1740 520Q1740 573 1740 631"/><path pathLength="1" d="M1740 520Q1717 575 1702 638"/><path pathLength="1" d="M1740 520Q1701 557 1676 605"/><path pathLength="1" d="M1740 520Q1687 540 1655 579"/><path pathLength="1" d="M1740 520Q1689 521 1658 546"/><path pathLength="1" d="M1740 520Q1689 498 1658 512"/><path pathLength="1" d="M1740 520Q1700 475 1676 477"/><path pathLength="1" d="M1740 520Q1720 471 1708 466"/><path pathLength="1" d="M1740 520Q1742 471 1744 465"/><path pathLength="1" d="M1740 520Q1759 468 1770 463"/><path pathLength="1" d="M1740 520Q1776 485 1799 488"/><path pathLength="1" d="M1740 520Q1795 498 1829 513"/></g><g class="burst" style="--c:var(--f2);--d:11.4s"><circle cx="1130" cy="560" r="156" fill="url(#fw2)"/><path pathLength="1" d="M1130 560Q1202 559 1246 593"/><path pathLength="1" d="M1130 560Q1198 574 1240 617"/><path pathLength="1" d="M1130 560Q1191 597 1228 653"/><path pathLength="1" d="M1130 560Q1186 616 1221 688"/><path pathLength="1" d="M1130 560Q1169 618 1192 686"/><path pathLength="1" d="M1130 560Q1152 629 1165 707"/><path pathLength="1" d="M1130 560Q1139 630 1145 706"/><path pathLength="1" d="M1130 560Q1117 632 1109 711"/><path pathLength="1" d="M1130 560Q1106 628 1091 706"/><path pathLength="1" d="M1130 560Q1090 623 1066 698"/><path pathLength="1" d="M1130 560Q1078 607 1046 669"/><path pathLength="1" d="M1130 560Q1060 594 1017 652"/><path pathLength="1" d="M1130 560Q1060 582 1017 631"/><path pathLength="1" d="M1130 560Q1051 562 1002 602"/><path pathLength="1" d="M1130 560Q1063 541 1023 563"/><path pathLength="1" d="M1130 560Q1069 530 1032 545"/><path pathLength="1" d="M1130 560Q1081 511 1050 514"/><path pathLength="1" d="M1130 560Q1090 500 1065 498"/><path pathLength="1" d="M1130 560Q1105 490 1089 483"/><path pathLength="1" d="M1130 560Q1124 493 1120 485"/><path pathLength="1" d="M1130 560Q1141 491 1147 482"/><path pathLength="1" d="M1130 560Q1155 494 1171 488"/><path pathLength="1" d="M1130 560Q1170 499 1195 497"/><path pathLength="1" d="M1130 560Q1183 513 1215 518"/><path pathLength="1" d="M1130 560Q1197 527 1238 543"/><path pathLength="1" d="M1130 560Q1196 540 1237 561"/><path pathLength="1" d="M1130 560Q1177 560 1207 583"/><path pathLength="1" d="M1130 560Q1170 579 1194 612"/><path pathLength="1" d="M1130 560Q1165 591 1186 632"/><path pathLength="1" d="M1130 560Q1147 601 1158 647"/><path pathLength="1" d="M1130 560Q1129 605 1128 654"/><path pathLength="1" d="M1130 560Q1112 604 1101 654"/><path pathLength="1" d="M1130 560Q1100 591 1082 630"/><path pathLength="1" d="M1130 560Q1091 574 1068 603"/><path pathLength="1" d="M1130 560Q1083 561 1055 584"/><path pathLength="1" d="M1130 560Q1086 544 1059 557"/><path pathLength="1" d="M1130 560Q1100 529 1082 531"/><path pathLength="1" d="M1130 560Q1111 518 1100 514"/><path pathLength="1" d="M1130 560Q1132 519 1133 514"/><path pathLength="1" d="M1130 560Q1147 519 1157 515"/><path pathLength="1" d="M1130 560Q1160 530 1178 532"/><path pathLength="1" d="M1130 560Q1170 541 1195 551"/></g><g class="burst" style="--c:var(--f2);--d:12.0s"><circle cx="1760" cy="170" r="182" fill="url(#fw2)"/><path pathLength="1" d="M1760 170Q1838 173 1885 212"/><path pathLength="1" d="M1760 170Q1849 189 1903 244"/><path pathLength="1" d="M1760 170Q1836 214 1883 283"/><path pathLength="1" d="M1760 170Q1830 225 1873 302"/><path pathLength="1" d="M1760 170Q1809 250 1839 344"/><path pathLength="1" d="M1760 170Q1786 243 1801 325"/><path pathLength="1" d="M1760 170Q1766 250 1770 338"/><path pathLength="1" d="M1760 170Q1747 262 1739 363"/><path pathLength="1" d="M1760 170Q1730 243 1712 326"/><path pathLength="1" d="M1760 170Q1709 247 1678 339"/><path pathLength="1" d="M1760 170Q1697 230 1659 309"/><path pathLength="1" d="M1760 170Q1690 208 1648 269"/><path pathLength="1" d="M1760 170Q1685 187 1639 235"/><path pathLength="1" d="M1760 170Q1677 174 1626 216"/><path pathLength="1" d="M1760 170Q1684 155 1637 184"/><path pathLength="1" d="M1760 170Q1681 128 1633 145"/><path pathLength="1" d="M1760 170Q1704 115 1669 120"/><path pathLength="1" d="M1760 170Q1713 103 1684 102"/><path pathLength="1" d="M1760 170Q1731 90 1713 82"/><path pathLength="1" d="M1760 170Q1754 87 1751 77"/><path pathLength="1" d="M1760 170Q1766 82 1770 70"/><path pathLength="1" d="M1760 170Q1788 87 1804 79"/><path pathLength="1" d="M1760 170Q1812 94 1845 92"/><path pathLength="1" d="M1760 170Q1826 113 1866 120"/><path pathLength="1" d="M1760 170Q1835 128 1881 144"/><path pathLength="1" d="M1760 170Q1846 146 1899 175"/><path pathLength="1" d="M1760 170Q1807 170 1836 193"/><path pathLength="1" d="M1760 170Q1806 188 1835 222"/><path pathLength="1" d="M1760 170Q1793 205 1813 249"/><path pathLength="1" d="M1760 170Q1779 219 1790 275"/><path pathLength="1" d="M1760 170Q1763 223 1764 281"/><path pathLength="1" d="M1760 170Q1744 214 1734 264"/><path pathLength="1" d="M1760 170Q1725 204 1704 248"/><path pathLength="1" d="M1760 170Q1712 187 1683 223"/><path pathLength="1" d="M1760 170Q1706 171 1673 198"/><path pathLength="1" d="M1760 170Q1710 152 1679 167"/><path pathLength="1" d="M1760 170Q1725 138 1703 142"/><path pathLength="1" d="M1760 170Q1742 120 1732 115"/><path pathLength="1" d="M1760 170Q1758 123 1757 117"/><path pathLength="1" d="M1760 170Q1783 122 1797 119"/><path pathLength="1" d="M1760 170Q1795 138 1816 141"/><path pathLength="1" d="M1760 170Q1806 152 1834 165"/></g></svg>
-  </div>
-  <div class="scene"><div class="city">
-    <div class="earth"></div>
-    <div class="tower" style="--x:150px;--w:195px;--h:121px;--m:139;--d:0.4s;--t:1.5s">
-      <svg viewBox="0 -139 224 139" aria-hidden="true"><defs><clipPath id="c-0"><path d="M0 0L112 -139L224 0Z"/></clipPath></defs><linearGradient id="flood" x2="0" y2="1"><stop offset=".1" stop-color="#ffb84d" stop-opacity="0"/><stop offset="1" stop-color="#ffb84d" stop-opacity=".8"/></linearGradient><path class="skin" d="M0 0L112 -139L224 0Z"/><g clip-path="url(#c-0)"><path class="side" d="M112 -139L224 0H150Z"/><path class="course" d="M0 -14H224"/><path class="course" d="M0 -28H224"/><path class="course" d="M0 -42H224"/><path class="course" d="M0 -56H224"/><path class="course" d="M0 -70H224"/><path class="course" d="M0 -84H224"/><path class="course" d="M0 -98H224"/><path class="course" d="M0 -112H224"/><path class="course" d="M0 -126H224"/><g class="lights"><rect class="flood" x="0" y="-139" width="224" height="139"/></g></g></svg>
-      <p class="metres"><b></b> m</p><p class="name">Great Pyramid</p>
-    </div>
-    <div class="tower" style="--x:520px;--w:80px;--h:163px;--m:187;--d:2.5s;--t:1.4s">
-      <svg viewBox="0 -187 92 187" aria-hidden="true"><defs><clipPath id="c-1"><path d="M22 0L28 -130H20V-152H44V-187H48V-152H72V-130H64L70 0Z"/></clipPath></defs><path class="skin" d="M22 0L28 -130H20V-152H44V-187H48V-152H72V-130H64L70 0Z"/><g clip-path="url(#c-1)"><path class="side" d="M46 0V-152H72V-130H64L70 0Z"/><g class="lights"><g class="wire"><path d="M-130 0l130 -130M-130 0l-130 -130"/><path d="M-121 0l130 -130M-121 0l-130 -130"/><path d="M-112 0l130 -130M-112 0l-130 -130"/><path d="M-103 0l130 -130M-103 0l-130 -130"/><path d="M-94 0l130 -130M-94 0l-130 -130"/><path d="M-85 0l130 -130M-85 0l-130 -130"/><path d="M-76 0l130 -130M-76 0l-130 -130"/><path d="M-67 0l130 -130M-67 0l-130 -130"/><path d="M-58 0l130 -130M-58 0l-130 -130"/><path d="M-49 0l130 -130M-49 0l-130 -130"/><path d="M-40 0l130 -130M-40 0l-130 -130"/><path d="M-31 0l130 -130M-31 0l-130 -130"/><path d="M-22 0l130 -130M-22 0l-130 -130"/><path d="M-13 0l130 -130M-13 0l-130 -130"/><path d="M-4 0l130 -130M-4 0l-130 -130"/><path d="M5 0l130 -130M5 0l-130 -130"/><path d="M14 0l130 -130M14 0l-130 -130"/><path d="M23 0l130 -130M23 0l-130 -130"/><path d="M32 0l130 -130M32 0l-130 -130"/><path d="M41 0l130 -130M41 0l-130 -130"/><path d="M50 0l130 -130M50 0l-130 -130"/><path d="M59 0l130 -130M59 0l-130 -130"/><path d="M68 0l130 -130M68 0l-130 -130"/><path d="M77 0l130 -130M77 0l-130 -130"/><path d="M86 0l130 -130M86 0l-130 -130"/><path d="M95 0l130 -130M95 0l-130 -130"/><path d="M104 0l130 -130M104 0l-130 -130"/><path d="M113 0l130 -130M113 0l-130 -130"/><path d="M122 0l130 -130M122 0l-130 -130"/><path d="M131 0l130 -130M131 0l-130 -130"/><path d="M140 0l130 -130M140 0l-130 -130"/><path d="M149 0l130 -130M149 0l-130 -130"/><path d="M158 0l130 -130M158 0l-130 -130"/><path d="M167 0l130 -130M167 0l-130 -130"/><path d="M176 0l130 -130M176 0l-130 -130"/><path d="M185 0l130 -130M185 0l-130 -130"/><path d="M194 0l130 -130M194 0l-130 -130"/><path d="M203 0l130 -130M203 0l-130 -130"/><path d="M212 0l130 -130M212 0l-130 -130"/><path d="M221 0l130 -130M221 0l-130 -130"/></g><rect class="w1" x="20" y="-146" width="52" height="5"/><circle class="beacon" cx="46" cy="-184" r="5"/></g></g></svg>
-      <p class="metres"><b></b> m</p><p class="name">Cairo Tower</p>
-    </div>
-    <div class="tower" style="--x:820px;--w:136px;--h:287px;--m:330;--d:4.6s;--t:1.6s">
-      <div class="beam"></div><svg viewBox="0 -330 156 330" aria-hidden="true"><defs><clipPath id="c-2"><path d="M0 0C40 -50 58 -120 66 -200L72 -310H76V-330H80V-310H84L90 -200C98 -120 116 -50 156 0H120C112 -44 44 -44 36 0Z"/></clipPath></defs><path class="skin" d="M0 0C40 -50 58 -120 66 -200L72 -310H76V-330H80V-310H84L90 -200C98 -120 116 -50 156 0H120C112 -44 44 -44 36 0Z"/><g clip-path="url(#c-2)"><path class="side" d="M78 -330H80V-310H84L90 -200C98 -120 116 -50 156 0H120C116 -30 96 -36 78 -36Z"/><g class="lights"><g class="wire"><path d="M-330 0l330 -330M-330 0l-330 -330"/><path d="M-317 0l330 -330M-317 0l-330 -330"/><path d="M-304 0l330 -330M-304 0l-330 -330"/><path d="M-291 0l330 -330M-291 0l-330 -330"/><path d="M-278 0l330 -330M-278 0l-330 -330"/><path d="M-265 0l330 -330M-265 0l-330 -330"/><path d="M-252 0l330 -330M-252 0l-330 -330"/><path d="M-239 0l330 -330M-239 0l-330 -330"/><path d="M-226 0l330 -330M-226 0l-330 -330"/><path d="M-213 0l330 -330M-213 0l-330 -330"/><path d="M-200 0l330 -330M-200 0l-330 -330"/><path d="M-187 0l330 -330M-187 0l-330 -330"/><path d="M-174 0l330 -330M-174 0l-330 -330"/><path d="M-161 0l330 -330M-161 0l-330 -330"/><path d="M-148 0l330 -330M-148 0l-330 -330"/><path d="M-135 0l330 -330M-135 0l-330 -330"/><path d="M-122 0l330 -330M-122 0l-330 -330"/><path d="M-109 0l330 -330M-109 0l-330 -330"/><path d="M-96 0l330 -330M-96 0l-330 -330"/><path d="M-83 0l330 -330M-83 0l-330 -330"/><path d="M-70 0l330 -330M-70 0l-330 -330"/><path d="M-57 0l330 -330M-57 0l-330 -330"/><path d="M-44 0l330 -330M-44 0l-330 -330"/><path d="M-31 0l330 -330M-31 0l-330 -330"/><path d="M-18 0l330 -330M-18 0l-330 -330"/><path d="M-5 0l330 -330M-5 0l-330 -330"/><path d="M8 0l330 -330M8 0l-330 -330"/><path d="M21 0l330 -330M21 0l-330 -330"/><path d="M34 0l330 -330M34 0l-330 -330"/><path d="M47 0l330 -330M47 0l-330 -330"/><path d="M60 0l330 -330M60 0l-330 -330"/><path d="M73 0l330 -330M73 0l-330 -330"/><path d="M86 0l330 -330M86 0l-330 -330"/><path d="M99 0l330 -330M99 0l-330 -330"/><path d="M112 0l330 -330M112 0l-330 -330"/><path d="M125 0l330 -330M125 0l-330 -330"/><path d="M138 0l330 -330M138 0l-330 -330"/><path d="M151 0l330 -330M151 0l-330 -330"/><path d="M164 0l330 -330M164 0l-330 -330"/><path d="M177 0l330 -330M177 0l-330 -330"/><path d="M190 0l330 -330M190 0l-330 -330"/><path d="M203 0l330 -330M203 0l-330 -330"/><path d="M216 0l330 -330M216 0l-330 -330"/><path d="M229 0l330 -330M229 0l-330 -330"/><path d="M242 0l330 -330M242 0l-330 -330"/><path d="M255 0l330 -330M255 0l-330 -330"/><path d="M268 0l330 -330M268 0l-330 -330"/><path d="M281 0l330 -330M281 0l-330 -330"/><path d="M294 0l330 -330M294 0l-330 -330"/><path d="M307 0l330 -330M307 0l-330 -330"/><path d="M320 0l330 -330M320 0l-330 -330"/><path d="M333 0l330 -330M333 0l-330 -330"/><path d="M346 0l330 -330M346 0l-330 -330"/><path d="M359 0l330 -330M359 0l-330 -330"/><path d="M372 0l330 -330M372 0l-330 -330"/><path d="M385 0l330 -330M385 0l-330 -330"/><path d="M398 0l330 -330M398 0l-330 -330"/><path d="M411 0l330 -330M411 0l-330 -330"/><path d="M424 0l330 -330M424 0l-330 -330"/><path d="M437 0l330 -330M437 0l-330 -330"/><path d="M450 0l330 -330M450 0l-330 -330"/><path d="M463 0l330 -330M463 0l-330 -330"/><path d="M476 0l330 -330M476 0l-330 -330"/></g><path class="deck" d="M20 -62H136M44 -122H112M60 -205H96"/><circle class="tw" cx="76" cy="-189" r="2.6" style="--w:-1.32s"/><circle class="tw" cx="105" cy="-14" r="2.6" style="--w:-0.65s"/><circle class="tw" cx="74" cy="-196" r="2.6" style="--w:-1.34s"/><circle class="tw" cx="83" cy="-137" r="2.6" style="--w:-0.29s"/><circle class="tw" cx="76" cy="-159" r="2.6" style="--w:-0.90s"/><circle class="tw" cx="84" cy="-122" r="2.6" style="--w:-0.37s"/><circle class="tw" cx="92" cy="-125" r="2.6" style="--w:-0.45s"/><circle class="tw" cx="62" cy="-74" r="2.6" style="--w:-1.18s"/><circle class="tw" cx="42" cy="-22" r="2.6" style="--w:-0.95s"/><circle class="tw" cx="70" cy="-135" r="2.6" style="--w:-0.84s"/><circle class="tw" cx="65" cy="-80" r="2.6" style="--w:-0.53s"/><circle class="tw" cx="82" cy="-214" r="2.6" style="--w:-0.65s"/><circle class="tw" cx="77" cy="-247" r="2.6" style="--w:-0.86s"/><circle class="tw" cx="76" cy="-219" r="2.6" style="--w:-0.24s"/><circle class="tw" cx="75" cy="-141" r="2.6" style="--w:-0.38s"/><circle class="tw" cx="59" cy="-77" r="2.6" style="--w:-1.35s"/><circle class="tw" cx="63" cy="-121" r="2.6" style="--w:-1.13s"/><circle class="tw" cx="86" cy="-150" r="2.6" style="--w:-0.99s"/><circle class="tw" cx="73" cy="-192" r="2.6" style="--w:-0.70s"/><circle class="tw" cx="73" cy="-289" r="2.6" style="--w:-0.85s"/><circle class="tw" cx="97" cy="-33" r="2.6" style="--w:-0.34s"/><circle class="tw" cx="69" cy="-148" r="2.6" style="--w:-0.76s"/><circle class="tw" cx="71" cy="-152" r="2.6" style="--w:-0.43s"/><circle class="tw" cx="78" cy="-217" r="2.6" style="--w:-1.25s"/><circle class="tw" cx="77" cy="-268" r="2.6" style="--w:-0.19s"/><circle class="tw" cx="81" cy="-236" r="2.6" style="--w:-1.15s"/><circle class="tw" cx="78" cy="-191" r="2.6" style="--w:-0.07s"/><circle class="tw" cx="75" cy="-229" r="2.6" style="--w:-0.56s"/><circle class="tw" cx="79" cy="-203" r="2.6" style="--w:-0.32s"/><circle class="tw" cx="81" cy="-259" r="2.6" style="--w:-1.18s"/><circle class="tw" cx="82" cy="-212" r="2.6" style="--w:-1.24s"/><circle class="tw" cx="73" cy="-207" r="2.6" style="--w:-0.81s"/><circle class="tw" cx="53" cy="-80" r="2.6" style="--w:-1.26s"/><circle class="tw" cx="80" cy="-276" r="2.6" style="--w:-1.06s"/><circle class="tw" cx="68" cy="-121" r="2.6" style="--w:-0.08s"/><circle class="tw" cx="81" cy="-187" r="2.6" style="--w:-0.85s"/><circle class="tw" cx="79" cy="-249" r="2.6" style="--w:-0.66s"/><circle class="tw" cx="81" cy="-289" r="2.6" style="--w:-0.47s"/><circle class="tw" cx="76" cy="-297" r="2.6" style="--w:-0.49s"/><circle class="tw" cx="55" cy="-10" r="2.6" style="--w:-0.88s"/><circle class="tw" cx="96" cy="-99" r="2.6" style="--w:-0.10s"/><circle class="tw" cx="58" cy="-99" r="2.6" style="--w:-0.72s"/><circle class="tw" cx="84" cy="-122" r="2.6" style="--w:-0.27s"/><circle class="tw" cx="59" cy="-50" r="2.6" style="--w:-0.08s"/><circle class="tw" cx="73" cy="-170" r="2.6" style="--w:-0.69s"/><circle class="tw" cx="95" cy="-31" r="2.6" style="--w:-0.91s"/></g></g></svg>
-      <p class="metres"><b></b> m</p><p class="name">Eiffel Tower</p>
-    </div>
-    <div class="tower" style="--x:1230px;--w:164px;--h:720px;--m:828;--d:6.7s;--t:2.7s">
-      <svg viewBox="0 -828 188 828" aria-hidden="true"><defs><clipPath id="c-3"><path d="M0 0V-120H18V-230H34V-340H50V-460H64V-570H76V-680H86V-760H92V-828H96V-760H102V-640H112V-520H126V-400H140V-290H156V-180H172V-70H188V0Z"/></clipPath></defs><path class="skin" d="M0 0V-120H18V-230H34V-340H50V-460H64V-570H76V-680H86V-760H92V-828H96V-760H102V-640H112V-520H126V-400H140V-290H156V-180H172V-70H188V0Z"/><g clip-path="url(#c-3)"><path class="side" d="M94 0V-828H96V-760H102V-640H112V-520H126V-400H140V-290H156V-180H172V-70H188V0Z"/><g class="lights"><rect class="w1" x="32" y="-80" width="4.5" height="6"/><rect class="w2" x="100" y="-303" width="4.5" height="6"/><rect class="w0" x="79" y="-242" width="4.5" height="6"/><rect class="w1" x="42" y="-34" width="4.5" height="6"/><rect class="w2" x="112" y="-467" width="4.5" height="6"/><rect class="w1" x="92" y="-123" width="4.5" height="6"/><rect class="w2" x="125" y="-163" width="4.5" height="6"/><rect class="w2" x="73" y="-693" width="4.5" height="6"/><rect class="w1" x="145" y="-12" width="4.5" height="6"/><rect class="w0" x="35" y="-198" width="4.5" height="6"/><rect class="w0" x="99" y="-649" width="4.5" height="6"/><rect class="w1" x="44" y="-381" width="4.5" height="6"/><rect class="w0" x="149" y="-269" width="4.5" height="6"/><rect class="w2" x="136" y="-160" width="4.5" height="6"/><rect class="w2" x="97" y="-659" width="4.5" height="6"/><rect class="w2" x="57" y="-122" width="4.5" height="6"/><rect class="w1" x="80" y="-473" width="4.5" height="6"/><rect class="w1" x="49" y="-319" width="4.5" height="6"/><rect class="w0" x="44" y="-353" width="4.5" height="6"/><rect class="w0" x="100" y="-340" width="4.5" height="6"/><rect class="w1" x="144" y="-250" width="4.5" height="6"/><rect class="w0" x="71" y="-292" width="4.5" height="6"/><rect class="w2" x="85" y="-360" width="4.5" height="6"/><rect class="w2" x="102" y="-564" width="4.5" height="6"/><rect class="w2" x="86" y="-289" width="4.5" height="6"/><rect class="w0" x="84" y="-530" width="4.5" height="6"/><rect class="w1" x="71" y="-187" width="4.5" height="6"/><rect class="w1" x="163" y="-61" width="4.5" height="6"/><rect class="w1" x="48" y="-99" width="4.5" height="6"/><rect class="w0" x="119" y="-380" width="4.5" height="6"/><rect class="w0" x="93" y="-526" width="4.5" height="6"/><rect class="w1" x="55" y="-196" width="4.5" height="6"/><rect class="w2" x="111" y="-378" width="4.5" height="6"/><rect class="w2" x="91" y="-397" width="4.5" height="6"/><rect class="w2" x="71" y="-470" width="4.5" height="6"/><rect class="w1" x="173" y="-108" width="4.5" height="6"/><rect class="w1" x="138" y="-469" width="4.5" height="6"/><rect class="w1" x="132" y="-433" width="4.5" height="6"/><rect class="w2" x="145" y="-19" width="4.5" height="6"/><rect class="w0" x="137" y="-256" width="4.5" height="6"/><rect class="w0" x="62" y="-244" width="4.5" height="6"/><rect class="w0" x="40" y="-12" width="4.5" height="6"/><rect class="w0" x="155" y="-166" width="4.5" height="6"/><rect class="w0" x="116" y="-94" width="4.5" height="6"/><rect class="w0" x="100" y="-66" width="4.5" height="6"/><rect class="w2" x="48" y="-320" width="4.5" height="6"/><rect class="w2" x="75" y="-706" width="4.5" height="6"/><rect class="w0" x="68" y="-578" width="4.5" height="6"/><rect class="w1" x="107" y="-38" width="4.5" height="6"/><rect class="w0" x="141" y="-428" width="4.5" height="6"/><rect class="w1" x="143" y="-192" width="4.5" height="6"/><rect class="w0" x="132" y="-392" width="4.5" height="6"/><rect class="w1" x="55" y="-276" width="4.5" height="6"/><rect class="w1" x="121" y="-289" width="4.5" height="6"/><rect class="w0" x="31" y="-230" width="4.5" height="6"/><rect class="w2" x="165" y="-40" width="4.5" height="6"/><rect class="w1" x="127" y="-463" width="4.5" height="6"/><rect class="w2" x="133" y="-38" width="4.5" height="6"/><rect class="w0" x="58" y="-246" width="4.5" height="6"/><rect class="w2" x="141" y="-18" width="4.5" height="6"/><rect class="w0" x="40" y="-27" width="4.5" height="6"/><rect class="w1" x="48" y="-264" width="4.5" height="6"/><rect class="w1" x="164" y="-137" width="4.5" height="6"/><rect class="w2" x="89" y="-244" width="4.5" height="6"/><rect class="w0" x="62" y="-282" width="4.5" height="6"/><rect class="w2" x="132" y="-24" width="4.5" height="6"/><rect class="w2" x="53" y="-199" width="4.5" height="6"/><rect class="w0" x="140" y="-173" width="4.5" height="6"/><rect class="w2" x="93" y="-518" width="4.5" height="6"/><rect class="w1" x="42" y="-126" width="4.5" height="6"/><rect class="w0" x="141" y="-384" width="4.5" height="6"/><rect class="w0" x="28" y="-7" width="4.5" height="6"/><rect class="w1" x="34" y="-85" width="4.5" height="6"/><rect class="w2" x="57" y="-330" width="4.5" height="6"/><rect class="w1" x="54" y="-8" width="4.5" height="6"/><rect class="w1" x="50" y="-462" width="4.5" height="6"/><rect class="w1" x="161" y="-198" width="4.5" height="6"/><rect class="w2" x="28" y="-257" width="4.5" height="6"/><rect class="w0" x="67" y="-467" width="4.5" height="6"/><rect class="w0" x="34" y="-257" width="4.5" height="6"/><rect class="w0" x="94" y="-35" width="4.5" height="6"/><rect class="w1" x="103" y="-626" width="4.5" height="6"/><rect class="w0" x="115" y="-128" width="4.5" height="6"/><rect class="w0" x="59" y="-189" width="4.5" height="6"/><rect class="w1" x="133" y="-285" width="4.5" height="6"/><rect class="w1" x="47" y="-239" width="4.5" height="6"/><rect class="w1" x="114" y="-663" width="4.5" height="6"/><rect class="w0" x="86" y="-511" width="4.5" height="6"/><rect class="w2" x="166" y="-66" width="4.5" height="6"/><rect class="w0" x="103" y="-666" width="4.5" height="6"/><rect class="w0" x="114" y="-11" width="4.5" height="6"/><rect class="w0" x="132" y="-5" width="4.5" height="6"/><rect class="w1" x="175" y="-70" width="4.5" height="6"/><rect class="w1" x="69" y="-448" width="4.5" height="6"/><rect class="w1" x="144" y="-362" width="4.5" height="6"/><rect class="w0" x="37" y="-222" width="4.5" height="6"/><rect class="w1" x="120" y="-413" width="4.5" height="6"/><rect class="w1" x="74" y="-549" width="4.5" height="6"/><rect class="w0" x="99" y="-41" width="4.5" height="6"/><rect class="w1" x="118" y="-654" width="4.5" height="6"/><rect class="w0" x="65" y="-217" width="4.5" height="6"/><rect class="w0" x="121" y="-350" width="4.5" height="6"/><rect class="w2" x="126" y="-235" width="4.5" height="6"/><rect class="w1" x="109" y="-358" width="4.5" height="6"/><rect class="w1" x="138" y="-467" width="4.5" height="6"/><rect class="w2" x="40" y="-136" width="4.5" height="6"/><rect class="w0" x="98" y="-667" width="4.5" height="6"/><rect class="w1" x="172" y="-140" width="4.5" height="6"/><rect class="w0" x="79" y="-396" width="4.5" height="6"/><rect class="w2" x="93" y="-68" width="4.5" height="6"/><rect class="w0" x="119" y="-464" width="4.5" height="6"/><rect class="w2" x="34" y="-12" width="4.5" height="6"/><rect class="w2" x="94" y="-588" width="4.5" height="6"/><rect class="w1" x="46" y="-319" width="4.5" height="6"/><rect class="w0" x="75" y="-456" width="4.5" height="6"/><rect class="w1" x="81" y="-15" width="4.5" height="6"/><rect class="w1" x="122" y="-295" width="4.5" height="6"/><rect class="w0" x="108" y="-658" width="4.5" height="6"/><rect class="w1" x="123" y="-188" width="4.5" height="6"/><rect class="w1" x="98" y="-380" width="4.5" height="6"/><rect class="w1" x="46" y="-140" width="4.5" height="6"/><rect class="w2" x="60" y="-389" width="4.5" height="6"/><rect class="w0" x="112" y="-29" width="4.5" height="6"/><rect class="w1" x="34" y="-295" width="4.5" height="6"/><rect class="w0" x="87" y="-35" width="4.5" height="6"/><rect class="w0" x="72" y="-462" width="4.5" height="6"/><rect class="w1" x="76" y="-709" width="4.5" height="6"/><rect class="w0" x="119" y="-611" width="4.5" height="6"/><rect class="w2" x="120" y="-406" width="4.5" height="6"/><rect class="w2" x="89" y="-66" width="4.5" height="6"/><rect class="w2" x="167" y="-43" width="4.5" height="6"/><rect class="w2" x="107" y="-112" width="4.5" height="6"/><rect class="w0" x="93" y="-238" width="4.5" height="6"/><rect class="w1" x="85" y="-305" width="4.5" height="6"/><rect class="w0" x="77" y="-476" width="4.5" height="6"/><rect class="w1" x="106" y="-181" width="4.5" height="6"/><rect class="w2" x="80" y="-576" width="4.5" height="6"/><rect class="w1" x="142" y="-282" width="4.5" height="6"/><rect class="w1" x="148" y="-233" width="4.5" height="6"/><rect class="w1" x="139" y="-211" width="4.5" height="6"/><rect class="w0" x="179" y="-55" width="4.5" height="6"/><rect class="w1" x="88" y="-582" width="4.5" height="6"/><rect class="w1" x="63" y="-171" width="4.5" height="6"/><rect class="w2" x="76" y="-406" width="4.5" height="6"/><rect class="w2" x="75" y="-82" width="4.5" height="6"/><rect class="w2" x="138" y="-110" width="4.5" height="6"/><rect class="w1" x="75" y="-713" width="4.5" height="6"/><rect class="w1" x="40" y="-248" width="4.5" height="6"/><rect class="w2" x="110" y="-542" width="4.5" height="6"/><rect class="w0" x="140" y="-31" width="4.5" height="6"/><rect class="w1" x="79" y="-49" width="4.5" height="6"/><rect class="w0" x="136" y="-203" width="4.5" height="6"/><rect class="w1" x="100" y="-98" width="4.5" height="6"/><rect class="w1" x="102" y="-435" width="4.5" height="6"/><rect class="w1" x="139" y="-63" width="4.5" height="6"/><rect class="w0" x="51" y="-236" width="4.5" height="6"/><rect class="w2" x="132" y="-101" width="4.5" height="6"/><rect class="w0" x="44" y="-22" width="4.5" height="6"/><rect class="w1" x="66" y="-351" width="4.5" height="6"/><rect class="w2" x="136" y="-253" width="4.5" height="6"/><rect class="w0" x="122" y="-163" width="4.5" height="6"/><rect class="w2" x="117" y="-293" width="4.5" height="6"/><rect class="w0" x="89" y="-193" width="4.5" height="6"/><rect class="w0" x="30" y="-195" width="4.5" height="6"/><rect class="w2" x="106" y="-354" width="4.5" height="6"/><rect class="w1" x="117" y="-152" width="4.5" height="6"/><rect class="w0" x="156" y="-234" width="4.5" height="6"/><rect class="w1" x="27" y="-259" width="4.5" height="6"/><rect class="w1" x="123" y="-209" width="4.5" height="6"/><rect class="w2" x="73" y="-156" width="4.5" height="6"/><rect class="w1" x="65" y="-407" width="4.5" height="6"/><rect class="w2" x="48" y="-193" width="4.5" height="6"/><rect class="w2" x="107" y="-302" width="4.5" height="6"/><rect class="w2" x="111" y="-252" width="4.5" height="6"/><rect class="w0" x="106" y="-589" width="4.5" height="6"/><rect class="w2" x="92" y="-314" width="4.5" height="6"/><rect class="w0" x="82" y="-505" width="4.5" height="6"/><rect class="w1" x="96" y="-35" width="4.5" height="6"/><rect class="w1" x="94" y="-238" width="4.5" height="6"/><rect class="w0" x="88" y="-497" width="4.5" height="6"/><rect class="w2" x="63" y="-342" width="4.5" height="6"/><rect class="w2" x="65" y="-133" width="4.5" height="6"/><rect class="w1" x="157" y="-266" width="4.5" height="6"/><rect class="w0" x="157" y="-62" width="4.5" height="6"/><rect class="w1" x="179" y="-63" width="4.5" height="6"/><rect class="w0" x="59" y="-453" width="4.5" height="6"/><rect class="w1" x="97" y="-582" width="4.5" height="6"/><rect class="w1" x="57" y="-397" width="4.5" height="6"/><rect class="w2" x="111" y="-19" width="4.5" height="6"/><rect class="w1" x="139" y="-288" width="4.5" height="6"/><rect class="w2" x="17" y="-155" width="4.5" height="6"/><rect class="w2" x="124" y="-319" width="4.5" height="6"/><rect class="w0" x="125" y="-120" width="4.5" height="6"/><rect class="w0" x="18" y="-16" width="4.5" height="6"/><rect class="w1" x="76" y="-30" width="4.5" height="6"/><rect class="w1" x="105" y="-476" width="4.5" height="6"/><rect class="w2" x="27" y="-148" width="4.5" height="6"/><rect class="w2" x="57" y="-305" width="4.5" height="6"/><rect class="w1" x="75" y="-529" width="4.5" height="6"/><rect class="w1" x="140" y="-399" width="4.5" height="6"/><rect class="w1" x="58" y="-474" width="4.5" height="6"/><rect class="w1" x="44" y="-42" width="4.5" height="6"/><rect class="w2" x="86" y="-61" width="4.5" height="6"/><rect class="w1" x="132" y="-396" width="4.5" height="6"/><rect class="w0" x="131" y="-393" width="4.5" height="6"/><rect class="w0" x="111" y="-31" width="4.5" height="6"/><rect class="w0" x="89" y="-561" width="4.5" height="6"/><rect class="w0" x="156" y="-273" width="4.5" height="6"/><rect class="w1" x="127" y="-108" width="4.5" height="6"/><rect class="w0" x="66" y="-329" width="4.5" height="6"/><rect class="w0" x="30" y="-48" width="4.5" height="6"/><rect class="w2" x="134" y="-99" width="4.5" height="6"/><rect class="w0" x="111" y="-331" width="4.5" height="6"/><rect class="w0" x="50" y="-417" width="4.5" height="6"/><rect class="w1" x="68" y="-322" width="4.5" height="6"/><rect class="w2" x="42" y="-173" width="4.5" height="6"/><rect class="w1" x="89" y="-241" width="4.5" height="6"/><rect class="w1" x="145" y="-201" width="4.5" height="6"/><rect class="w2" x="114" y="-399" width="4.5" height="6"/><rect class="w0" x="84" y="-532" width="4.5" height="6"/><rect class="w0" x="147" y="-225" width="4.5" height="6"/><rect class="w2" x="52" y="-146" width="4.5" height="6"/><rect class="w0" x="129" y="-52" width="4.5" height="6"/><rect class="w0" x="118" y="-457" width="4.5" height="6"/><rect class="w2" x="102" y="-246" width="4.5" height="6"/><rect class="w0" x="113" y="-683" width="4.5" height="6"/><rect class="w2" x="153" y="-224" width="4.5" height="6"/><rect class="w2" x="146" y="-7" width="4.5" height="6"/><rect class="w1" x="114" y="-696" width="4.5" height="6"/><rect class="w0" x="27" y="-25" width="4.5" height="6"/><circle class="beacon" cx="94" cy="-822" r="6"/></g></g></svg>
-      <p class="metres"><b></b> m</p><p class="name">Burj Khalifa</p>
-    </div>
-  </div></div>
+  <canvas data-scene="towers" width="1920" height="1080" aria-label="The Great Pyramid, the Cairo Tower, the Eiffel Tower and the Burj Khalifa in 3D, to the same scale, from dawn to fireworks."></canvas>
+  <div class="cap" style="--at:.5s;--len:2.4s;--m:139" aria-hidden="true"><p class="metres"><b></b> m</p><p class="name">Great Pyramid</p></div>
+  <div class="cap" style="--at:2.9s;--len:2.2s;--m:187" aria-hidden="true"><p class="metres"><b></b> m</p><p class="name">Cairo Tower</p></div>
+  <div class="cap" style="--at:5.1s;--len:2.2s;--m:330" aria-hidden="true"><p class="metres"><b></b> m</p><p class="name">Eiffel Tower</p></div>
+  <div class="cap" style="--at:7.3s;--len:2.9s;--m:828" aria-hidden="true"><p class="metres"><b></b> m</p><p class="name">Burj Khalifa</p></div>
+  <div class="tag" style="--x:420px;--top:666px;--k:0"><p class="metres">139 m</p><p class="name">Great Pyramid</p></div>
+  <div class="tag" style="--x:760px;--top:622px;--k:1"><p class="metres">187 m</p><p class="name">Cairo Tower</p></div>
+  <div class="tag" style="--x:1090px;--top:494px;--k:2"><p class="metres">330 m</p><p class="name">Eiffel Tower</p></div>
+  <div class="tag" style="--x:1500px;--top:56px;--k:3"><p class="metres">828 m</p><p class="name">Burj Khalifa</p></div>
   <h2 data-a>How tall is tall?</h2>
   <p class="ask" data-a style="--i:100"><b>&gt;</b> Build these four to the same scale in one day, from dawn to fireworks.</p>
 </section>
 
 <section class="slide eclipse" aria-label="Slide 5: Night at noon">
-  <div class="sky"></div>
-  <svg class="stars" viewBox="0 0 1920 1080" aria-hidden="true"><circle cx="980" cy="317" r="1.2" opacity="0.35"/><circle cx="40" cy="822" r="2" opacity="0.35"/><circle cx="454" cy="1065" r="2" opacity="0.6"/><circle cx="1596" cy="353" r="1.2" opacity="0.6"/><circle cx="439" cy="52" r="2" opacity="0.6"/><circle cx="1284" cy="762" r="1.2" opacity="0.9"/><circle cx="1036" cy="509" r="1.6" opacity="0.35"/><circle cx="969" cy="573" r="1.2" opacity="0.9"/><circle cx="1721" cy="614" r="1.2" opacity="0.6"/><circle cx="1172" cy="638" r="1.6" opacity="0.6"/><circle cx="867" cy="590" r="2.8" opacity="0.6"/><circle cx="1664" cy="88" r="1.2" opacity="0.35"/><circle cx="947" cy="574" r="2.8" opacity="0.9"/><circle cx="1379" cy="400" r="1.2" opacity="0.6"/><circle cx="1870" cy="415" r="2.8" opacity="0.6"/><circle cx="892" cy="656" r="1.6" opacity="0.6"/><circle cx="206" cy="126" r="1.6" opacity="0.6"/><circle cx="1567" cy="486" r="1.2" opacity="0.6"/><circle cx="1914" cy="363" r="2" opacity="0.6"/><circle cx="52" cy="87" r="2" opacity="0.9"/><circle cx="1505" cy="669" r="1.2" opacity="0.6"/><circle cx="1764" cy="159" r="2" opacity="0.9"/><circle cx="598" cy="279" r="2" opacity="0.6"/><circle cx="1226" cy="325" r="2" opacity="0.9"/><circle cx="19" cy="744" r="1.2" opacity="0.6"/><circle cx="1605" cy="742" r="2" opacity="0.9"/><circle cx="1877" cy="425" r="1.2" opacity="0.35"/><circle cx="127" cy="113" r="1.6" opacity="0.9"/><circle cx="1386" cy="306" r="1.2" opacity="0.9"/><circle cx="1004" cy="510" r="2" opacity="0.35"/><circle cx="1584" cy="838" r="1.6" opacity="0.6"/><circle cx="898" cy="840" r="2.8" opacity="0.35"/><circle cx="908" cy="509" r="2.8" opacity="0.35"/><circle cx="1021" cy="384" r="1.2" opacity="0.35"/><circle cx="496" cy="1076" r="1.6" opacity="0.35"/><circle cx="854" cy="535" r="1.6" opacity="0.6"/><circle cx="105" cy="644" r="1.2" opacity="0.9"/><circle cx="825" cy="82" r="2.8" opacity="0.6"/><circle cx="1345" cy="965" r="2" opacity="0.6"/><circle cx="1081" cy="440" r="2" opacity="0.6"/><circle cx="1889" cy="803" r="2.8" opacity="0.35"/><circle cx="1758" cy="573" r="1.6" opacity="0.35"/><circle cx="808" cy="261" r="2" opacity="0.9"/><circle cx="1753" cy="123" r="1.6" opacity="0.9"/><circle cx="1300" cy="951" r="2.8" opacity="0.9"/><circle cx="826" cy="799" r="1.6" opacity="0.35"/><circle cx="26" cy="527" r="1.2" opacity="0.6"/><circle cx="1658" cy="780" r="1.6" opacity="0.9"/><circle cx="109" cy="413" r="1.6" opacity="0.9"/><circle cx="1245" cy="677" r="2.8" opacity="0.9"/><circle cx="900" cy="54" r="1.2" opacity="0.35"/><circle cx="1424" cy="231" r="2.8" opacity="0.9"/><circle cx="1770" cy="526" r="1.6" opacity="0.35"/><circle cx="742" cy="163" r="1.2" opacity="0.6"/><circle cx="1715" cy="710" r="1.2" opacity="0.35"/><circle cx="1112" cy="929" r="2.8" opacity="0.35"/><circle cx="1612" cy="637" r="2.8" opacity="0.35"/><circle cx="1553" cy="996" r="2.8" opacity="0.35"/><circle cx="158" cy="234" r="2" opacity="0.9"/><circle cx="888" cy="851" r="2.8" opacity="0.35"/><circle cx="1287" cy="401" r="2" opacity="0.6"/><circle cx="865" cy="242" r="1.6" opacity="0.6"/><circle cx="1790" cy="333" r="1.6" opacity="0.9"/><circle cx="1012" cy="693" r="2" opacity="0.9"/><circle cx="1851" cy="9" r="1.6" opacity="0.35"/><circle cx="1327" cy="638" r="1.2" opacity="0.9"/><circle cx="1610" cy="991" r="1.2" opacity="0.9"/><circle cx="1735" cy="600" r="2" opacity="0.35"/><circle cx="1570" cy="369" r="1.2" opacity="0.9"/><circle cx="108" cy="641" r="2.8" opacity="0.9"/><circle cx="625" cy="1037" r="2.8" opacity="0.9"/><circle cx="1264" cy="905" r="2.8" opacity="0.35"/><circle cx="1355" cy="696" r="1.6" opacity="0.6"/><circle cx="1383" cy="363" r="2" opacity="0.6"/><circle cx="1382" cy="191" r="1.2" opacity="0.6"/><circle cx="1322" cy="367" r="2" opacity="0.9"/><circle cx="761" cy="669" r="1.6" opacity="0.6"/><circle cx="1808" cy="47" r="1.2" opacity="0.9"/><circle cx="1545" cy="181" r="2" opacity="0.35"/><circle cx="1196" cy="1014" r="1.2" opacity="0.35"/><circle cx="1383" cy="455" r="2" opacity="0.9"/><circle cx="831" cy="486" r="2.8" opacity="0.9"/><circle cx="1527" cy="668" r="2.8" opacity="0.6"/><circle cx="1036" cy="820" r="2" opacity="0.6"/><circle cx="897" cy="842" r="1.2" opacity="0.6"/><circle cx="1419" cy="746" r="2.8" opacity="0.6"/><circle cx="1276" cy="57" r="1.6" opacity="0.9"/><circle cx="138" cy="938" r="2" opacity="0.9"/><circle cx="1630" cy="639" r="1.2" opacity="0.6"/><circle cx="990" cy="454" r="2.8" opacity="0.9"/><circle cx="1593" cy="135" r="1.6" opacity="0.35"/><circle cx="141" cy="612" r="1.6" opacity="0.35"/><circle cx="1618" cy="537" r="1.2" opacity="0.9"/></svg>
-  <div class="shoot" aria-hidden="true"></div>
-  <div class="halo"><div class="corona"></div></div>
-  <div class="sun"></div>
-  <div class="moon"></div>
-  <div class="bead"></div>
-  <div class="wrap">
+  <img id="earth-map" src="img/earth.webp" alt="" hidden>
+  <img id="earth-veil" src="img/earth-clouds-lights.webp" alt="" hidden>
+  <img id="moon-map" src="img/moon.webp" alt="" hidden>
+  <canvas data-scene="eclipse" width="1920" height="1080" aria-label="The Sun, the Moon and the Earth line up in 3D. The Moon's shadow falls on the Earth, then the view from inside the shadow shows a total eclipse and its corona."></canvas>
+  <svg class="ridge" viewBox="0 -56 1920 1080" aria-hidden="true"><path fill="#171009" d="M-20 960C260 905 420 930 700 962S1120 1000 1400 940S1760 900 1940 930V1100H-20Z"/><path fill="none" stroke="#c98d3f" stroke-opacity=".55" stroke-width="2" d="M-20 960C260 905 420 930 700 962S1120 1000 1400 940S1760 900 1940 930"/><path fill="#0b0806" d="M-20 1040C300 980 640 1000 980 1045S1600 990 1940 1030V1100H-20Z"/></svg>
+  <div class="words">
     <h2>Night at noon</h2>
     <p class="lead" data-a>In a total eclipse the Moon covers the Sun, and its corona comes into view.</p>
   </div>
@@ -607,12 +467,7 @@
 </section>
 
 <section class="slide apart" aria-label="Slide 7: Take a slide apart">
-  <div class="layers" aria-hidden="true"><div class="pile">
-    <div class="l-page" style="--z:0"></div>
-    <div class="l-grid" style="--z:1"></div>
-    <div class="l-words" style="--z:2">Hello,<br>papyrus</div>
-    <div class="l-motion" style="--z:3"><svg viewBox="0 0 800 450"><path pathLength="1" d="M330 380C450 390 440 250 540 250S640 120 740 70"/></svg></div>
-  </div></div>
+  <canvas data-scene="layers" width="1920" height="1080" aria-label="A slide comes apart into four thick glass layers: page, layout, words and motion."></canvas>
   <div class="wrap">
     <h2 data-a>Take a slide apart</h2>
     <ol>
@@ -688,63 +543,744 @@
   <div class="progress" id="bar"></div>
 </div>
 <script src="deck.js"></script>
+<script src="three.js"></script>
+<script src="scene.js"></script>
 <script>
-  // Sand for slide 1. Every grain's position is worked out from the slide's own clock, a CSS animation,
-  // so it pauses, replays and stops with everything else. Nothing is written to the page.
+  // Every scene below is worked out from t alone; scene.js runs the clock. Colours in the hand-written
+  // shaders are plain sRGB (no tone mapping), so they match the CSS around them.
   (() => {
-    const cv = document.querySelector('.grains'), mark = document.querySelector('#bardi-mark');
-    if (!cv || !mark) return;
-    const g = cv.getContext('2d'), root = document.documentElement;
-    const K = 0.5563, X = 340, Y = 230, rnd = (a, b) => a + Math.random() * (b - a);
-    const tones = { dark: ['#ebbe70', '#ffe6b3', '#c08a3e'], light: ['#a56c22', '#6e4512', '#d39b45'] };
-    let grains = null, dirty = false;
+    const rgb = hex => new THREE.Vector3(...[1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16) / 255));
+    const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+    const ramp = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
+    const mix = (a, b, k) => a + (b - a) * k;
+    const seeded = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const NOISE = `
+      float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+                   mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      float fbm(vec3 p) { return .5 * noise(p) + .25 * noise(p * 2.03) + .125 * noise(p * 4.01) + .0625 * noise(p * 8.05); }`;
+    // a full-screen backdrop: p is the stage pixel, y down
+    const backdrop = (uniforms, body) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+      const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+        uniforms, depthWrite: false, depthTest: false,
+        vertexShader: 'varying vec2 p; void main() { p = vec2(position.x * .5 + .5, .5 - position.y * .5) * vec2(1920., 1080.); gl_Position = vec4(position.xy, 0., 1.); }',
+        fragmentShader: 'varying vec2 p;\n' + NOISE + body,
+      }));
+      m.frustumCulled = false; m.renderOrder = -10;
+      return m;
+    };
+    const points = (attributes, count, uniforms, vertexShader, fragmentShader, more) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+      for (const [name, [data, size]] of Object.entries(attributes)) geo.setAttribute(name, new THREE.BufferAttribute(data, size));
+      const m = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, ...more }));
+      m.frustumCulled = false;
+      return m;
+    };
 
-    function build() {
-      const o = document.createElement('canvas'); o.width = 1920; o.height = 1080;
-      const c = o.getContext('2d', { willReadFrequently: true });
-      c.setTransform(K, 0, 0, K, X - 40 * K, Y + 4 * K); c.fill(new Path2D(mark.getAttribute('d')));
-      const px = c.getImageData(0, 0, 1920, 1080).data, spots = [];
-      for (let y = Y; y < 660; y += 2) for (let x = X; x < 1600; x += 2) if (px[(y * 1920 + x) * 4 + 3] > 128) spots.push(x, y);
-      const pick = () => { const k = Math.floor(Math.random() * spots.length / 2) * 2; return [spots[k], spots[k + 1]]; };
-      grains = [];
-      // storm: fly in, land on a letter, melt into it
-      for (let i = 0; i < 9000; i++) { const [x, y] = pick(); grains.push({ k: 0, x, y, at: 1.7 + (x - X) / 1240 * 2 + rnd(0, .7), f: rnd(.9, 2), dx: rnd(500, 1500), dy: rnd(-260, 420), w: rnd(20, 90), p: rnd(0, 6.3), s: rnd(1.4, 3.4), c: i % 3 }); }
-      // wind: grains that keep peeling off the letters, and more that skim the dunes
-      for (let i = 0; i < 1500; i++) { const [x, y] = pick(); grains.push({ k: 1, x, y, at: rnd(0, 7), f: rnd(1.4, 3), dx: rnd(140, 520), dy: rnd(-130, 50), w: rnd(6, 26), p: rnd(0, 6.3), s: rnd(1.2, 2.8), c: i % 3 }); }
-      for (let i = 0; i < 1300; i++) grains.push({ k: 2, x: rnd(-300, 1900), y: 0, at: rnd(0, 7), f: rnd(1.2, 2.6), dx: rnd(300, 800), dy: rnd(-46, 8), w: rnd(2, 10), p: rnd(0, 6.3), s: rnd(1.2, 2.6), c: i % 3 });
-    }
-    const crest = x => 640 + 16 * Math.sin(x / 300 + 2) + Math.max(0, x - 1500) * .11;
-    const gust = t => .35 + .65 * Math.max(0, Math.sin(t * .8 - 1)) ** 2;
-
-    function frame() {
-      requestAnimationFrame(frame);
-      const b = document.body.classList, a = cv.getAnimations()[0];
-      const still = !a || root.classList.contains('kit-embed') || (b.contains('kit-edit') && !b.contains('kit-play')) || matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (still) { if (dirty) { g.clearRect(0, 0, 1920, 1080); dirty = false; } return; }
-      if (!grains) build();
-      const t = (a.currentTime || 0) / 1000, set = tones[root.dataset.theme === 'light' ? 'light' : 'dark'];
-      g.clearRect(0, 0, 1920, 1080); dirty = true;
-      for (let c = 0; c < 3; c++) {
-        g.fillStyle = set[c];
-        for (let i = c; i < grains.length; i++) {
-          const n = grains[i]; if (n.c !== c) continue;
-          let x, y, o;
-          if (n.k === 0) {
-            const p = (t - n.at + n.f) / n.f; if (p <= 0 || p > 1.9) continue;
-            const q = p < 1 ? (1 - p) ** 1.7 : 0;
-            x = n.x - n.dx * q; y = n.y + n.dy * q + Math.sin(p * 5 + n.p) * n.w * q; o = p < 1 ? Math.min(1, p * 3) : 1 - (p - 1) / .9;
-          } else {
-            if (t < (n.k === 1 ? 4.4 : 1.6)) continue;
-            const p = ((t + n.at) % 7) / n.f; if (p > 1) continue;
-            const e = p * p * .6 + p * .4;
-            x = n.x + n.dx * e; y = (n.k === 1 ? n.y : crest(x)) + n.dy * e + Math.sin(p * 6 + n.p) * n.w * p; o = Math.sin(p * Math.PI) * gust(t);
-          }
-          g.globalAlpha = o; g.fillRect(x, y, n.s, n.s);
+    /* ---------- 1. the desert ---------- */
+    scene3d('desert', ({ THREE, scene, camera, renderer }) => {
+      const u = {
+        time: { value: 0 }, light: { value: 0 }, baked: { value: null },
+        sun: { value: new THREE.Vector3(.84, .2, -.5).normalize() },
+      };
+      // wind-shaped dunes: a long slope up, a sharp crest, then a face as steep as dry sand can stand
+      const LAND = `
+        uniform vec3 sun; uniform float time, light;
+        float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float n2(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * f * (f * (f * 6. - 15.) + 10.);
+          return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+        float crest(float u, float steep) { float f = fract(u), k = 1. - steep;
+          float up = f / k; up = up * up * (1.9 - .9 * up);
+          float down = (1. - f) / steep; down = mix(down, down * down * (3. - 2. * down), smoothstep(.55, 0., down));
+          float m = clamp(.5 + (down - up) / .1, 0., 1.); return mix(down, up, m) - .05 * m * (1. - m); }
+        float height(vec2 p) {
+          vec2 w = p + vec2(n2(p * .038) - .5, n2(p * .041 + 17.) - .5) * 15. + vec2(n2(p * .13 + 5.) - .5, 0.) * 2.4;
+          float big = crest(dot(w, vec2(.44, .9)) / 21. + .02, .3) * mix(2.2, 5.6, n2(p * .03 + 41.));
+          float mid = crest(dot(w, vec2(.9, .3)) / 9.5 + .4, .26) * .75 * n2(p * .07 + 3.);
+          float far = smoothstep(20., -26., p.y);
+          return (big + mid * (1. - .6 * smoothstep(0., 3., big))) * mix(.4, 1., far) + n2(p * .5) * .018;
         }
+        vec2 ground(vec2 g) { float d = pow(g.y, 1.9); return vec2((g.x * 2. - 1.) * (20. + d * 150.), 19. - d * 190.); }
+        const vec3 LIN = vec3(2.2);
+        vec3 sky(vec3 d) {
+          float h = max(d.y, 0.), s = max(dot(normalize(d.xz), normalize(sun.xz)), 0.), a = max(dot(d, sun), 0.);
+          vec3 dusk = mix(vec3(.3, .1, .032), vec3(.075, .031, .025), smoothstep(0., .13, h));
+          dusk = mix(dusk, vec3(.0075, .0068, .0075), smoothstep(.07, .36, h));
+          dusk += vec3(1., .34, .08) * pow(s, 8.) * exp(-h * 13.) * .75 + vec3(1.2, .55, .2) * pow(a, 26.) * .7;
+          vec3 morning = mix(vec3(.93, .69, .41), vec3(.93, .87, .74), smoothstep(0., .2, h));
+          morning = mix(morning, vec3(.9, .89, .85), smoothstep(.15, .5, h));
+          morning += vec3(.5, .33, .12) * pow(s, 4.) * exp(-h * 7.) * .5;
+          return mix(dusk, morning, light);
+        }
+        `, COLOUR = `
+        vec3 film(vec3 c) {
+          c = clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.);
+          return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)) + (h2(gl_FragCoord.xy) - .5) / 255.;
+        }
+        // in the light theme the paper-white sky must stay white
+        vec3 develop(vec3 c) { return mix(film(c), pow(min(c, 1.), vec3(1. / 2.2)), light); }`;
+
+      // slope, sun shadow and open sky for every spot, worked out once on the graphics card
+      const target = new THREE.WebGLRenderTarget(1536, 1536, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, anisotropy: 8 });
+      const flat = new THREE.BufferGeometry();
+      flat.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+      const bake = new THREE.Mesh(flat, new THREE.ShaderMaterial({ uniforms: { sun: u.sun, time: u.time, light: u.light }, depthTest: false,
+        vertexShader: 'varying vec2 g; void main() { g = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
+        fragmentShader: `varying vec2 g;\n${LAND}
+          void main() {
+            vec2 p = ground(g); float y = height(p), e = .03 + (19. - p.y) * .0012;
+            vec2 slope = vec2(height(p + vec2(e, 0.)) - height(p - vec2(e, 0.)), height(p + vec2(0., e)) - height(p - vec2(0., e))) / (2. * e);
+            float lit = 1.;
+            for (float q = .12; q < 34.; q *= 1.17) lit = min(lit, .5 + (y + sun.y * q - height(p + sun.xz * q)) / (q * .05 + .012));
+            float open = 0.;
+            for (int i = 0; i < 8; i++) { float a = float(i) * .785; vec2 r = vec2(cos(a), sin(a));
+              float top = max(max((height(p + r * .7) - y) / .7, (height(p + r * 2.2) - y) / 2.2), max((height(p + r * 5.) - y) / 5., 0.));
+              open += 1. / (1. + top * top * 3.) / 8.; }
+            gl_FragColor = vec4(slope, smoothstep(0., 1., lit), open);
+          }` }));
+      bake.frustumCulled = false;
+      const once = new THREE.Scene(); once.add(bake);
+      renderer.setRenderTarget(target); renderer.render(once, camera); renderer.setRenderTarget(null);
+      u.baked.value = target.texture;
+      bake.material.dispose();
+
+      const back = backdrop(u, '');
+      back.material = new THREE.ShaderMaterial({ uniforms: u, depthWrite: false, depthTest: false,
+        vertexShader: `varying vec3 d; void main() { vec4 v = inverse(projectionMatrix) * vec4(position.xy, 1., 1.); d = (inverse(viewMatrix) * vec4(v.xyz / v.w, 0.)).xyz; gl_Position = vec4(position.xy, 0., 1.); }`,
+        fragmentShader: `varying vec3 d;\n${LAND}${COLOUR}
+          float fine(vec2 p) { return n2(p) * .5 + n2(p * 2.1 + 3.) * .25 + n2(p * 4.3 + 9.) * .14 + n2(p * 9.1) * .07 + n2(p * 19.) * .04; }
+          void main() {
+            vec3 r = normalize(d); vec3 c = sky(r);
+            // high thin cloud, combed out by the wind and lit from below the horizon
+            vec2 q = r.xz / (r.y + .09) * vec2(.32, 1.05); q += vec2(time * .006, 0.);
+            q.y += (fine(q * .7 + 4.) - .5) * 1.5;
+            float wisp = smoothstep(.47, .86, fine(q * vec2(.8, 2.1))) * smoothstep(.015, .09, r.y) * smoothstep(.5, .16, r.y);
+            float toSun = pow(max(dot(r, sun), 0.), 3.);
+            c = mix(c, mix(mix(vec3(.2, .075, .04), vec3(1.05, .46, .16), toSun), vec3(1., .97, .92), light), wisp * mix(.5, .55, light));
+            vec2 s = r.xy / -r.z * 210.; float k = h2(floor(s));
+            c += (1. - light) * step(.9965, k) * exp(-dot(fract(s) - .5, fract(s) - .5) * 22.) * smoothstep(.13, .34, r.y) * (.25 + 2.2 * pow(h2(floor(s) + 9.), 5.)) * (1. - wisp);
+            gl_FragColor = vec4(develop(c), 1.);
+          }` });
+      scene.add(back);
+
+      const NX = 300, NZ = 760, grid = new Float32Array((NX + 1) * (NZ + 1) * 3), index = new Uint32Array(NX * NZ * 6);
+      for (let j = 0, v = 0, f = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++, v++) {
+        grid[v * 3] = i / NX; grid[v * 3 + 1] = j / NZ;
+        if (i < NX && j < NZ) { const b = v + NX + 1; index.set([v, v + 1, b, v + 1, b + 1, b], f); f += 6; }
       }
-      g.globalAlpha = 1;
-    }
-    frame();
+      const land = new THREE.BufferGeometry();
+      land.setAttribute('position', new THREE.BufferAttribute(grid, 3));
+      land.setIndex(new THREE.BufferAttribute(index, 1));
+      const dunes = new THREE.Mesh(land, new THREE.ShaderMaterial({
+        uniforms: u,
+        vertexShader: `varying vec3 P; varying vec2 g;\n${LAND} void main() { g = position.xy; vec2 p = ground(g); P = vec3(p.x, height(p), p.y); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.); }`,
+        fragmentShader: `uniform sampler2D baked; varying vec3 P; varying vec2 g;\n${LAND}${COLOUR}
+          void main() {
+            vec4 b = texture2D(baked, g);
+            vec3 V = cameraPosition - P; float dist = length(V); V /= dist;
+            vec3 N = normalize(vec3(-b.x, 1., -b.y));
+            float slip = smoothstep(.42, .6, length(b.xy)), px = max(length(dFdx(P.xz)), length(dFdy(P.xz))); // metres per pixel
+
+            // ripples lie across the wind, wander, split and join; none survive on the slip face
+            vec2 across = normalize(vec2(.88, .47)), p = P.xz;
+            float bendy = n2(p * .34) * 3.2 + n2(p * 1.3 + 8.) * 1.7 + n2(p * 3.1 + 2.) * .8;
+            float wave = dot(p, across) * 21. + bendy, size = smoothstep(.2, .65, n2(p * .3 + 30.)) * .65 + .35;
+            float keep = smoothstep(2.6, .8, fwidth(wave)) * smoothstep(36., 15., dist) * (1. - slip) * size;
+            float tilt = (cos(wave) + .42 * cos(2. * wave + .9)) * .17 * keep;
+            float broad = cos(dot(p, across) * 4.1 + bendy * .9 + 1.) * .03 * smoothstep(2., .5, px * 4.1) * (1. - slip);
+            // grains, and thin runs of sand sliding down the steep side
+            float gk = smoothstep(.055, .012, px);
+            vec2 grit = (vec2(n2(p * 46.), n2(p * 46. + 50.)) - .5) * .11 * gk + (vec2(n2(p * 11.), n2(p * 11. + 70.)) - .5) * .07 * smoothstep(.2, .05, px);
+            vec2 fall = normalize(b.xy + 1e-4);
+            float runs = (n2(vec2(dot(p, vec2(.9, -.44)) * 2.2, P.y * .4)) - .5) * slip * smoothstep(60., 20., dist);
+            N = normalize(N - vec3(across.x, 0., across.y) * (tilt + broad) - vec3(grit.x, 0., grit.y) + vec3(-fall.y, 0., fall.x) * runs * .3);
+
+            float low = dot(N, sun), day = b.z * (low > .16 ? low : pow(max(low + .1, 0.) / .26, 2.) * .16);
+            float grain = n2(p * 75.) * .6 + h2(floor(p * 130.)) * .4;
+            vec3 sand = mix(vec3(.5, .235, .085), vec3(.62, .335, .14), n2(p * .22) * .6 + n2(p * 2.3) * .4);
+            sand *= 1. + (grain - .5) * .34 * gk - .12 * smoothstep(.1, -.9, cos(wave)) * keep; // heavy dark grains gather in the troughs
+            vec3 key = mix(vec3(3.9, 1.72, .6), vec3(3.5, 2.75, 1.85), light), fill = mix(vec3(.034, .02, .023), vec3(.52, .47, .44), light);
+            vec3 c = sand * (key * day + fill * b.w * (.55 + .45 * N.y));
+            c += sand * sand * mix(vec3(.3, .12, .045), vec3(.55, .4, .25), light) * (1. - b.z * .7) * smoothstep(.2, -.5, dot(N.xz, sun.xz)) * .5; // light thrown back by the next dune
+            c += sand * key * pow(1. - max(dot(normalize(vec3(-b.x, 1., -b.y)), V), 0.), 3.) * pow(max(dot(-V, sun), 0.), 2.) * b.z * .42; // sun through the skin of the sand
+            float spark = step(.9988, h2(floor(p * 95.) + floor(V.xz * 60.))) * gk;
+            c += key * spark * b.z * .55;
+
+            // sand running low over the ground in long streams
+            vec2 w = vec2(dot(p, across), dot(p, vec2(-across.y, across.x)));
+            float gust = smoothstep(.38, .8, n2(vec2(w.x * .06 - time * .42, w.y * .09)));
+            float snake = n2(vec2(w.x * .42 - time * 2.7, w.y * 2.1 + n2(vec2(w.x * .3 - time * 1.1, w.y * .5)) * 3.)) * .62 + n2(vec2(w.x * 1.1 - time * 5.2, w.y * 5.5)) * .38;
+            float blown = smoothstep(.5, .92, snake) * gust * (1. - slip * .8) * smoothstep(70., 14., dist);
+            c = mix(c, mix(vec3(.62, .28, .1), vec3(1.05, .84, .56), light) * (.1 + .95 * b.z), blown * .28);
+
+            // the air fades far dunes into the sky behind them
+            float far = 1. - exp(-pow(dist / mix(120., 105., light), 1.35));
+            c = mix(c, sky(normalize(vec3(-V.x, .012, -V.z))), far);
+            gl_FragColor = vec4(develop(c), 1.);
+          }`,
+      }));
+      dunes.frustumCulled = false;
+      scene.add(dunes);
+
+      const rnd = seeded(7);
+      // grains on the wind: they hug the slope, then fly on past the crest and settle behind it
+      const N = 15000, wind = new Float32Array(N * 4);
+      for (let i = 0; i < N * 4; i++) wind[i] = rnd();
+      scene.add(points({ seed: [wind, 4] }, N, u, `attribute vec4 seed; varying float a; varying vec3 tint;\n${LAND}
+        void main() {
+          float z = 14. - seed.y * seed.y * 58.;
+          float x = mod(seed.x * 70. + time * (2.4 + seed.z * 3.4), 70.) - 35.;
+          vec2 p = vec2(x, z + x * .3);
+          float y = height(p), over = max(height(p - vec2(.9, 0.)) - .16, max(height(p - vec2(1.9, 0.)) - .62, height(p - vec2(3., 0.)) - 1.5));
+          float gust = smoothstep(.3, .75, n2(vec2(x * .09 - time * .5, z * .12))), off = smoothstep(.05, .7, over - y);
+          float hop = seed.w * seed.w * seed.w * (.35 + off * .9) * gust;
+          vec4 mv = viewMatrix * vec4(p.x, max(y, over) + .03 + hop + sin(time * 5. + seed.w * 40.) * .025, p.y, 1.);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp((16. + seed.z * 16.) / -mv.z, 1., 2.2);
+          a = (.05 + .3 * gust + off * .5 * gust) * smoothstep(0., 4., 35. - abs(x)) * smoothstep(60., 20., -mv.z);
+          tint = mix(vec3(1., .74, .42), vec3(.62, .42, .2), light);
+        }`, 'varying float a; varying vec3 tint; void main() { gl_FragColor = vec4(tint, a); }'));
+
+      // the name: grains leave the dunes, land on the letters, then a few keep peeling off
+      const mark = document.querySelector('#bardi-mark'), o = document.createElement('canvas');
+      o.width = 1920; o.height = 660;
+      const c = o.getContext('2d', { willReadFrequently: true }), K = .5563;
+      c.setTransform(K, 0, 0, K, 340 - 40 * K, 230 + 4 * K);
+      c.fill(new Path2D(mark.getAttribute('d')));
+      const px = c.getImageData(0, 0, 1920, 660).data, spots = [];
+      for (let y = 230; y < 650; y += 2) for (let x = 340; x < 1600; x += 2) if (px[(y * 1920 + x) * 4 + 3] > 128) spots.push(x, y);
+      const M = 42000, to = new Float32Array(M * 2), from = new Float32Array(M * 2), seed = new Float32Array(M * 4);
+      for (let i = 0; i < M; i++) {
+        const k = Math.floor(rnd() * spots.length / 2) * 2;
+        to.set([spots[k] + rnd() * 2 - 1, spots[k + 1] + rnd() * 2 - 1], i * 2);
+        from.set([(rnd() * 2 - 1) * 16 - 4, 12 - rnd() * 22], i * 2);
+        seed.set([rnd(), rnd(), rnd(), i % 14 === 0 ? 1 : 0], i * 4);
+      }
+      scene.add(points({ to: [to, 2], from: [from, 2], seed: [seed, 4] }, M, u, `attribute vec2 to, from; attribute vec4 seed; varying float a, tone;\n${LAND}
+        void main() {
+          vec4 g = projectionMatrix * viewMatrix * vec4(from.x, height(from) + .05, from.y, 1.);
+          vec2 start = vec2(g.x / g.w * 960. + 960., 540. - g.y / g.w * 540.);
+          float at = .15 + (to.x - 340.) / 1240. * 1.25 + seed.x * .3;
+          float q = clamp((time - at) / (1. + seed.y * .55), 0., 1.);
+          float e = q * q * (3. - 2. * q);
+          vec2 s = mix(start, to, e);
+          float arc = sin(q * 3.14159);
+          s.x += sin(q * 6. + seed.z * 6.3) * 90. * arc * (1. - q) - arc * (60. + 180. * seed.z);
+          s.y -= arc * (30. + 150. * seed.y * seed.x);
+          float alive = smoothstep(0., .12, q) * (1. - smoothstep(3.7 + seed.z * .5, 4.9 + seed.z * .5, time));
+          float size = 1.5 + seed.z * 1.9 - arc * .5;
+          if (seed.w > .5 && time > 4.4) {
+            float f = fract((time + seed.x * 9.) / (2.2 + seed.y * 2.4));
+            s = to + vec2(f * f * 300. + f * 40., -f * 60. * seed.z + sin(f * 8. + seed.y * 6.) * 12. * f + f * f * 50.);
+            alive = sin(f * 3.14159) * (.2 + .7 * pow(max(sin(time * .8 - to.x * .002), 0.), 2.)) * smoothstep(4.4, 5.4, time);
+            size = 1.2 + seed.z * 1.4;
+          }
+          a = alive; tone = clamp((to.y - 230.) / 400. + (seed.y - .5) * .5, 0., 1.);
+          gl_Position = vec4(s.x / 960. - 1., 1. - s.y / 540., 0., 1.);
+          gl_PointSize = size;
+        }`, `uniform float light; varying float a, tone;
+        void main() {
+          vec3 c = light > .5 ? mix(vec3(.35, .23, .07), vec3(.18, .11, .03), tone) : mix(vec3(1., .93, .78), vec3(.86, .62, .27), tone);
+          gl_FragColor = vec4(c, a);
+        }`, { depthTest: false }));
+
+      return (t, light) => {
+        u.light.value = light ? 1 : 0;
+        u.time.value = t;
+        const go = 1 - Math.exp(-t / 7), x = -1.2 + go * 2.2 + Math.sin(t * .11) * .5, y = 5.4 - go * 1.7, z = 25 - go * 5 - Math.sin(t * .07) * .6;
+        camera.position.set(x, y, z);
+        camera.lookAt(x + Math.sin(t * .09) * .3, y + 1.3, z - 30);
+      };
+    }, { still: 14 });
+
+    /* ---------- 4. how tall ---------- */
+    scene3d('towers', ({ THREE, scene, camera }) => {
+      const rnd = seeded(11), night = { value: 0 };
+      // lit windows painted by the shader, so a whole city costs no extra geometry
+      const windows = (color, more, amount) => {
+        const m = new THREE.MeshStandardMaterial({ color, roughness: .55, ...more });
+        m.onBeforeCompile = s => {
+          s.uniforms.night = night;
+          s.vertexShader = 'varying vec3 W;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+            vec4 w = vec4(transformed, 1.);
+            #ifdef USE_INSTANCING
+              w = instanceMatrix * w;
+            #endif
+            W = (modelMatrix * w).xyz;`);
+          s.fragmentShader = 'uniform float night; varying vec3 W;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            vec3 cell = floor(vec3((W.x + W.z) * 26., W.y * 24., (W.x - W.z) * 3.));
+            vec2 f = fract(vec2((W.x + W.z) * 26., W.y * 24.));
+            float on = step(1. - ${amount.toFixed(2)}, fract(sin(dot(cell, vec3(12.9898, 78.233, 37.72))) * 43758.5453));
+            totalEmissiveRadiance += vec3(1., .72, .36) * on * step(.25, f.x) * step(.35, f.y) * night * 1.8;`);
+        };
+        m.customProgramCacheKey = () => 'windows' + amount;
+        return m;
+      };
+      const add = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+      // struts: every lattice bar is one instance of the same box
+      const up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), dummy = new THREE.Object3D(), unit = new THREE.BoxGeometry(1, 1, 1);
+      const lattice = (bars, mat, x) => {
+        const m = new THREE.InstancedMesh(unit, mat, bars.length);
+        bars.forEach(([a, b, w], i) => {
+          dir.subVectors(b, a);
+          dummy.scale.set(w, dir.length(), w);
+          dummy.position.addVectors(a, b).multiplyScalar(.5);
+          dummy.quaternion.setFromUnitVectors(up, dir.normalize());
+          dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+        });
+        m.position.x = x; scene.add(m);
+        return m;
+      };
+      const V = (x, y, z) => new THREE.Vector3(x, y, z);
+      const X = [-6, -2.222, 1.444, 6];
+
+      // the pyramid, built course by course
+      const courses = 34, stone = new THREE.MeshStandardMaterial({ color: '#c39455', roughness: .85, flatShading: true });
+      const pyramid = new THREE.InstancedMesh(unit, stone, courses);
+      const tint = new THREE.Color();
+      for (let i = 0; i < courses; i++) {
+        const w = 2.24 * (1 - i / courses) * .76;
+        dummy.quaternion.setFromAxisAngle(up, .5); dummy.scale.set(w, 1.39 / courses * .96, w); dummy.position.set(0, (i + .5) * 1.39 / courses, 0);
+        dummy.updateMatrix(); pyramid.setMatrixAt(i, dummy.matrix); pyramid.setColorAt(i, tint.setScalar(.82 + rnd() * .3));
+      }
+      pyramid.position.x = X[0]; scene.add(pyramid);
+
+      // Cairo Tower: a shaft wrapped in a lotus lattice, the flared crown and the mast
+      const pale = new THREE.MeshStandardMaterial({ color: '#cdb891', roughness: .5 });
+      add(new THREE.CylinderGeometry(.11, .13, 1.55, 24), windows('#7a6347', {}, .2), X[1], .775);
+      const weave = [];
+      for (let s = 0; s < 14; s++) for (const way of [1, -1]) for (let i = 0; i < 16; i++) {
+        const at = j => { const a = s / 14 * Math.PI * 2 + way * j * .2, r = .2 - .045 * Math.sin(j / 16 * Math.PI); return V(Math.cos(a) * r, .08 + j / 16 * 1.4, Math.sin(a) * r); };
+        weave.push([at(i), at(i + 1), .016]);
+      }
+      lattice(weave, pale, X[1]);
+      const crown = [[.14, 1.46], [.3, 1.64], [.31, 1.68], [.24, 1.69], [.2, 1.74], [.12, 1.75], [.1, 1.8], [.03, 1.81]].map(([r, y]) => new THREE.Vector2(r, y));
+      add(new THREE.LatheGeometry(crown, 32), pale, X[1]);
+      add(new THREE.CylinderGeometry(.004, .018, .12, 8), pale, X[1], 1.81);
+      add(new THREE.CylinderGeometry(.3, .36, .09, 32), pale, X[1], .045);
+
+      // Eiffel Tower: four curving legs, cross braces, arches and decks
+      const iron = new THREE.MeshStandardMaterial({ color: '#a9764a', roughness: .45, metalness: .55 });
+      const half = y => .045 + .735 * Math.exp(-y / .82) * (1 - y / 3.2 * .12);
+      const levels = [0];
+      while (levels[levels.length - 1] < 3.0) { const y = levels[levels.length - 1]; levels.push(Math.min(3.0, y + .06 + half(y) * .14)); }
+      const bars = [], corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+      for (let i = 1; i < levels.length; i++) {
+        const a = levels[i - 1], b = levels[i], wa = half(a), wb = half(b);
+        corners.forEach(([sx, sz], k) => {
+          const [nx, nz] = corners[(k + 1) % 4];
+          bars.push([V(sx * wa, a, sz * wa), V(sx * wb, b, sz * wb), a < 1.15 ? .06 : .032]);
+          if (b < .57) { // below the first deck the legs stand apart
+            const la = wa * .66, lb = wb * .66;
+            bars.push([V(sx * la, a, sz * la), V(sx * lb, b, sz * lb), .032]);
+            bars.push([V(sx * wa, a, sz * wa), V(sx * lb, b, sz * lb), .014], [V(sx * la, a, sz * la), V(sx * wb, b, sz * wb), .014]);
+          } else {
+            bars.push([V(sx * wa, a, sz * wa), V(nx * wb, b, nz * wb), .013], [V(nx * wa, a, nz * wa), V(sx * wb, b, sz * wb), .013]);
+            bars.push([V(sx * wb, b, sz * wb), V(nx * wb, b, nz * wb), .013]);
+          }
+        });
+      }
+      for (let i = 0; i < 16; i++) { // the four arches
+        const at = (j, k) => { const a = j / 16 * Math.PI, x = -Math.cos(a) * .42, y = .16 + Math.sin(a) * .34, w = half(y); return k % 2 ? V(x, y, k === 1 ? w : -w) : V(k ? -w : w, y, x); };
+        for (let k = 0; k < 4; k++) bars.push([at(i, k), at(i + 1, k), .026]);
+      }
+      bars.push([V(0, 3.0, 0), V(0, 3.3, 0), .02]);
+      lattice(bars, iron, X[2]);
+      for (const [y, t] of [[.57, .07], [1.15, .055], [2.76, .045]]) add(new THREE.BoxGeometry(half(y) * 2 + .09, t, half(y) * 2 + .09), iron, X[2], y);
+      add(new THREE.BoxGeometry(.13, .09, .13), iron, X[2], 3.04);
+
+      // Burj Khalifa: three wings that step back in a spiral around a core, then the spire
+      const glass = windows('#b7a58a', { metalness: .75, roughness: .28 }, .34);
+      const tiers = [];
+      for (let wing = 0; wing < 3; wing++) for (let j = 0; j < 8; j++) {
+        const a = wing / 3 * Math.PI * 2 + .5, r = .84 - j * .1, h = 1.3 + j * .62 + wing * .2;
+        tiers.push([Math.cos(a) * r * .5, Math.sin(a) * r * .5, -a, r, h, .2 - j * .006]);
+      }
+      const wings = new THREE.InstancedMesh(unit, glass, tiers.length), round = new THREE.InstancedMesh(new THREE.CylinderGeometry(.5, .5, 1, 14), glass, tiers.length);
+      tiers.forEach(([x, z, a, len, h, w], i) => {
+        dummy.quaternion.setFromAxisAngle(up, a); dummy.scale.set(len, h, w); dummy.position.set(x, h / 2, z); dummy.updateMatrix(); wings.setMatrixAt(i, dummy.matrix);
+        dummy.scale.set(w * 1.2, h + .03, w * 1.2); dummy.position.set(x * 2, (h + .03) / 2, z * 2); dummy.updateMatrix(); round.setMatrixAt(i, dummy.matrix);
+      });
+      wings.position.x = round.position.x = X[3]; scene.add(wings, round);
+      for (const [r0, r1, y, h] of [[.19, .19, 0, 6], [.11, .15, 6, .7], [.06, .09, 6.7, .55], [.028, .05, 7.25, .4], [.004, .022, 7.65, .63]]) add(new THREE.CylinderGeometry(r0, r1, h, 16), glass, X[3], y + h / 2);
+      const beacon = add(new THREE.SphereGeometry(.028, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff6a45' }), X[3], 8.29);
+
+      // the ground and a low city behind, for depth
+      const soil = new THREE.MeshBasicMaterial({ color: '#000000', toneMapped: false });
+      add(new THREE.PlaneGeometry(240, 120), soil, 0, -.002, -40).rotation.x = -Math.PI / 2;
+      const block = windows('#000000', { roughness: .8 }, .2), city = new THREE.InstancedMesh(unit, block, 700);
+      for (let i = 0; i < 700; i++) {
+        const x = (rnd() - .5) * 50, z = -2.2 - rnd() * rnd() * 26, h = .08 + rnd() * rnd() * .5;
+        dummy.quaternion.identity(); dummy.scale.set(.18 + rnd() * .4, h, .18 + rnd() * .3); dummy.position.set(x, h / 2, z); dummy.updateMatrix(); city.setMatrixAt(i, dummy.matrix);
+        city.setColorAt(i, tint.setScalar(.7 + rnd() * .6));
+      }
+      scene.add(city);
+      for (const x of X) add(new THREE.RingGeometry(0, x === X[0] ? 1.9 : 1.1, 40), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: .22 }), x, .001, 0).rotation.x = -Math.PI / 2;
+
+      const sunlight = new THREE.DirectionalLight('#ffffff', 2), fill = new THREE.HemisphereLight('#ffe7c2', '#2a1c10', .5);
+      scene.add(sunlight, fill);
+
+      // sky: dawn, gold, dusk, then night (dark) or a rose evening (light)
+      const u = { top: { value: rgb('#000000') }, low: { value: rgb('#000000') }, sunAt: { value: new THREE.Vector2() }, horizon: { value: 700 }, stars: { value: 0 }, time: night };
+      const skies = [
+        [['#151310', '#a4603f'], ['#3b3018', '#e2ab55'], ['#2b1d16', '#c2672c'], ['#0c0b0a', '#4a2a17']],
+        [['#f6ecdd', '#efb493'], ['#fdf8e8', '#f5d283'], ['#f8e6c4', '#eea35c'], ['#e9d3c4', '#e79a72']],
+      ].map(set => set.map(pair => pair.map(rgb)));
+      const clock = { value: 0 };
+      scene.add(backdrop({ ...u, time: clock }, `uniform vec3 top, low; uniform vec2 sunAt; uniform float horizon, stars, time;
+        void main() {
+          float h = clamp(p.y / horizon, 0., 1.);
+          vec3 c = mix(top, low, pow(h, 2.4));
+          float d = length(p - sunAt);
+          c = mix(c, vec3(1., .86, .55), exp(-d / 210.) * .65 * (1. - stars));
+          c = mix(c, vec3(1., .97, .86), smoothstep(52., 48., d) * (1. - stars));
+          float cloud = smoothstep(.48, .82, fbm(vec3(p.x / 430. - time * .02, p.y / 55., 4.)));
+          c = mix(c, low * 1.15, cloud * smoothstep(.25, .6, h) * (1. - smoothstep(.82, 1., h)) * .35);
+          vec2 q = floor(p / 3.);
+          c += step(.9982, hash(vec3(q, 1.))) * stars * (1. - h) * (.6 + .4 * sin(time * 2. + hash(vec3(q, 2.)) * 6.3));
+          c += (hash(vec3(p, 2.)) - .5) / 255.;
+          gl_FragColor = vec4(c, 1.);
+        }`));
+
+      // fireworks: every spark's place comes from its burst's age
+      const B = 5, S = 170, T = 4, count = B * S * T, ray = new Float32Array(count * 4), info = new Float32Array(count * 4);
+      const bursts = [[3.1, 7.4, -1.5, 0], [8.6, 6.2, -1, .7], [8.9, 8.4, -2, 1.4], [-.4, 6.9, -3, 2.1], [4.2, 5.2, -2, 2.6]];
+      for (let b = 0, n = 0; b < B; b++) for (let s = 0; s < S; s++) {
+        const z = rnd() * 2 - 1, a = rnd() * 6.283, r = Math.sqrt(1 - z * z), v = .75 + rnd() * .25;
+        for (let k = 0; k < T; k++, n++) { ray.set([Math.cos(a) * r * v, z * v, Math.sin(a) * r * v, k], n * 4); info.set(bursts[b], n * 4); }
+      }
+      const spark = { time: clock, light: { value: 0 } };
+      const fireworks = points({ ray: [ray, 4], info: [info, 4] }, count, spark, `attribute vec4 ray, info; uniform float time, light; varying vec4 c;
+        void main() {
+          float age = fract((time - 10. - info.w) / 3.1), p = max(age - ray.w * .022, 0.);
+          vec3 P = info.xyz + ray.xyz * 1.7 * (1. - exp(-p * 7.)) - vec3(0., p * p * 1.6, 0.);
+          vec4 mv = modelViewMatrix * vec4(P, 1.);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = (7. - ray.w * 1.4) * (1. - p * .4);
+          float which = mod(info.w * 1.43, 3.);
+          vec3 col = which < 1. ? vec3(1., .77, .38) : which < 2. ? vec3(1., .5, .3) : vec3(.5, .9, .82);
+          if (light > .5) col = which < 1. ? vec3(.62, .38, .02) : which < 2. ? vec3(.72, .18, .08) : vec3(.04, .4, .35);
+          float on = step(10. + info.w, time);
+          c = vec4(mix(col, vec3(1.), (1. - light) * (1. - smoothstep(0., .25, p))), on * (1. - smoothstep(.35, .85, age)) * (1. - ray.w * .24));
+        }`, 'varying vec4 c; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(c.rgb, c.a * smoothstep(.5, .15, d)); }');
+      scene.add(fireworks);
+
+      // camera: t, x, height, distance, turn, horizon line on screen
+      const path = [[0, -6, .7, 7.4, .5, 640], [2.3, -5.9, .75, 6.8, .2, 640], [3.3, -2.222, 1.05, 7.4, -.35, 650], [4.6, -2.222, 1.15, 7.2, -.1, 650],
+        [5.5, 1.444, 1.6, 10, .42, 650], [6.8, 1.444, 1.8, 9.6, .15, 650], [7.7, 6, 1.6, 9.5, -.45, 700], [9.6, 6, 6.6, 9, -.15, 600], [11.3, 0, 1.6, 19.03, 0, 716]];
+      const soils = [rgb('#15100b'), rgb('#e3cb9c')], towns = [rgb('#3a2c1e'), rgb('#a98858')];
+      const paint = (mat, v) => mat.color.setRGB(v.x, v.y, v.z, THREE.SRGBColorSpace);
+      return (t, light) => {
+        const L = light ? 1 : 0;
+        let i = 1;
+        while (i < path.length - 1 && path[i][0] < t) i++;
+        const a = path[i - 1], b = path[i], k = ramp(t, a[0], b[0]);
+        const x = mix(a[1], b[1], k), y = mix(a[2], b[2], k), d = mix(a[3], b[3], k), turn = mix(a[4], b[4], k), horizon = mix(a[5], b[5], k);
+        camera.position.set(x + Math.sin(turn) * d, y, Math.cos(turn) * d);
+        camera.rotation.set(0, turn, 0);
+        camera.setViewOffset(1920, 1080, 0, 540 - horizon, 1920, 1080); // a shifted lens keeps verticals vertical
+
+        const day = clamp(t / 10.2) * 3, n = Math.min(2, Math.floor(day)), f = day - n, set = skies[L];
+        u.top.value.lerpVectors(set[n][0], set[n + 1][0], f);
+        u.low.value.lerpVectors(set[n][1], set[n + 1][1], f);
+        u.horizon.value = horizon;
+        const sunT = clamp(t / 10);
+        u.sunAt.value.set(1980 - sunT * 2200, horizon + 90 - Math.sin(sunT * Math.PI) * 520);
+        const dark = ramp(t, 7.8, 10.2);
+        u.stars.value = L ? 0 : dark;
+        night.value = dark * (L ? .25 : 1);
+        clock.value = t; spark.light.value = L;
+        fireworks.material.blending = L ? THREE.NormalBlending : THREE.AdditiveBlending;
+        sunlight.position.set(mix(9, -9, sunT), 1.5 + Math.sin(sunT * Math.PI) * 7, 6);
+        sunlight.color.setRGB(1, mix(.62, .9, Math.sin(sunT * Math.PI)), mix(.42, .75, Math.sin(sunT * Math.PI)));
+        sunlight.intensity = 2.6 - dark * (L ? .9 : 2);
+        scene.environmentIntensity = .45 - dark * .25 + L * .2;
+        fill.intensity = .5 + L * .9 - dark * .2;
+        paint(soil, soils[L]); paint(block, towns[L]);
+        beacon.visible = Math.sin(t * 4) > -.3;
+      };
+    }, { still: 12.3 });
+
+    /* ---------- 5. eclipse: 2 August 2027, when the Moon's shadow crosses Luxor ---------- */
+    // the Earth and Moon wear NASA maps; the light, air and shadow are worked out per pixel
+    scene3d('eclipse', ({ THREE, scene, camera, picture }) => {
+      const v3 = () => ({ value: new THREE.Vector3() }), R = 3.2, MOON = .87, SKY = 60;
+      const u = {
+        land: { value: picture('earth-map') }, veil: { value: picture('earth-veil') }, rock: { value: picture('moon-map') },
+        moonP: v3(), time: { value: 0 }, noon: { value: 0 }, down: { value: 0 }, dark: { value: 0 }, total: { value: 0 }, bead: { value: 0 }, lens: { value: 0 }, eye: { value: new THREE.Matrix4() },
+      };
+      u.rock.value.wrapS = THREE.RepeatWrapping;
+      const FILM = `
+        vec3 film(vec3 c) { // the response of a camera: highlights roll off instead of clipping
+          c = clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.);
+          c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c));
+          return c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.;
+        }`;
+      const vert = 'varying vec3 P, O, S; void main() { O = normalize(position); S = vec3(0., 0., -1.) * mat3(modelMatrix); /* the Sun as the turning globe sees it */ vec4 w = modelMatrix * vec4(position, 1.); P = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
+      const ball = (r, seg, frag, more) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg / 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: `uniform sampler2D land, veil, rock; uniform vec3 moonP; uniform float time, noon, down, dark, total;\nvarying vec3 P, O, S;\nconst vec3 SUN = vec3(0., 0., -1.);\n${FILM}${frag}`, ...more }));
+        scene.add(m);
+        return m;
+      };
+
+      const earth = ball(R, 160, `
+        vec2 place(vec3 o) { // longitude and latitude on the part of the map we keep (50 W to 170 E)
+          float lon = degrees(atan(-o.x, -o.z)) + noon;
+          return vec2((lon + 50.) / 220., .5 + asin(clamp(o.y, -1., 1.)) / 3.14159265);
+        }
+        float clouds(vec2 q) { return texture2D(veil, vec2(q.x, .5 + q.y * .5)).r; }
+        void main() {
+          vec3 N = normalize(P), V = normalize(cameraPosition - P), o = normalize(O);
+          vec2 q = place(o);
+          vec3 ground = max(pow(texture2D(land, q).rgb, vec3(2.2)), vec3(.003, .009, .022));
+          float sea = smoothstep(.0, .035, ground.b - ground.r) * smoothstep(.2, .05, ground.g);
+          float drift = time * .0005;
+          float cloud = clouds(q + vec2(drift, 0.));
+          float above = clouds(place(normalize(o + S * .007)) + vec2(drift, 0.)); // what stands between this spot and the Sun
+          cloud = smoothstep(.06, .95, cloud);
+
+          float mu = dot(N, SUN), nv = max(dot(N, V), 0.);
+          vec3 warm = mix(vec3(1., .36, .12), vec3(1., .96, .9), smoothstep(-.02, .34, mu)); // low sun reddens
+          vec3 sun = warm * smoothstep(-.06, .12, mu) * max(mu + .04, 0.) * 3.;
+          // the Moon's shadow: a small black heart in a wide soft edge
+          float off = length(P.xy - moonP.xy);
+          float hidden = (1. - smoothstep(.0, 1.72, off)); hidden = hidden * hidden * .55 + (1. - smoothstep(.05, .34, off)) * .45;
+          sun *= 1. - hidden * .985;
+
+          ground = mix(vec3(dot(ground, vec3(.3, .6, .1))), ground, .86) * mix(.8, 1.15, sea);
+          vec3 c = ground * sun * (1. - smoothstep(.1, .9, above) * .55);
+          vec3 H = normalize(SUN + V);
+          float nh = max(dot(N, H), 0.), fres = .02 + .98 * pow(1. - max(dot(H, V), 0.), 5.);
+          c += sea * sun * (pow(nh, 120.) * .3 + pow(nh, 18.) * .03) * (1. + fres * 6.) * (1. - cloud);
+          vec3 white = vec3(.86, .9, .95) * (sun * .82 + vec3(.012, .02, .035) * smoothstep(-.2, .3, mu));
+          c = mix(c, white, cloud * .94);
+          float lamps = texture2D(veil, vec2(q.x, q.y * .5)).r;
+          c += vec3(1., .62, .27) * lamps * lamps * 1.5 * smoothstep(.04, -.16, mu) * (1. - cloud * .75);
+          // air between us and the ground: thin overhead, thick at the edge
+          float air = 1. - exp(-.085 / max(nv, .045));
+          vec3 blue = mix(vec3(.9, .32, .1), vec3(.2, .38, .72), smoothstep(-.06, .22, mu)) * smoothstep(-.16, .3, mu) * (1. - hidden * .8);
+          c = mix(c, blue * .95, air * .8);
+          gl_FragColor = vec4(film(c * .92), 1.);
+        }`);
+      // the thin line of air past the edge of the globe
+      const air = ball(R * 1.06, 96, `
+        void main() {
+          vec3 ray = normalize(P - cameraPosition), near = cameraPosition - ray * dot(cameraPosition, ray);
+          float h = (length(near) - ${R.toFixed(1)}) / ${R.toFixed(1)}, mu = dot(normalize(near), SUN);
+          float a = exp(-max(h, 0.) / .0062) + exp(-max(h, 0.) / .02) * .16;
+          vec3 c = mix(vec3(1., .3, .08), vec3(.24, .47, .9), smoothstep(-.1, .2, mu)) * smoothstep(-.22, .22, mu);
+          gl_FragColor = vec4(c * a * .75 * (1. - down), 1.);
+        }`, { side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+
+      const moon = ball(MOON, 128, `
+        float slope(vec2 q, float row) { float s = texture2D(rock, vec2(q.x, (q.y + row) / 3.)).r * 2. - 1.0; s = clamp(s, -.985, .985); return .5 * log((1. + s) / (1. - s)) / 2.2; }
+        void main() {
+          vec3 o = normalize(O), V = normalize(cameraPosition - P);
+          float lon = atan(o.x, o.z), lat = asin(clamp(o.y, -1., 1.));
+          float ua = .5 + lon / 6.2831853, ub = fract(ua + .5) - .5; // whichever has no jump here, or a seam shows
+          vec2 q = vec2(fwidth(ua) < fwidth(ub) + .001 ? ua : ub, clamp(.5 + lat / 3.14159265, .002, .998));
+          vec3 east = vec3(cos(lon), 0., -sin(lon)), north = cross(o, east);
+          vec3 N = normalize(o - (east * slope(q, 1.) + north * slope(q, 0.)) * 2.1);
+          float face = pow(texture2D(rock, vec2(q.x, (q.y + 2.) / 3.)).r, 2.7) * 1.12;
+          float mu0 = dot(N, SUN), mu = max(dot(N, V), .02), low = dot(o, SUN);
+          // bare dust scatters light back evenly, so a full Moon is bright right up to its edge
+          float lit = max(mu0, 0.) / (max(mu0, 0.) + mu) * smoothstep(-.03, .06, low);
+          vec3 c = mix(vec3(1., .955, .89), vec3(.96, .97, 1.), face) * face * lit * 3.1;
+          c += vec3(.8, .88, 1.) * face * .1 * (.35 + .65 * max(dot(N, vec3(0., 0., 1.)), 0.)) * (1. - total * .55); // light sent back by the Earth
+          gl_FragColor = vec4(film(c), 1.);
+        }`);
+      moon.geometry.computeBoundingSphere();
+
+      // stars, then the sky over the desert as the light goes out
+      scene.add(backdrop(u, `uniform float down, dark, total, time, lens; uniform mat4 eye;\n${FILM}
+        float stars(vec3 d, float n) { vec3 g = floor(d * n), f = fract(d * n) - .5; float k = hash(g); vec3 at = vec3(hash(g + 7.), hash(g + 13.), hash(g + 29.)) * .6 - .3;
+          return step(.985, k) * exp(-dot(f - at, f - at) * 95.) * pow(hash(g + 3.), 4.) * 3.; }
+        void main() {
+          vec3 d = normalize((eye * vec4((p.x - 960.) / 540. * lens, (540. - p.y) / 540. * lens, -1., 0.)).xyz);
+          vec3 c = vec3(1., .95, .88) * (stars(d, 95.) + stars(d + 5., 160.) * .6);
+          float band = exp(-pow(dot(d, normalize(vec3(.5, .8, .2))), 2.) * 14.);
+          c += vec3(.028, .023, .02) * band * fbm(d * 5.) * fbm(d * 13. + 3.) * 3.;
+          float h = clamp(1. - p.y / 1000., 0., 1.); // height above the horizon
+          vec3 day = mix(vec3(.2, .18, .16), vec3(.028, .042, .064), pow(h, .5));
+          vec3 night = mix(vec3(.3, .095, .022), vec3(.06, .026, .02), smoothstep(0., .15, h));
+          night = mix(night, vec3(.006, .0062, .0085), smoothstep(.06, .5, h));
+          float haze = fbm(vec3(p.x / 420. + time * .01, p.y / 60., 2.));
+          night *= 1. + (haze - .45) * .9 * smoothstep(.4, 0., h);
+          vec3 sky = mix(day * mix(1., .12, dark), night * .8, smoothstep(.55, 1., dark));
+          c = mix(c, sky + c * .55 * smoothstep(.8, 1., dark) * smoothstep(.12, .5, h), down);
+          gl_FragColor = vec4(film(c), 1.);
+        }`));
+
+      const card = frag => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          vertexShader: 'varying vec2 v; void main() { v = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+          fragmentShader: `uniform float time, total, bead, dark; varying vec2 v;\n${NOISE}${FILM}${frag}` }));
+        scene.add(m);
+        return m;
+      };
+      // r = 1 is the edge of the Sun
+      const sun = card(`void main() {
+        float r = length(v) * 6.; vec2 d = v / max(length(v), 1e-4);
+        float disc = smoothstep(1.004, .996, r);
+        float glare = (exp(-max(r - 1., 0.) * 2.4) * .5 + exp(-max(r - 1., 0.) * .8) * .14) * (1. - dark) * .7;
+        vec3 c = vec3(1., .93, .8) * (disc * (3.2 + 2. * sqrt(max(1. - r * r, 0.))) + glare) * (1. - total);
+
+        // the corona: gas drawn out along the Sun's magnetic field
+        float ang = atan(d.y, d.x), R1 = max(r, 1.);
+        float swirl = noise(vec3(d * 2.6, 4.)) * .5 + (noise(vec3(d * 6., R1 * .6)) - .5) * .22;
+        vec2 e = vec2(cos(ang + swirl * .35 * (R1 - 1.) * .4), sin(ang + swirl * .35 * (R1 - 1.) * .4));
+        float threads = noise(vec3(e * 26., R1 * .35 + time * .015)) * .5 + noise(vec3(e * 61., R1 * .5)) * .3 + noise(vec3(e * 130., R1 * .7)) * .2;
+        float arms = 0.;
+        for (int i = 0; i < 7; i++) { // helmet streamers: wide at the foot, a thin stalk further out
+          float n = float(i), at = n * .897 + hash(vec3(n, 2., 5.)) * .75 + .15, w = mix(.34, .075, smoothstep(1., 2.7, R1)) * (.7 + .7 * hash(vec3(n, 9., 1.)));
+          float g = abs(mod(ang - at + 3.14159, 6.28318) - 3.14159);
+          arms += exp(-g * g / (w * w)) * (.45 + .75 * hash(vec3(n, 4., 7.)));
+        }
+        float glow = .9 * pow(R1, -11.) + .2 * pow(R1, -4.) * (.3 + arms) + .075 * pow(R1, -1.9) * arms;
+        glow *= mix(.3, 1.7, threads) * smoothstep(6., 3., r) * smoothstep(.985, 1.005, r);
+        c += mix(vec3(1., .95, .88), vec3(.86, .92, 1.), smoothstep(1., 2.6, r)) * glow * total * 1.15;
+        // the chromosphere and a few loops of hydrogen on the rim
+        float loops = smoothstep(.62, .8, noise(vec3(d * 7.5, 11.))) * smoothstep(1.055 + .02 * noise(vec3(d * 40., 1.)), 1.01, r);
+        c += vec3(1., .13, .24) * (loops * 1.5 + smoothstep(1.02, 1.004, r) * .35) * smoothstep(.985, 1., r) * total;
+        gl_FragColor = vec4(film(c), 1.);
+      }`);
+      const ring = card(`void main() { // the last sliver of sunlight, through a valley on the edge of the Moon
+        float r = length(v), a = atan(v.y, v.x);
+        float rays = .6 + .4 * pow(abs(cos(a * 3. + .4)), 24.) + .3 * noise(vec3(a * 9., 0., 0.));
+        float g = exp(-r * r * 1500.) * 9. + exp(-r * 26.) * 2.2 * rays + exp(-r * 7.) * .34 + exp(-abs(v.y) * 260.) * exp(-abs(v.x) * 5.) * .5;
+        gl_FragColor = vec4(film(vec3(1., .95, .86) * g * bead * smoothstep(1., .5, r)), 1.);
+      }`);
+      ring.material.depthTest = false; ring.renderOrder = 3; air.renderOrder = 1;
+
+      const A = new THREE.Vector3(-11, 3.4, -18.6), B = new THREE.Vector3(-5.2, 1.7, -10.4), C = new THREE.Vector3(-1.2, .3, -5.6), D = new THREE.Vector3(0, 0, -R - .03);
+      const path = new THREE.CatmullRomCurve3([A, B, C, D], false, 'centripetal'), look = new THREE.Vector3(), first = new THREE.Vector3(1.1, .55, 0), space = new THREE.Vector3(0, 0, -10);
+      return t => {
+        const dive = ramp(t, 5, 8.6), fly = clamp(t / 8.6), k = .34 * fly + .66 * Math.pow(ramp(t, 3.2, 8.6), 1.25);
+        u.time.value = t;
+        u.noon.value = 32.6 + (9 - t) * .5;
+        earth.rotation.x = -25.7 * Math.PI / 180;
+        // the shadow comes in over the Atlantic and Gibraltar and reaches Luxor
+        const go = 1 - ramp(t, 0, 7.4), last = 1 - ramp(t, 6.8, 10.2);
+        u.moonP.value.set(1.75 * go + .8 * last * (1 - go), -.35 * go + .2 * last * (1 - go), mix(-7, -10, dive));
+        moon.position.copy(u.moonP.value);
+        path.getPoint(k, camera.position);
+        look.copy(first).lerp(space, dive);
+        camera.lookAt(look);
+        camera.fov = mix(25, 35, dive);
+        u.lens.value = Math.tan(camera.fov * Math.PI / 360);
+        camera.setViewOffset(1920, 1080, mix(-300, -370, dive), mix(10, 30, dive), 1920, 1080);
+        const near = ramp(t, 7.6, 8.7);
+        u.down.value = near; earth.visible = air.visible = near < .5;
+        u.dark.value = ramp(t, 7.4, 10.2);
+        u.total.value = ramp(t, 9.85, 10.5);
+        u.bead.value = Math.exp(-(((t - 10) / .42) ** 2));
+        const size = (SKY - R) * MOON / (10 - R) / 1.018;
+        sun.position.set(0, 0, -SKY); sun.quaternion.copy(camera.quaternion); sun.scale.setScalar(size * 6);
+        ring.position.set(-size * .985, -size * .12, -SKY); ring.quaternion.copy(camera.quaternion); ring.scale.setScalar(size * 3.4);
+        ring.visible = u.bead.value > .01;
+        camera.updateMatrixWorld();
+        u.eye.value.extractRotation(camera.matrixWorld);
+      };
+    }, { still: 13 });
+
+    /* ---------- 7. a slide in four layers of glass ---------- */
+    scene3d('layers', ({ THREE, scene, camera }) => {
+      const sheet = (draw) => {
+        const c = document.createElement('canvas'); c.width = 1280; c.height = 720;
+        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+        tex.paint = () => { const g = c.getContext('2d'); g.clearRect(0, 0, 1280, 720); draw(g); tex.needsUpdate = true; };
+        tex.paint();
+        return tex;
+      };
+      const themes = [
+        { page: ['#75603c', '#3d3122'], guide: '#c9b78e', ink: '#fdfcf9', accent: '#ebbe70' },
+        { page: ['#fffaf0', '#f3e3ba'], guide: '#8a6a2c', ink: '#191917', accent: '#b0730f' },
+      ];
+      const path = 'M528 608C720 624 704 400 864 400S1024 192 1184 112';
+      const textures = themes.map(th => [
+        sheet(g => {
+          const fill = g.createLinearGradient(0, 0, 1280, 720);
+          fill.addColorStop(0, th.page[0]); fill.addColorStop(1, th.page[1]);
+          g.fillStyle = fill; g.beginPath(); g.roundRect(0, 0, 1280, 720, 28); g.fill();
+        }),
+        sheet(g => {
+          g.strokeStyle = th.guide; g.lineWidth = 3; g.globalAlpha = .75;
+          g.strokeRect(80, 72, 1120, 576);
+          g.beginPath();
+          for (const x of [360, 640, 920]) { g.moveTo(x, 72); g.lineTo(x, 648); }
+          for (const y of [216, 360, 504]) { g.moveTo(80, y); g.lineTo(1200, y); }
+          g.setLineDash([14, 12]); g.stroke();
+        }),
+        sheet(g => {
+          g.fillStyle = th.ink; g.font = '800 210px "Bricolage Grotesque", system-ui, sans-serif';
+          g.fillText('Hello,', 92, 290); g.fillText('papyrus', 92, 490);
+        }),
+        sheet(g => { g.strokeStyle = th.accent; g.lineWidth = 26; g.lineCap = 'round'; g.stroke(new Path2D(path)); }),
+      ]);
+      document.fonts.load('800 210px "Bricolage Grotesque"').then(() => textures.forEach(set => set[2].paint()));
+
+      // a rounded rectangle as a curve, for the polished rim of each slab
+      const W = 8, H = 4.5, R = .18, T = .16, rim = new THREE.CurvePath(), V = (x, y) => new THREE.Vector3(x, y, 0);
+      const corner = [[1, -1], [1, 1], [-1, 1], [-1, -1]];
+      corner.forEach(([sx, sy], i) => {
+        const cx = sx * (W / 2 - R), cy = sy * (H / 2 - R), a = (i - 1) * Math.PI / 2;
+        const at = k => V(cx + Math.cos(a + k) * R, cy + Math.sin(a + k) * R);
+        rim.add(new THREE.CubicBezierCurve3(at(0), V(at(0).x - Math.sin(a) * R * .55, at(0).y + Math.cos(a) * R * .55), V(at(Math.PI / 2).x + Math.sin(a + Math.PI / 2) * R * .55, at(Math.PI / 2).y - Math.cos(a + Math.PI / 2) * R * .55), at(Math.PI / 2)));
+        const [nx, ny] = corner[(i + 1) % 4], b = i * Math.PI / 2;
+        rim.add(new THREE.LineCurve3(at(Math.PI / 2), V(nx * (W / 2 - R) + Math.cos(b) * R, ny * (H / 2 - R) + Math.sin(b) * R)));
+      });
+      const tube = new THREE.TubeGeometry(rim, 500, .022, 8, true), body = new THREE.RoundedBoxGeometry(W, H, T, 4, .07), face = new THREE.PlaneGeometry(W, H);
+      const stack = new THREE.Group(); scene.add(stack);
+      const layers = [0, 1, 2, 3].map(i => {
+        const g = new THREE.Group(); stack.add(g);
+        const slab = new THREE.Mesh(body, new THREE.MeshStandardMaterial({ color: '#f3dfb4', transparent: true, opacity: .06, roughness: .04, metalness: .4, depthWrite: false }));
+        const front = new THREE.MeshStandardMaterial({ color: '#c8a266', roughness: .22, metalness: .85, emissive: '#ebbe70', emissiveIntensity: 0 });
+        const edge = new THREE.Mesh(tube, front), back = new THREE.Mesh(tube, front);
+        edge.position.z = T / 2; back.position.z = -T / 2;
+        const art = new THREE.Mesh(face, new THREE.MeshBasicMaterial({ map: textures[0][i], transparent: true, depthWrite: i === 0, toneMapped: false }));
+        art.position.z = T / 2 + .006;
+        slab.renderOrder = i * 3; art.renderOrder = i * 3 + 1;
+        g.add(slab, art, edge, back);
+        return { g, art, rim: front, slab };
+      });
+      const pts = [[528, 608], [720, 624], [704, 400], [864, 400], [864, 400], [1024, 400], [1024, 192], [1184, 112]].map(([x, y]) => new THREE.Vector2(x / 160 - 4, 2.25 - y / 160));
+      const halves = [new THREE.CubicBezierCurve(...pts.slice(0, 4)), new THREE.CubicBezierCurve(...pts.slice(4))];
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(.16, 24, 16), new THREE.MeshStandardMaterial({ color: '#ebbe70', emissive: '#ebbe70', emissiveIntensity: .5, roughness: .3 }));
+      dot.renderOrder = 14; layers[3].g.add(dot);
+      const at = new THREE.Vector2();
+      const shade = document.createElement('canvas'); shade.width = shade.height = 128;
+      const sg = shade.getContext('2d'), soft = sg.createRadialGradient(64, 64, 0, 64, 64, 64);
+      soft.addColorStop(0, 'rgba(0,0,0,.6)'); soft.addColorStop(1, 'rgba(0,0,0,0)'); sg.fillStyle = soft; sg.fillRect(0, 0, 128, 128);
+      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(13, 8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shade), transparent: true, depthWrite: false }));
+      shadow.rotation.x = -Math.PI / 2; shadow.position.y = -3.9; shadow.renderOrder = -1; scene.add(shadow);
+      const key = new THREE.DirectionalLight('#fff0d0', 2.2); key.position.set(-5, 6, 7); scene.add(key);
+
+      return (t, light) => {
+        const set = textures[light ? 1 : 0], apart = ramp(t, 1.3, 3.6), sway = Math.sin(Math.max(0, t - 3.6) * .32);
+        stack.rotation.set(apart * (.2 + .03 * sway), apart * (-.66 + .12 * sway), 0);
+        layers.forEach((l, i) => {
+          if (l.art.material.map !== set[i]) l.art.material.map = set[i];
+          // one layer at a time steps forward, in the order the list names them: page first
+          const c = (((t - 4.4 - i * 2) % 8) + 8) % 8, lit = t > 4.4 + i * 2 ? ramp(c, 0, .35) * (1 - ramp(c, 1.7, 2.1)) : 0;
+          const lift = ramp(t, 1.4 + i * .14, 3.4 + i * .14);
+          l.g.position.set(0, lit * .32, (i - 1.5) * mix(T + .012, 1.75, lift));
+          l.rim.emissiveIntensity = lit * 1.3;
+          l.slab.material.opacity = (light ? .1 : .055) + lit * .08;
+        });
+        const run = (Math.max(0, t - 3) * .42) % 2, k = run < 1 ? run : 2 - run;
+        halves[k < .5 ? 0 : 1].getPoint(k < .5 ? k * 2 : k * 2 - 1, at);
+        dot.position.set(at.x, at.y, .2);
+        shadow.material.opacity = apart * (light ? .35 : .8);
+        const d = mix(12.2, 17.8, apart);
+        camera.position.set(0, apart * 1.2, d);
+        camera.lookAt(0, 0, 0);
+        camera.setViewOffset(1920, 1080, -300, -10, 1920, 1080);
+      };
+    }, { still: 7.2 });
   })();
 </script>
 </body>
