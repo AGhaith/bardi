@@ -143,6 +143,7 @@
 
 /* ---------- toasts ---------- */
 .kit-toast {
+  pointer-events: none; /* a tap on it still changes the slide */
   position: fixed; left: 50%; bottom: 64px; z-index: 40; translate: -50% 0;
   padding: 8px 16px; border-radius: 999px; background: var(--kit-bg); border: 1px solid var(--kit-line);
   font: 400 .8rem/1.2 var(--kit-font); color: var(--kit-fg); white-space: nowrap;
@@ -265,3 +266,14 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 @keyframes kitSpin { to { transform: rotate(360deg); } }
 
 .kit-bar button:disabled { opacity: .5; cursor: wait; }
+
+/* phones: people come to watch, so only what helps there, in finger size */
+@media (pointer: coarse) and (max-width: 950px) {
+  .kit-bar :is([data-act="edit"], [data-act="presenter"], [data-act="export"], [data-act="full"]) { display: none; }
+  .kit-bar button, .kit-bar a { width: 44px; height: 44px; }
+  .kit-bar svg { width: 20px; height: 20px; }
+  .kit-overview { padding: 20px 16px; }
+  .kit-ov-head { margin-bottom: 20px; }
+  .kit-ov-head :is(p, kbd) { display: none; }
+  .kit-ov-head button { min-height: 44px; margin-left: auto; }
+}
