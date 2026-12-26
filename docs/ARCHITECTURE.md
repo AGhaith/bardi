@@ -98,7 +98,7 @@ cd app
 npx @tauri-apps/cli@2.13.1 dev
 ```
 
-`build` instead of `dev` makes the app. The **Desktop app** workflow on GitHub builds it for Mac and Windows. The builds are not signed, so both systems warn before opening one.
+`build` instead of `dev` makes the app. The **Desktop app** workflow on GitHub builds it for Mac and Windows. No Apple or Microsoft certificate is used, so both systems warn before opening one. The Mac app is signed ad hoc (`"signingIdentity": "-"`); without that, macOS calls a downloaded copy damaged and will not open it.
 
 The icon has three drawings in `app/`: `icon-16.svg` for 16 and 24 pixels, `icon-32.svg` for 32, and `icon.svg` for everything larger. Thin cuts blur at small sizes, so `tauri icon` with one file is not enough: render each drawing at its own sizes, then pack them into `icon.icns` and `icon.ico`.
 
