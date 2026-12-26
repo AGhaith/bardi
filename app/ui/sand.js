@@ -49,7 +49,7 @@ void main() {
 
 export function sand(canvas, scroller) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let gl, at = {}, on = false, last = 0, time = 40, day = null, light = null, lean = [0, 0];
+  let gl, at = {}, on = false, last = 0, time = 40, day = null, light = null, lean = [0, 0], scrolled = 0, asleep = false;
   const start = () => {
     gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
     if (!gl) return; // the plain background stays
@@ -71,14 +71,14 @@ export function sand(canvas, scroller) {
     for (const name of ['size', 'light', 'time', 'day', 'slide', 'disc']) at[name] = gl.getUniformLocation(program, name);
   };
   const paint = step => {
-    const { clientWidth: w, clientHeight: h } = canvas, sharp = Math.min(devicePixelRatio, 1.5), sun = document.documentElement.dataset.theme === 'light' ? 1 : 0;
+    const { clientWidth: w, clientHeight: h } = canvas, sharp = 1, sun = document.documentElement.dataset.theme === 'light' ? 1 : 0;
     if (!gl || !w || !h) return;
     if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) { canvas.width = Math.round(w * sharp); canvas.height = Math.round(h * sharp); gl.viewport(0, 0, canvas.width, canvas.height); }
     const ease = 1 - Math.exp(-step * 1.6), radius = Math.min(.06, 50 / h, w * .033 / h);
     // it hangs beside the heading, clear of the words and the decks, and moves up with the page; a narrow store has no room and only gets its glow
     const goal = w > 880 ? [w / h * .6 + lean[0] * .008, 1 - 62 / h + lean[1] * .005] : [w / h * .8, 1.1], up = scroller.scrollTop / h;
     time += step;
-    day = day === null || calm.matches ? sun : day + (sun - day) * Math.min(1, step * 3);
+    day = day === null || !step ? sun : day + (sun - day) * Math.min(1, step * 3);
     light = goal.map((v, k) => step && light ? light[k] + (v - light[k]) * ease : v);
     gl.uniform2f(at.size, canvas.width, canvas.height);
     gl.uniform2f(at.light, light[0], light[1] + up);
@@ -90,17 +90,20 @@ export function sand(canvas, scroller) {
   };
   const tick = now => {
     if (!on || calm.matches) return;
-    requestAnimationFrame(tick);
-    if (now - last < 30) return; // slow sand does not need 60 pictures a second
+    // slow sand needs 24 pictures a second; while you scroll it keeps up with the page. Behind another window it stands still
+    if (!document.hasFocus()) return void (asleep = true);
+    if (now - scrolled < 200) requestAnimationFrame(tick); else setTimeout(requestAnimationFrame, 34, tick);
     paint(Math.min(.1, (now - last) / 1000));
     last = now;
   };
   // the pointer only makes it lean a few pixels
   scroller.addEventListener('pointermove', e => { const box = canvas.getBoundingClientRect(); lean = [(e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2]; });
   scroller.addEventListener('pointerleave', () => { lean = [0, 0]; });
-  const still = () => { if (on && calm.matches) paint(0); };
+  const still = () => { if (on && (calm.matches || asleep)) paint(0); };
   new ResizeObserver(still).observe(canvas);
-  scroller.addEventListener('scroll', still, { passive: true });
+  scroller.addEventListener('scroll', () => { scrolled = performance.now(); still(); }, { passive: true });
+  const awake = () => { if (!asleep) return; asleep = false; last = performance.now(); requestAnimationFrame(tick); };
+  addEventListener('focus', awake);
   new MutationObserver(still).observe(document.documentElement, { attributeFilter: ['data-theme'] });
   return on_ => {
     canvas.hidden = !on_;
