@@ -1,5 +1,6 @@
 // Presenter view, laser pointer, spotlight and pen. kit.js imports this on first use, so decks carry no extra
 // script tag. Nothing here goes into a slide, so nothing here can be saved.
+const INK = '#ff3b26'; // laser and pen: has to stand out on any slide, light or dark
 const CHANNEL = 'bardi:' + location.pathname;
 
 // ---------- the deck's side: answer the presenter window, and draw over the slide ----------
@@ -34,7 +35,7 @@ export function setup({ id, state, go }) {
     g.setTransform(d, 0, 0, d, 0, 0);
     g.clearRect(0, 0, innerWidth, innerHeight);
     g.lineCap = g.lineJoin = 'round';
-    g.strokeStyle = g.fillStyle = accent;
+    g.strokeStyle = g.fillStyle = tool === 'spot' ? accent : INK;
     const [x, y] = at;
     const disc = r => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 
@@ -65,7 +66,7 @@ export function setup({ id, state, go }) {
       g.globalAlpha = .18; disc(size * 2.6);
       g.globalAlpha = .35; disc(size * 1.6);
       g.globalAlpha = 1;
-      g.shadowColor = accent; g.shadowBlur = size * 2 * d;
+      g.shadowColor = INK; g.shadowBlur = size * 2 * d;
       disc(size);
       g.shadowBlur = 0;
       g.fillStyle = '#fffdf6'; disc(size * .42);
