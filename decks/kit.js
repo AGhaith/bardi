@@ -5,12 +5,16 @@
 // Edit mode: click to select (Shift adds), drag on empty space to box-select, drag to move (snaps to
 // alignment and equal spacing, Ctrl = free), corner handles scale, side handles set width,
 // double-click edits text, T adds a text box, Ctrl+D duplicates, Delete removes, Ctrl+Z / Ctrl+Shift+Z.
-// D switches between light and dark.
+// D switches between light and dark. Notes for each slide are typed under it; S opens the presenter view.
+// While presenting: L laser pointer, H spotlight, I pen (ink). present.js has all four.
 // O opens the slide overview: click to jump; in edit mode drag to reorder, duplicate or delete slides.
 (() => {
   // thumbnail inside the menu: no tools, and the slide shows finished instead of mid-animation
   // (the desktop app also shows decks in a frame, but from another origin, where frameElement is null)
   if (window.frameElement) { document.documentElement.classList.add('kit-embed'); return; }
+
+  // the second window of the presenter view: no editor, and nothing in it ever saves
+  if (new URLSearchParams(location.search).has('presenter')) return void import('./present.js').then(m => m.presenterView());
 
   // the browser's Back button always leads to the menu. Opened from the menu, plain history already
   // does that. Opened any other way, a guard entry sits under the deck, added once (not on reloads,
@@ -32,6 +36,8 @@
   const slidesNow = () => [...document.querySelectorAll('.slide')];
   const cur = () => slidesNow().findIndex(s => s.classList.contains('is-active'));
   const go = n => window.show?.(n);
+  let extra = null; // present.js, once loaded
+  const noteOf = s => s.querySelector(':scope > aside.notes');
   const mark = () => slidesNow().forEach(s => s.querySelectorAll(SEL).forEach(el => el.setAttribute('data-kit', '')));
 
   // ---------- document state: snapshot, load, history ----------
@@ -72,6 +78,7 @@
   const persist = () => {
     try { last === orig ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, last); } catch {}
     onPersist();
+    extra?.send();
   };
   // call after any change to the slides
   const commit = () => {
@@ -127,18 +134,20 @@
     play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"/>',
     slides: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     export: '<path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/>',
+    screens: '<rect x="2" y="3" width="14" height="10" rx="2"/><path d="M20 8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-2M6 17h2"/>',
     theme: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
     save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
   };
 
   // ---------- chrome ----------
   // present mode: a small pill that hides itself; edit mode: a sidebar beside a shrunken slide
-  const SIDE = 252, STRIP = 150; // px kept free for the sidebar and the slide strip in edit mode
+  const SIDE = 252, STRIP = 150, NOTES = 68; // px kept free for the sidebar, the slide strip and the notes in edit mode
   const bar = document.createElement('div');
   bar.className = 'kit-bar';
   bar.innerHTML = `
     <a href="../index.html" title="All presentations (M)" aria-label="All presentations">${icon(I.grid)}</a>
     <button data-act="slides" title="All slides (O)" aria-label="All slides">${icon(I.slides)}</button>
+    <button data-act="presenter" title="Presenter view (S)" aria-label="Open presenter view">${icon(I.screens)}</button>
     <button data-act="theme" title="Light or dark (D)" aria-label="Switch between light and dark">${icon(I.theme)}</button>
     <button data-act="edit" title="Edit (E)" aria-label="Edit">${icon(I.edit)}</button>
     <button data-act="export" title="Export HTML · one file, works offline" aria-label="Export HTML">${icon(I.export)}</button>
@@ -153,6 +162,7 @@
       <button data-mode="edit" title="Edit (E)">${icon(I.edit)}Edit</button>
     </div>
     <button class="kit-row" data-act="slides">${icon(I.slides)}<span>All slides</span>${key('O')}</button>
+    <button class="kit-row" data-act="presenter" title="A second window with your notes, the next slide and a timer">${icon(I.screens)}<span>Presenter view</span>${key('S')}</button>
     <button class="kit-row" data-act="play">${icon(I.play)}<span>Play animations</span>${key('A')}</button>
     <button class="kit-row" data-act="theme">${icon(I.theme)}<span>Light or dark</span>${key('D')}</button>
     <h4>History</h4>
@@ -190,13 +200,37 @@
   const ov = document.createElement('div');
   ov.className = 'kit-overview';
   ov.hidden = true;
-  body.append(bar, side, marquee, guideX, guideY, ...gaps, box, ov);
+  const notes = document.createElement('label');
+  notes.className = 'kit-notes';
+  notes.innerHTML = '<span>Notes</span><textarea placeholder="What to say on this slide. Only you see this."></textarea>';
+  const field = notes.querySelector('textarea');
+  body.append(bar, side, marquee, guideX, guideY, ...gaps, box, ov, notes);
+  // the field follows the slide on screen; what is typed goes straight into the slide, as one undo step on leaving
+  let noteSlide = null;
+  const syncNote = () => {
+    const s = slidesNow()[cur()];
+    if (!s || (s === noteSlide && document.activeElement === field)) return;
+    noteSlide = s;
+    field.value = noteOf(s)?.textContent || '';
+  };
+  field.addEventListener('input', () => {
+    let el = noteOf(noteSlide);
+    if (!field.value.trim()) return el?.remove();
+    if (!el) {
+      el = Object.assign(document.createElement('aside'), { className: 'notes', hidden: true });
+      noteSlide.append(el);
+    }
+    el.textContent = field.value;
+  });
+  field.addEventListener('focusout', () => commit());
 
   const toast = (msg, ms = 2400) => {
+    body.querySelector('.kit-toast')?.remove(); // two at once would sit on top of each other
     const t = document.createElement('div');
     t.className = 'kit-toast';
     t.setAttribute('role', 'status');
     t.textContent = msg;
+    t.style.animationDuration = ms + 'ms';
     body.append(t);
     setTimeout(() => t.remove(), ms);
   };
@@ -229,11 +263,13 @@
     mode = m;
     body.classList.toggle('kit-edit', m === 'edit');
     window.stageArea = m === 'edit'
-      ? () => [SIDE, 12, Math.max(1, innerWidth - SIDE - 12), Math.max(1, innerHeight - STRIP - 12)]
+      ? () => [SIDE, 12, Math.max(1, innerWidth - SIDE - 12), Math.max(1, innerHeight - STRIP - NOTES - 12)]
       : () => [0, 0, innerWidth, innerHeight];
     window.fitStage?.();
     document.querySelectorAll('.kit-bar [data-mode], .kit-side [data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === m));
-    if (m === 'present') { stopTyping(); select([]); }
+    if (m === 'present') { stopTyping(); select([]); field.blur(); }
+    else extra?.leave();
+    syncNote();
     build();
     wake();
   };
@@ -523,7 +559,8 @@
 
   // ---------- pointer on the slide ----------
   document.addEventListener('pointerdown', e => {
-    if (mode !== 'edit' || e.button !== 0 || e.target.closest('.kit-bar, .kit-side, .kit-box, .kit-overview, .kit-strip')) return;
+    if (mode !== 'edit' || e.button !== 0 || e.target.closest('.kit-bar, .kit-side, .kit-box, .kit-overview, .kit-strip, .kit-notes')) return;
+    field.blur(); // preventDefault below would leave it focused
     let el = e.target.closest('.slide.is-active [data-kit]');
     if (el?.isContentEditable) return; // let the caret move
     stopTyping();
@@ -623,8 +660,12 @@
   // keep the highlighted thumbnail in step with the slide on screen
   const deckShow = window.show;
   window.show = n => {
+    const from = cur();
     deckShow?.(n);
     const at = cur();
+    if (at !== from) { commit(); extra?.clear(); }
+    syncNote();
+    extra?.send();
     document.querySelectorAll('.kit-strip .kit-tile, .kit-overview .kit-tile').forEach(t => t.classList.toggle('is-current', Number(t.dataset.i) === at));
     strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   };
@@ -637,6 +678,7 @@
   const openOverview = () => {
     stopTyping();
     select([]);
+    extra?.leave();
     ov.hidden = false;
     buildOverview();
     body.classList.add('kit-ov-open');
@@ -742,20 +784,24 @@
 
   // ---------- keys: run before the deck's own navigation ----------
   addEventListener('keydown', e => {
-    if (e.target.isContentEditable) {
+    if (e.target.isContentEditable || e.target === field) {
       if (e.key === 'Escape') { e.target.blur(); e.preventDefault(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
       e.stopImmediatePropagation();
       return;
     }
     const key = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey, edit = mode === 'edit';
     const done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (!mod && !e.altKey) {
+      if (e.key === 'Escape' && extra?.active()) return done(), extra.leave();
+      if (key === 's') return done(), openPresenter();
       if (e.key === 'Escape' && document.fullscreenElement) return done(), editDeck();
       if (key === 'e') return done(), editDeck();
       if (key === 'p') return done(), present();
       if (key === 'f') return done(), toggleFullscreen();
     }
     if (!ov.hidden) return overviewKeys(e);
+    if (!edit && !mod && !e.altKey && TOOLS[key]) return done(), e.repeat || useTool(...TOOLS[key]);
     if (mod && key === 's') return done(), save();
     if (edit && mod && (key === 'z' || key === 'y')) return done(), (key === 'y' || e.shiftKey ? redo : undo)();
     if (edit && mod && key === 'd' && !strip.contains(document.activeElement)) return done(), duplicate();
@@ -798,6 +844,7 @@
     else if (a === 'edit') editDeck();
     else if (a === 'full') toggleFullscreen();
     else if (a === 'theme') toggleTheme();
+    else if (a === 'presenter') openPresenter();
     else if (a === 'play') play();
     else if (a === 'undo') undo();
     else if (a === 'redo') redo();
@@ -827,6 +874,15 @@
   // The deck as its author wrote it. A save puts the slides that changed into this text and leaves the rest
   // alone, so formatting and comments survive and a diff shows only the edit.
   let source = null;
+  const NOTE = /<aside class="notes"[^>]*>[\s\S]*?<\/aside>/;
+  const noteless = h => h.replace(NOTE, '').replace(/\s*<\/section>$/, '</section>');
+  // the author's text of a slide whose only change is its note, with the new note put in
+  const withNote = h => {
+    const written = source.bare.get(noteless(h));
+    if (written === undefined) return h;
+    const note = h.match(NOTE)?.[0].replace(' hidden=""', ' hidden');
+    return note ? written.replace(/\s*<\/section>$/, end => `\n  ${note}${end}`) : written;
+  };
   const readSource = text => {
     const at = [], tag = /<section\b|<\/section>/g;
     let depth = 0, start = 0;
@@ -843,6 +899,7 @@
     if (!at.length || html.join('\n') !== orig) return; // slides built some other way: save the page itself
     source = {
       slides: new Map(html.map((h, k) => [h, written[k]])),
+      bare: new Map(html.map((h, k) => [noteless(h), written[k].replace(/\s*<aside class="notes"[^>]*>[\s\S]*?<\/aside>/, '')])),
       gaps: at.slice(1).map(([a], k) => text.slice(at[k][1], a)),
       head: text.slice(0, at[0][0]),
       tail: text.slice(at.at(-1)[1]),
@@ -853,7 +910,7 @@
     if (!source) return serialize();
     const now = slidesNow().map(htmlOf);
     const tail = now.length === source.count ? source.tail : source.tail.replace(/(id="tot">)\d+/, (_, id) => id + String(now.length).padStart(2, '0'));
-    return source.head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(h) ?? h)).join('') + tail;
+    return source.head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(h) ?? withNote(h))).join('') + tail;
   };
   const fileName = decodeURIComponent(location.pathname.split('/').pop()) || 'deck.html';
 
@@ -921,6 +978,7 @@
     const doc = new DOMParser().parseFromString(deckText(), 'text/html');
     doc.documentElement.dataset.theme = document.documentElement.dataset.theme; // export looks the way it does now
     const assets = new Map();
+    doc.querySelectorAll('aside.notes').forEach(n => n.remove()); // the file goes to the audience
     await inlineStyles(doc, assets);
     await inlineScripts(doc);
     for (const image of doc.querySelectorAll('img[src]')) {
@@ -1043,6 +1101,7 @@
   async function save() {
     if (conflict) return location.reload();
     stopTyping();
+    commit(); // a note still being typed
     if (!served && !file) {
       if (!window.showSaveFilePicker) {
         const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([deckText()], { type: 'text/html' })), download: fileName });
@@ -1070,6 +1129,31 @@
       .then(h => { if (h) { file = h; setSave(last === orig ? 'saved' : 'paused', last === orig ? `to ${h.name}` : ''); } })
       .catch(() => {});
   }
+
+  // ---------- presenting tools: present.js loads the first time one is needed ----------
+  const TOOLS = { l: ['laser', 'Laser pointer'], h: ['spot', 'Spotlight. Scroll to resize'], i: ['pen', 'Pen'] };
+  let id = Math.random().toString(36).slice(2, 8); // names this tab to its presenter window, across reloads
+  try { id = sessionStorage.getItem('bardi-tab') || id; sessionStorage.setItem('bardi-tab', id); } catch {}
+  let dirty = false;
+  const state = () => ({ i: cur(), html: (dirty ||= last !== orig) ? last : null });
+  let loading = null;
+  const withExtra = fn => (loading ||= import('./present.js').then(m => (extra = m.setup({ id, state, go }))))
+    .then(fn)
+    .catch(err => {
+      loading = null;
+      console.error('Presenting tools failed:', err);
+      toast('That needs the deck to be opened through serve.py.', 5000);
+    });
+  function openPresenter() {
+    withExtra(x => x.open() || toast('Pop-up blocked. Allow pop-ups for this page, then press S again.', 7000));
+  }
+  function useTool(name, label) {
+    withExtra(x => { if (mode === 'present' && x.toggle(name)) toast(`${label}. Esc to stop.`); });
+  }
+  // a presenter window that is already open finds this tab again after a reload
+  if (web) new BroadcastChannel('bardi:' + location.pathname).addEventListener('message', ({ data }) => {
+    if (data.type === 'hello' && !loading && (!data.to || data.to === id)) withExtra(x => x.send());
+  });
 
   addEventListener('pointermove', wake);
   const online = web && !served; // on a website people come to watch, not to edit

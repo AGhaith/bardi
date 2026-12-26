@@ -187,6 +187,18 @@ Slides 1 and 5 of `welcome.html` show how far this goes: a desert, and an eclips
 - Fill the canvas. If the bottom third is empty, make the picture or the type bigger.
 - Do not invent facts, figures or quotes. Ask, or mark them clearly as placeholders. When you finish, list every number and claim that came from your own knowledge, with its slide, so the user can check it.
 
+## Speaker notes
+
+Give each slide notes for the person presenting it, as the last thing inside its `section`:
+
+```html
+<aside class="notes" hidden>Ask who has tried this. Then tell the story of the first run, which failed.</aside>
+```
+
+- Write what to say, not what the slide already shows: the example, the story, the link to the next slide.
+- Two to four short sentences, plain text, one `aside` per slide.
+- They show in the presenter view (`S`) and are left out of Export. Do not put anything private in them: the deck file still holds them.
+
 ## Check your work
 
 Run `python3 serve.py`, open the deck, and run this in the browser console. Every slide must report `ok,0`:
