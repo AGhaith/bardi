@@ -1,5 +1,6 @@
 import { AGENTS, blocks, models, reader } from './agents.js';
 import { startBackup } from './backup.js';
+import { startOpened } from './opened.js';
 import { startShare } from './share.js';
 import { mute, muted, play } from './sound.js';
 import { startStore } from './store.js';
@@ -15,8 +16,8 @@ document.documentElement.classList.toggle('mac', navigator.platform.startsWith('
 const deck = $('deck'), home = await invoke('server_url'), origin = new URL(home).origin;
 const say = word => deck.contentWindow.postMessage(word, origin);
 let at = { path: '/', slide: 1 }, title = 'Bardi', showing = null; // the open panel
-const head = () => { $('title').textContent = store?.open ? 'Deck store' : title; $('share-tab').hidden = !!store?.open || !at.path.startsWith('/decks/'); };
-let store = null;
+let store = null, file = null; // two pages that can lie over the deck
+const head = () => { $('title').textContent = store?.open ? 'Deck store' : file?.open ? 'Deck file' : title; $('share-tab').hidden = !!store?.open || !!file?.open || !at.path.startsWith('/decks/'); };
 addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow || typeof e.data?.bardi !== 'string') return;
   const url = new URL(e.data.bardi, origin);
@@ -38,8 +39,9 @@ $('sound').onclick = () => { mute(!muted()); drawSound(); play('change', 2); };
 drawSound();
 const openDeck = path => { shop(false); deck.src = home + path; };
 const shop = open => {
-  if (open === !!store?.open) return;
-  if (open) { if (showing === 'share') show('share'); store.show(); } else store.hide();
+  if (open === !!store?.open && !file?.open) return;
+  if (file?.open) file.close();
+  if (open) { if (showing === 'share') show('share'); store.show(); } else store?.hide();
   deck.hidden = open;
   $('store-tab').setAttribute('aria-expanded', open);
   head();
@@ -331,7 +333,14 @@ store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy,
     text.focus();
     text.setSelectionRange(22, 32);
   } });
-const share = startShare({ account, make, root: $('share'), copy, invoke, play, offer: store.offer });
+file = startOpened({ make, root: $('opened'), home, copy, invoke, listen, play, openDeck, show: () => {
+  shop(false);
+  if (showing === 'share') show('share');
+  $('opened').hidden = false;
+  deck.hidden = true;
+  head();
+} });
+const share = startShare({ account, make, root: $('share'), copy, invoke, play, offer: store.offer, fileBox: file.fileBox });
 
 // ---------- the first launch ----------
 if (!localStorage.getItem('welcomed')) {

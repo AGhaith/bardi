@@ -4,8 +4,8 @@ import { pack } from './pack.js';
 
 const when = at => new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-export function startShare({ account, make, root, copy, invoke, play, offer }) {
-  let offered = null; // kept while the panel is redrawn, so nothing typed is lost
+export function startShare({ account, make, root, copy, invoke, play, offer, fileBox }) {
+  let saving = null, offered = null; // kept while the panel is redrawn, so nothing typed is lost
   let deck = null, links = null, busy = '', failed = '', owner = null;
   const h = text => make('h2', { textContent: text }), p = (text, className = '') => make('p', { textContent: text, className });
   const button = (textContent, onclick, className = '') => make('button', { textContent, onclick, className, disabled: !!busy });
@@ -90,7 +90,8 @@ export function startShare({ account, make, root, copy, invoke, play, offer }) {
       button('Make a link', publish(deck), 'main'), problem()];
     if (user && !busy && others.length) kids.push(make('div', { className: 'foot' }, p('Your other shared decks'), make('ul', {}, ...others.map(l => make('li', {}, make('span', { textContent: l.path.slice(6) }), button('Stop sharing', stop(l.path)))))));
     if (user) { if (offered?.path !== deck || offered.user !== user.id) offered = { path: deck, user: user.id, box: offer(deck) }; kids.push(offered.box); }
-    root.replaceChildren(...kids);
+    if (saving?.path !== deck) saving = { path: deck, box: fileBox(deck) };
+    root.replaceChildren(...kids, saving.box);
   }
   return {
     /** Shows the panel for a deck. Called when it opens and when another deck comes on screen. */

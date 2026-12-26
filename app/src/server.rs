@@ -83,6 +83,12 @@ fn mime(file: &Path) -> &'static str {
 /// cannot send the other decks away.
 const RULES: &str = "default-src 'self' data: blob: 'unsafe-inline'; object-src 'none'; form-action 'none'; base-uri 'self'";
 
+/// A deck file from somebody else, before it is added. It gets Bardi's engine and its own content, and nothing else here.
+pub static PREVIEW: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+fn preview_rules(port: u16) -> String {
+    format!("default-src data: blob: 'unsafe-inline' http://127.0.0.1:{port}/engine/; connect-src data: blob:; object-src 'none'; form-action 'none'; base-uri 'none'; sandbox allow-scripts")
+}
+
 /// What the browser shows once Google sends the person back. The app decides whether the sign-in was real.
 const SIGNED_IN: &str = r#"<!doctype html><html lang="en"><meta charset="utf-8"><title>Bardi</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;font:400 18px/1.5 system-ui,sans-serif;background:light-dark(#fdfcf9,#151513);color:light-dark(#191917,#fdfcf9)}h1{font-size:40px;line-height:1.1;margin:0 0 8px}p{margin:0}</style><h1>Back to Bardi</h1><p>You can close this tab. The app takes it from here.</p></html>"#;
 
@@ -97,6 +103,11 @@ fn answer(mut request: Request, root: &Path, port: u16, signed_in: &dyn Fn(&str)
         signed_in(query);
         return request.respond(Response::from_string(SIGNED_IN).with_header(header("Content-Type", "text/html; charset=utf-8")).with_header(header("Cache-Control", "no-store")));
     }
+    if let (Method::Get, "/opened/deck") = (request.method(), request.url().split('?').next().unwrap_or("")) {
+        let body = PREVIEW.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        return request.respond(Response::from_data(body).with_header(header("Content-Type", "text/html; charset=utf-8"))
+            .with_header(header("Cache-Control", "no-store")).with_header(header("Content-Security-Policy", &preview_rules(port))));
+    }
     let Some(file) = resolve(root, request.url()) else { return fail(request, 404, "Not found") };
     match request.method() {
         Method::Get | Method::Head => {
@@ -105,11 +116,17 @@ fn answer(mut request: Request, root: &Path, port: u16, signed_in: &dyn Fn(&str)
                 let _guard = SAVING.lock().unwrap_or_else(|e| e.into_inner());
                 (fs::read(&file)?, etag(&file)?)
             };
-            request.respond(Response::from_data(body)
-                .with_header(header("Content-Type", mime(&file)))
+            let kind = mime(&file);
+            // an SVG opened as a page could run a script
+            let rules = if kind == "image/svg+xml" { format!("{RULES}; sandbox") } else { RULES.into() };
+            let mut response = Response::from_data(body)
+                .with_header(header("Content-Type", kind))
                 .with_header(header("Cache-Control", "no-store"))
-                .with_header(header("Content-Security-Policy", RULES))
-                .with_header(header("ETag", &version)))
+                .with_header(header("Content-Security-Policy", &rules))
+                .with_header(header("ETag", &version));
+            // the preview has no address of its own, and fonts are only given to pages that are let in
+            if file.starts_with(root.join("engine")) { response.add_header(header("Access-Control-Allow-Origin", "*")) }
+            request.respond(response)
         }
         Method::Put if is_deck(root, &file) => {
             let mut body = Vec::new();
@@ -185,6 +202,17 @@ mod tests {
         assert!(send("PUT", "/decks/kit.js", &me, "", "x").starts_with("HTTP/1.1 403"));
         assert!(send("PUT", "/decks/a%20b.html", &me, &format!("If-Match: {version}\r\n"), "two").starts_with("HTTP/1.1 204"));
         assert_eq!(fs::read_to_string(root.join("decks/a b.html")).unwrap(), "two");
+
+        fs::create_dir_all(root.join("engine")).unwrap();
+        fs::write(root.join("engine/kit.css"), "css").unwrap();
+        fs::write(root.join("decks/a.svg"), "<svg/>").unwrap();
+        *PREVIEW.lock().unwrap() = b"stranger".to_vec();
+        let page = send("GET", "/opened/deck?1", &me, "", "");
+        assert!(page.ends_with("stranger") && page.contains("sandbox allow-scripts") && !page.contains("default-src 'self'"));
+        assert!(send("PUT", "/opened/deck", &me, "", "x").starts_with("HTTP/1.1 404"));
+        assert!(send("GET", "/engine/kit.css", &me, "", "").contains("Access-Control-Allow-Origin: *"));
+        assert!(!send("GET", "/decks/a%20b.html", &me, "", "").contains("Access-Control-Allow-Origin"));
+        assert!(send("GET", "/decks/a.svg", &me, "", "").contains("; sandbox"));
         fs::remove_dir_all(root).unwrap();
     }
 }

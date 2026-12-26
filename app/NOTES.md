@@ -1,4 +1,4 @@
 - The first version of the Bardi desktop app.
 - Chat with Claude Code, Codex or Antigravity to make and change decks.
-- Share a deck with a link and a round code.
+- Share a deck with a link and a round code, or save it as a .bardi file.
 - Back up your decks if you want to.

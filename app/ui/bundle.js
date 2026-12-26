@@ -49,8 +49,14 @@ export async function arrange({ html, images }, title, taken, has) {
 /** The parts of a deck that can do something, for the person who approves it. */
 export function scripts(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html'), own = new Set(['theme.js', 'kit.js', 'deck.js', 'three.js', 'scene.js'].map(f => '../engine/' + f));
-  const out = [...doc.querySelectorAll('script')].filter(s => !own.has(s.getAttribute('src'))).map(s => s.src ? `Loads ${s.getAttribute('src')}` : s.textContent.trim());
-  for (const el of doc.querySelectorAll('*')) for (const a of el.attributes) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) out.push(`<${el.localName} ${a.name}="${a.value}">`);
-  for (const el of doc.querySelectorAll('iframe, object, embed, base, meta[http-equiv]')) out.push(el.outerHTML.slice(0, 2000));
+  // an SVG script has href instead of src, and runs its text even when it has a src
+  const out = [...doc.querySelectorAll('script')].filter(s => !(s instanceof HTMLScriptElement && own.has(s.getAttribute('src')))).map(s => {
+    const from = ['src', 'href', 'xlink:href'].map(a => s.getAttribute(a)).filter(Boolean);
+    return [...from.map(f => `Loads ${f.slice(0, 2000)}`), s.textContent.trim()].filter(Boolean).join('\n');
+  });
+  for (const el of doc.querySelectorAll('*')) for (const a of el.attributes) if (/^on/i.test(a.name) || /javascript:/i.test(a.value.replace(/[\0-\x20]/g, ''))) out.push(`<${el.localName} ${a.name}="${a.value}">`);
+  // the page reads noscript differently from this check, so show it as it is written
+  out.push(...(html.match(/<noscript[\s\S]{0,2000}/gi) || []));
+  for (const el of doc.querySelectorAll('iframe, frame, object, embed, base, meta[http-equiv], template')) out.push(el.outerHTML.slice(0, 2000));
   return out.filter(Boolean);
 }

@@ -134,28 +134,30 @@ progress { appearance: none; -webkit-appearance: none; width: 100%; height: 8px;
 progress::-webkit-progress-bar { background: var(--line); } progress::-webkit-progress-value { background: var(--accent); border-radius: 4px; transition: width .2s linear; }
 progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 
-#store { position: absolute; inset: 0; overflow-y: auto; padding: 36px clamp(24px, 4vw, 56px) 64px; background: var(--bg); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.open #store { right: var(--panel); }
-#store > * { max-width: 1240px; margin-inline: auto; }
-#store p { color: var(--muted); }
-#store h1 { font-size: 30px; line-height: 1.1; letter-spacing: -.025em; } #store h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.02em; }
-#store h3 { font-size: 15px; margin-top: 32px; } #store h3 + .grid { margin-top: 14px; }
-#store .top { display: flex; align-items: end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; } #store .top p { margin-top: 6px; }
-#store input { height: 38px; width: 260px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); user-select: text; -webkit-user-select: text; }
-#store .grid { list-style: none; padding: 0; margin-top: 28px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 30px 24px; }
-#store .none { grid-column: 1 / -1; }
-#store .card { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: start; gap: 2px; width: 100%; height: auto; padding: 0; border-radius: 12px; text-align: left; white-space: normal; }
-#store .card:hover { background: none; } #store .card b { margin-top: 10px; font-size: 16px; font-weight: 600; color: var(--fg); } #store .card span { font-size: 13px; }
-#store .cover { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; transition: border-color .2s; } #store .card:hover .cover { border-color: var(--accent); }
-#store iframe { display: block; width: 100%; height: 100%; border: 0; } #store .cover iframe { pointer-events: none; animation: show .4s; } @keyframes show { from { opacity: 0; } }
-#store .back { display: flex; justify-content: flex-start; width: 100%; padding: 0; } #store .back:hover { background: none; }
-#store.one > * { max-width: min(1240px, calc((100vh - 330px) * 16 / 9)); } /* the buttons stay on screen */
-#store .stage { margin-top: 12px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
-#store .facts { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 20px 40px; align-items: start; } #store .facts .about { margin-top: 10px; color: var(--fg); max-width: 62ch; }
-#store .get { display: grid; gap: 8px; } #store .get button:not(.link) { height: 38px; width: 100%; } #store .get p { font-size: 13px; }
-#store .keeper { margin-top: 28px; padding-top: 4px; border-top: 1px solid var(--line); display: grid; gap: 12px; } #store .keeper h3 { margin-top: 14px; } #store .keeper input { width: 100%; } #store .row { display: flex; gap: 8px; }
+:is(#store, #opened) { position: absolute; inset: 0; overflow-y: auto; padding: 36px clamp(24px, 4vw, 56px) 64px; background: var(--bg); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.open :is(#store, #opened) { right: var(--panel); }
+:is(#store, #opened) > * { max-width: 1240px; margin-inline: auto; }
+:is(#store, #opened) p { color: var(--muted); }
+:is(#store, #opened) h1 { font-size: 30px; line-height: 1.1; letter-spacing: -.025em; } :is(#store, #opened) h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.02em; }
+:is(#store, #opened) h3 { font-size: 15px; margin-top: 32px; } :is(#store, #opened) h3 + .grid { margin-top: 14px; }
+:is(#store, #opened) .top { display: flex; align-items: end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; } :is(#store, #opened) .top p { margin-top: 6px; }
+:is(#store, #opened) input { height: 38px; width: 260px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); user-select: text; -webkit-user-select: text; }
+:is(#store, #opened) .grid { list-style: none; padding: 0; margin-top: 28px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 30px 24px; }
+:is(#store, #opened) .none { grid-column: 1 / -1; }
+:is(#store, #opened) .card { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: start; gap: 2px; width: 100%; height: auto; padding: 0; border-radius: 12px; text-align: left; white-space: normal; }
+:is(#store, #opened) .card:hover { background: none; } :is(#store, #opened) .card b { margin-top: 10px; font-size: 16px; font-weight: 600; color: var(--fg); } :is(#store, #opened) .card span { font-size: 13px; }
+:is(#store, #opened) .cover { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; transition: border-color .2s; } :is(#store, #opened) .card:hover .cover { border-color: var(--accent); }
+:is(#store, #opened) iframe { display: block; width: 100%; height: 100%; border: 0; } :is(#store, #opened) .cover iframe { pointer-events: none; animation: show .4s; } @keyframes show { from { opacity: 0; } }
+:is(#store, #opened) .back { display: flex; justify-content: flex-start; width: 100%; padding: 0; } :is(#store, #opened) .back:hover { background: none; }
+:is(#store, #opened).one > * { max-width: min(1240px, calc((100vh - 330px) * 16 / 9)); } /* the buttons stay on screen */
+:is(#store, #opened) .stage { margin-top: 12px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
+:is(#store, #opened) .facts { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 20px 40px; align-items: start; } :is(#store, #opened) .facts .about { margin-top: 10px; color: var(--fg); max-width: 62ch; }
+:is(#store, #opened) .get { display: grid; gap: 8px; } :is(#store, #opened) .get button:not(.link) { height: 38px; width: 100%; } :is(#store, #opened) .get p { font-size: 13px; }
+:is(#store, #opened) .keeper { margin-top: 28px; padding-top: 4px; border-top: 1px solid var(--line); display: grid; gap: 12px; } :is(#store, #opened) .keeper h3 { margin-top: 14px; } :is(#store, #opened) .keeper input { width: 100%; } :is(#store, #opened) .row { display: flex; gap: 8px; }
 .code-list { display: grid; gap: 10px; } .code-list pre { max-height: 260px; overflow: auto; padding: 12px 14px; border-radius: 10px; background: var(--surface); font: 12px/1.5 "JetBrains Mono", ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-#store .error { color: var(--warn); margin: 22px auto 12px; }
+:is(#store, #opened) .error { color: var(--warn); margin: 22px auto 12px; }
+#opened .back + h1 { margin-top: 18px; } #opened .error { margin-top: 8px; }
+#opened details { margin-top: 12px; } #opened summary { width: fit-content; font-size: 14px; color: var(--muted); cursor: pointer; } #opened summary:hover { color: var(--fg); } #opened .code-list { margin-top: 10px; }
 .offer { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 10px; justify-items: start; } .offer h3 { font-size: 15px; } .offer form { width: 100%; } .foot + .offer { margin-top: 0; }
 .offer textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); resize: none; user-select: text; -webkit-user-select: text; }
 #share .agree { grid-template-columns: 16px 1fr; gap: 10px; font-weight: 400; font-size: 13px; color: var(--muted); align-items: start; } #share .agree input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent); }

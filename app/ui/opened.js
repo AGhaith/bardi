@@ -1,0 +1,119 @@
+// A deck in one .bardi file: the slides, their pictures and the notes, zipped. It is made here, and shown in a locked frame before it is added.
+import { arrange, pictures, scripts, toText } from './bundle.js';
+import { pack } from './pack.js';
+import { listMissing } from './sync.js';
+
+const LIST = 'decks/list.js', LARGEST = 300 * 1024 * 1024, KIND = /\.(\w+)$/, text = new TextDecoder();
+const MIME = { png: 'png', jpg: 'jpeg', jpeg: 'jpeg', gif: 'gif', webp: 'webp', svg: 'svg+xml' };
+
+/** Unzips, but stops early: a small file can unpack into something that fills the memory. */
+async function unzip(bytes) {
+  const parts = [], reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  for (let size = 0; ;) {
+    const { done, value } = await reader.read();
+    if (done) return new Uint8Array(await new Blob(parts).arrayBuffer());
+    if ((size += value.length) > LARGEST) { reader.cancel(); throw new Error('too large'); }
+    parts.push(value);
+  }
+}
+
+export const zip = (html, images) => pack('deck.html', new TextEncoder().encode(JSON.stringify({ bardi: 1, html, images })));
+export async function unzipDeck(bytes) {
+  let file;
+  try { file = JSON.parse(text.decode(await unzip(bytes))); } catch { throw new Error('This file is damaged, or it is not a Bardi deck.'); }
+  if (file?.bardi > 1) throw new Error('A newer Bardi made this file. Update the app, then open it again.');
+  if (file?.bardi !== 1 || typeof file.html !== 'string' || !file.images || typeof file.images !== 'object') throw new Error('This file is damaged, or it is not a Bardi deck.');
+  return { html: file.html, images: file.images };
+}
+
+/** The deck as a page that needs nothing from the library but the engine. */
+function preview({ html, images }) {
+  for (const { ref, path } of pictures(html)) if (typeof images[path] === 'string') html = html.split(ref).join(`data:image/${MIME[KIND.exec(path)[1].toLowerCase()]};base64,${images[path].replace(/[^\w+/=]/g, '')}`);
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script[src$="/kit.js"], script[src$="/theme.js"], aside.notes').forEach(el => el.remove()); // the editor, which has nothing to save here
+  doc.documentElement.dataset.theme = document.documentElement.dataset.theme;
+  return new TextEncoder().encode('<!doctype html>\n' + doc.documentElement.outerHTML);
+}
+
+export function startOpened({ make, root, home, copy, invoke, listen, play, show, openDeck }) {
+  let deck = null, failed = '', busy = false, visit = 0;
+  const p = (textContent, className = '') => make('p', { textContent, className });
+  const problem = message => { const line = p(message, 'error'); line.setAttribute('role', 'alert'); return line; };
+  const plain = why => why?.message || String(why);
+  const read = async path => new Uint8Array(await invoke('read_file', { path }));
+  const write = (path, bytes) => invoke('write_file', bytes, { headers: { path: encodeURIComponent(path) } });
+
+  async function add() {
+    busy = true;
+    failed = '';
+    draw();
+    const { title, slides } = deck;
+    try {
+      const { path, files } = await arrange(deck, title, new Set((await invoke('list_files')).map(f => f.path)), read);
+      for (const file of files) await write(file.path, file.bytes);
+      await write(LIST, new TextEncoder().encode(listMissing(text.decode(await read(LIST)), [{ path, title, about: '', slides, date: new Date().toISOString().slice(0, 10) }])));
+      busy = false;
+      play('done');
+      openDeck(path);
+    } catch (why) { busy = false; failed = plain(why); play('fail'); draw(); }
+  }
+
+  function draw() {
+    const back = make('button', { className: 'back', textContent: '← Your decks', onclick: () => openDeck('') });
+    if (!deck) return root.replaceChildren(back, make('h1', { textContent: failed ? 'This file did not open' : 'Opening the deck' }), ...(failed ? [problem(failed)] : []));
+    if (!root.querySelector('.stage')) {
+      const frame = make('iframe', { src: `${home}opened/deck?${++visit}`, title: deck.title });
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.onload = () => frame.focus({ preventScroll: true });
+      root.replaceChildren(back, make('div', { className: 'stage' }, frame), make('div', { className: 'facts' }));
+    }
+    const n = deck.code.length;
+    root.lastChild.replaceChildren(
+      make('div', {}, make('h2', { textContent: deck.title }), p(`From a file · ${deck.slides} slide${deck.slides === 1 ? '' : 's'}`),
+        ...(n ? [p('This deck contains code. It is locked in while you watch it here. Once you add it, that code can read and change your other decks, so only add it if you trust the person who sent it.', 'about'),
+          make('details', {}, make('summary', { textContent: `Show the code (${n} piece${n === 1 ? '' : 's'})` }), make('div', { className: 'code-list' }, ...deck.code.map(s => make('pre', { textContent: s, tabIndex: 0 }))))] : [])),
+      make('div', { className: 'get' }, busy ? p('Adding it to your decks', 'wait') : make('button', { className: 'main', textContent: 'Add to my decks', onclick: add }), p('You get your own copy to present and change. The file stays as it is.'), ...(failed ? [problem(failed)] : [])));
+  }
+
+  async function look() {
+    if (busy) return;
+    let bytes;
+    try {
+      bytes = new Uint8Array(await invoke('opened_file'));
+      if (!bytes.length) return;
+      deck = null; failed = '';
+      root.replaceChildren();
+      show();
+      draw();
+      const file = await unzipDeck(bytes), doc = new DOMParser().parseFromString(file.html, 'text/html'), slides = doc.querySelectorAll('.stage > .slide').length;
+      if (!slides) throw new Error('This file has no slides in it.');
+      await invoke('preview_deck', preview(file));
+      deck = { ...file, slides, title: doc.title.trim().slice(0, 80) || 'Untitled deck', code: scripts(file.html) };
+    } catch (why) { deck = null; failed = plain(why); show(); }
+    draw();
+  }
+
+  /** Saving a deck as a file, at the end of the Share panel. */
+  const fileBox = path => {
+    const box = make('div', { className: 'offer' });
+    const render = (note = '', wrong = '', wait = false) => box.replaceChildren(make('h3', { textContent: 'Bardi file' }),
+      p('One file with the slides, pictures and your notes. Anyone with the Bardi app can open, present and change it.'),
+      wait ? p('Saving the file', 'wait') : make('button', { className: 'again', textContent: 'Save as a file', onclick: save }), ...(note ? [p(note)] : []), ...(wrong ? [problem(wrong)] : []));
+    async function save() {
+      render('', '', true);
+      try {
+        const { source, title } = await copy(path), images = {}, here = new Set((await invoke('list_files')).map(f => f.path));
+        for (const { path: picture } of pictures(source)) if (here.has(picture)) images[picture] = toText(await read(picture));
+        const name = await invoke('save_deck', await zip(source, images), { headers: { name: encodeURIComponent(title) } });
+        play('done');
+        render(`Saved in Downloads as ${name}.`);
+      } catch (why) { render('', plain(why)); }
+    }
+    render();
+    return box;
+  };
+
+  listen('opened', look);
+  look(); // the file that started the app
+  return { fileBox, get open() { return !root.hidden; }, get title() { return deck?.title || 'Deck file'; }, close() { root.hidden = true; root.replaceChildren(); deck = null; } };
+}
