@@ -14,6 +14,7 @@ decks/
   theme.css         Slide theme: colour variables, layout blocks, animations.
   theme.js          Light and dark, for the menu, the editor and the slides.
   kit.js, kit.css   The editor. Every class and variable starts with kit-.
+  present.js        Presenter view, laser, spotlight and pen. kit.js imports it on first use.
   scene.js          3D scenes: clock, rendering, thumbnails. Only decks with 3D load it.
   three.js          three.js in one file. Do not edit.
   fonts/            Self-hosted fonts and their license.
@@ -56,6 +57,14 @@ Slides live in `.stage`, a fixed 1920 by 1080 box. `fitStage()` in `deck.js` sca
 **Previews.** Inside a frame, such as the menu, `kit.js` only adds `.kit-embed`, which freezes animations at their final state.
 
 **Back button.** Back always leads to the menu. If a deck was opened some other way, `kit.js` adds one extra history entry, once, to make that true.
+
+## Notes and presenting
+
+A slide's notes are an `<aside class="notes" hidden>` that is its last child. The editor's Notes field writes it, so it shares undo, autosave and drafts with everything else. A save that changes only a note puts it into the author's own text of the slide. Export removes notes.
+
+The presenter window is the deck's address with `?presenter=<tab>`. `kit.js` hands it straight to `present.js`, so it never runs the editor or saves. It shows the current and next slide in two frames of the deck, and talks to the deck's tab over a `BroadcastChannel`: it asks to move, and the tab answers with the slide number and, after edits, the slides. It works on its own if the tab is closed.
+
+Laser, spotlight and pen draw on one canvas added to `body` while a tool is on. Pen strokes are kept in stage pixels.
 
 ## 3D
 

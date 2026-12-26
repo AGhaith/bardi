@@ -86,6 +86,7 @@
   }
   .slide.is-active { visibility: visible; opacity: 1; transform: none; transition: opacity .3s ease .12s, transform .6s var(--ease) .12s, visibility 0s; }
   .wrap { width: 100%; max-width: 1580px; margin: 0 auto; }
+  aside.notes { display: none !important; } /* speaker notes: for the presenter view only */
 
   h1, h2 { font-family: var(--display); font-weight: 800; letter-spacing: -.02em; line-height: 1.02; text-wrap: balance; }
   h1 { font-size: 144px; }
@@ -235,8 +236,7 @@
   }
 
   /* edit mode: freeze looping effects so you edit a calm slide */
-  .kit-edit tr td, .kit-edit .steps div::before, .kit-edit .recap li::before,
-  .kit-edit .graph .ring, .kit-edit .vs-mid::after, .kit-edit .cursor { animation: none !important; }
+  :is(.kit-edit, .kit-embed) :is(tr td, .steps div::before, .recap li::before, .graph .ring, .vs-mid::after, .cursor) { animation: none !important; }
   .kit-edit .graph .packet { display: none; }
 
   /* more blocks */

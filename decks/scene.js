@@ -87,13 +87,12 @@
   window.scene3d = (name, build, { still = 6 } = {}) => { scenes.set(name, { build, still }); wake(); };
   addEventListener('load', () => {
     wake();
-    if (embed()) return;
-    setTimeout(() => later(paintNext), 600);
+    if (!embed()) setTimeout(() => later(paintNext), 600);
     // another slide, theme or mode, or slides put back by undo
     let queued = false;
     new MutationObserver(() => {
       wake();
-      if (!queued) { queued = true; setTimeout(() => { queued = false; later(paintNext); }, 400); }
+      if (!queued && !embed()) { queued = true; setTimeout(() => { queued = false; later(paintNext); }, 400); }
     }).observe(document.querySelector('.stage'), { subtree: true, childList: true, attributeFilter: ['class'] });
     new MutationObserver(wake).observe(document.body, { attributeFilter: ['class'] });
     new MutationObserver(wake).observe(root, { attributeFilter: ['data-theme'] });
