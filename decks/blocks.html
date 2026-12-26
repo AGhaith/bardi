@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="deck-version" content="3">
+<meta name="deck-version" content="4">
 <title>Building blocks</title>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -25,6 +25,25 @@
   .steps.bare div { border: 0; padding: 0; }
   .keys td:first-child { color: var(--accent); }
   .keys td:last-child { font-family: var(--body); font-size: 26px; }
+  /* the same day twice: circles that become one bar, see data-morph */
+  .day { position: relative; display: flex; }
+  .day div { position: relative; flex: none; display: grid; justify-items: center; align-content: center; }
+  .day i { position: absolute; background: var(--c); }
+  .day b, .day span { position: relative; text-align: center; }
+  .day b { font: 800 72px/1 var(--display); color: var(--on-c); }
+  .day span { font-size: 32px; }
+  .day .sleep { --c: #35546b; --on-c: #fff; } .day .work { --c: var(--accent-fill); --on-c: var(--on-accent); } .day .travel { --c: #a8432c; --on-c: #fff; } .day .free { --c: #1f6b5f; --on-c: #fff; }
+  .day.apart { justify-content: space-between; align-items: center; height: 560px; }
+  .day.apart div { width: calc(var(--d) * 1px); height: calc(var(--d) * 1px); }
+  .day.apart i { inset: 0; border-radius: 50%; }
+  .day.apart span { position: absolute; top: calc(100% + 20px); left: 50%; width: 300px; margin-left: -150px; }
+  .day.line { height: 400px; }
+  .day.line div { width: calc(var(--h) / 24 * 100%); height: 260px; }
+  .day.line i { inset: 0 4px 0 0; border-radius: 14px; }
+  .day.line > :not(.free) { --c: var(--bg-2); --on-c: var(--muted); }
+  .day.line b { font-size: 56px; }
+  .day.line .free b { font-size: 120px; }
+  .day.line span { position: absolute; top: calc(100% + 20px); left: 0; width: 100%; }
   .inside canvas { position: absolute; inset: 0; }
   .inside .wrap { position: relative; }
   .inside .lead { max-width: 19ch; }
@@ -155,7 +174,31 @@
   </div>
 </section>
 
-<section class="slide" aria-label="Slide 8: Now make yours">
+<section class="slide" aria-label="Slide 8: Where 24 hours go">
+  <div class="wrap">
+    <h2 data-a data-morph="title">Where 24 hours go</h2>
+    <div class="day apart">
+      <div class="sleep" style="--h:8;--d:420"><i data-morph="sleep"></i><b data-morph="sleep-h">8 h</b><span data-morph="sleep-name">Sleep</span></div>
+      <div class="work" style="--h:8;--d:420"><i data-morph="work"></i><b data-morph="work-h">8 h</b><span data-morph="work-name">Work</span></div>
+      <div class="travel" style="--h:2;--d:210"><i data-morph="travel"></i><b data-morph="travel-h">2 h</b><span data-morph="travel-name">Travel</span></div>
+      <div class="free" style="--h:6;--d:364"><i data-morph="free"></i><b data-morph="free-h">6 h</b><span data-morph="free-name">Yours</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 9: Six of them are yours">
+  <div class="wrap">
+    <h2 data-a data-morph="title">Six of them are yours</h2>
+    <div class="day line">
+      <div class="sleep" style="--h:8"><i data-morph="sleep"></i><b data-morph="sleep-h">8 h</b><span data-morph="sleep-name">Sleep</span></div>
+      <div class="work" style="--h:8"><i data-morph="work"></i><b data-morph="work-h">8 h</b><span data-morph="work-name">Work</span></div>
+      <div class="travel" style="--h:2"><i data-morph="travel"></i><b data-morph="travel-h">2 h</b><span data-morph="travel-name">Travel</span></div>
+      <div class="free" style="--h:6"><i data-morph="free"></i><b data-morph="free-h">6 h</b><span data-morph="free-name">Yours</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 10: Now make yours">
   <div class="wrap">
     <h2 data-a>Now make yours</h2>
     <ul class="recap">
@@ -167,7 +210,7 @@
 </section>
 
   <div class="brand" aria-hidden="true">Bardi</div>
-  <div class="counter" aria-live="polite"><b id="cur">01</b> / <span id="tot">08</span></div>
+  <div class="counter" aria-live="polite"><b id="cur">01</b> / <span id="tot">10</span></div>
   <div class="progress" id="bar"></div>
 </div>
 <script src="deck.js"></script>
