@@ -12,8 +12,8 @@
 <p align="center">
   <a href="https://aghaith.github.io/bardi/decks/welcome.html">
     <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="docs/social.png">
-      <img src="docs/demo.gif" alt="Two slides from the Welcome deck. Wind-blown sand builds the word Bardi, then one line draws 5,000 years of the page, from papyrus to a chat prompt." width="720">
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/social.jpg">
+      <img src="docs/demo.webp" alt="Two slides from the Welcome deck. Wind lifts sand off the dunes and it forms the word Bardi. Then the Moon passes in front of the Sun, seen from space and from the ground." width="720">
     </picture>
   </a>
 </p>
