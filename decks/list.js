@@ -9,6 +9,14 @@ window.DECKS = [
     date: '2026-12-26',
   },
   {
+    file: 'decks/lock.html',
+    title: 'How a lock knows its key',
+    session: 'Example talk',
+    about: 'A short talk to learn from: one 3D lock in four situations, a morph that explains the maths, the Blueprint look and speaker notes.',
+    slides: 7,
+    date: '2026-12-26',
+  },
+  {
     file: 'decks/blocks.html',
     title: 'Building blocks',
     session: 'Reference',

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en" data-look="blueprint">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="deck-version" content="1">
+<title>How a lock knows its key</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="kit.css">
+<script src="kit.js" defer></script>
+<style>
+  .lock canvas { position: absolute; inset: 0; }
+  .lock .wrap { position: relative; }
+  .lock h1 { font-size: 118px; max-width: 660px; margin-bottom: 36px; }
+  .lock h2 { font-size: 72px; max-width: 620px; margin-bottom: 32px; }
+  .lock .lead { max-width: 540px; }
+
+  .sum { display: grid; grid-template-columns: 760px 1fr; gap: 120px; align-items: center; }
+  .sum h2 { font-size: 76px; margin-bottom: 36px; }
+  .sum .count { display: block; font: 700 190px/1 var(--display); letter-spacing: -.04em; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .sum .how { margin: 20px 0 0; font: 400 36px/1.3 var(--mono); color: var(--fg); }
+  .dots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; }
+  .dots div { display: grid; justify-items: center; gap: 24px; padding: 28px 0; border-radius: 66px; background: var(--panel); border: 1px solid var(--panel-line); }
+  .dots i { width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--panel-line); }
+  .dots .hit { background: var(--accent-fill); border-color: var(--accent-fill); }
+  /* every height is tried in turn, one pin after the other */
+  .tries i:not(.hit) { border-color: var(--muted); }
+  .is-active .tries i:not(.hit) { animation: tried .5s calc(1.2s + var(--n) * .11s) backwards; }
+  @keyframes tried { from { border-color: var(--panel-line); } 40% { background: var(--accent-2); border-color: var(--accent-2); } }
+
+  .leak { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; margin-top: 16px; }
+  .leak > div { padding: 44px 48px 48px; border-radius: 20px; background: var(--panel); border: 1px solid var(--panel-line); }
+  .leak .box { display: flex; align-items: center; height: 76px; margin-bottom: 20px; padding: 0 26px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-size: 30px; }
+  .leak .says { margin: 8px 0 28px; font-size: 36px; font-weight: 600; }
+  .leak .bad .says { color: var(--warn); }
+  .leak .good .says { color: var(--accent-2); }
+  .leak p:last-child { font-size: 30px; }
+</style>
+</head>
+<body>
+<div class="aurora" id="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="stage">
+
+<section class="slide lock" aria-label="Slide 1: How a lock knows its key">
+  <canvas data-scene="hero" width="1920" height="1080" aria-label="A lock cut open. A key slides in, the pins line up and the cylinder turns."></canvas>
+  <div class="wrap">
+    <h1 data-a>How a lock knows its <span class="hl">key</span></h1>
+    <p class="lead" data-a style="--i:5">And why it tells a thief too much.</p>
+  </div>
+  <aside class="notes" hidden>Ask who has their keys with them. Everyone looks at the little teeth. Today: what those teeth are for.</aside>
+</section>
+
+<section class="slide lock" aria-label="Slide 2: Five pins stand in the way">
+  <canvas data-scene="none" width="1920" height="1080" aria-label="The open lock without a key. Five springs push red pins down into the cylinder, so it cannot turn."></canvas>
+  <div class="wrap">
+    <h2 data-a>Five pins stand in the way</h2>
+    <p class="lead" data-a style="--i:4">Springs push the red pins down across the line. While one of them crosses it, the cylinder cannot turn.</p>
+  </div>
+  <aside class="notes" hidden>Point at the line with the laser (L). Red above, yellow below. The cylinder is the pale part. It wants to turn, and the red pins act like bolts.</aside>
+</section>
+
+<section class="slide lock" aria-label="Slide 3: The wrong key moves them too">
+  <canvas data-scene="wrong" width="1920" height="1080" aria-label="A wrong key slides in. The pins stop at different heights and the cylinder is stuck."></canvas>
+  <div class="wrap">
+    <h2 data-a>The wrong key moves them too</h2>
+    <p class="lead" data-a style="--i:4">It fits in the slot and lifts every pin. Some end up too high, some too low.</p>
+  </div>
+  <aside class="notes" hidden>Everybody has tried a neighbour's key. It goes in. It just does not turn.</aside>
+</section>
+
+<section class="slide lock" aria-label="Slide 4: The right key clears the line">
+  <canvas data-scene="right" width="1920" height="1080" aria-label="The right key slides in. All pins meet at the line and the cylinder turns with the key."></canvas>
+  <div class="wrap">
+    <h2 data-a>The right key clears the line</h2>
+    <p class="lead" data-a style="--i:4">Each tooth lifts its pin by exactly the right amount. Red stays above, yellow stays below, and the cylinder turns.</p>
+  </div>
+  <aside class="notes" hidden>Wait for the turn. The yellow pins travel with the cylinder, the red ones stay in the body.</aside>
+</section>
+
+<section class="slide" aria-label="Slide 5: One key in 7,776">
+  <div class="wrap sum">
+    <div class="dots all" aria-hidden="true">
+      <div><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i class="hit" data-morph="pin-1" style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i></div>
+      <div><i style="--n:6"></i><i class="hit" data-morph="pin-2" style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i><i style="--n:10"></i><i style="--n:11"></i></div>
+      <div><i style="--n:12"></i><i style="--n:13"></i><i style="--n:14"></i><i style="--n:15"></i><i class="hit" data-morph="pin-3" style="--n:16"></i><i style="--n:17"></i></div>
+      <div><i class="hit" data-morph="pin-4" style="--n:18"></i><i style="--n:19"></i><i style="--n:20"></i><i style="--n:21"></i><i style="--n:22"></i><i style="--n:23"></i></div>
+      <div><i style="--n:24"></i><i style="--n:25"></i><i class="hit" data-morph="pin-5" style="--n:26"></i><i style="--n:27"></i><i style="--n:28"></i><i style="--n:29"></i></div>
+    </div>
+    <div>
+      <h2 data-a data-morph="title">Try every key?</h2>
+      <b class="count" data-morph="count">7,776</b>
+      <p class="how" data-morph="how">6 × 6 × 6 × 6 × 6</p>
+      <p class="lead" data-a style="--i:6;margin-top:36px">Five pins, six heights each. All five have to be right at once.</p>
+    </div>
+  </div>
+  <aside class="notes" hidden>A common house lock has five pins and about six heights. Real locks lose some of these, because very deep cuts next to very high ones do not work.</aside>
+</section>
+
+<section class="slide" aria-label="Slide 6: Try one pin at a time">
+  <div class="wrap sum">
+    <div class="dots tries" aria-hidden="true">
+      <div><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i class="hit" data-morph="pin-1" style="--n:3"></i><i style="--n:4"></i><i style="--n:5"></i></div>
+      <div><i style="--n:6"></i><i class="hit" data-morph="pin-2" style="--n:7"></i><i style="--n:8"></i><i style="--n:9"></i><i style="--n:10"></i><i style="--n:11"></i></div>
+      <div><i style="--n:12"></i><i style="--n:13"></i><i style="--n:14"></i><i style="--n:15"></i><i class="hit" data-morph="pin-3" style="--n:16"></i><i style="--n:17"></i></div>
+      <div><i class="hit" data-morph="pin-4" style="--n:18"></i><i style="--n:19"></i><i style="--n:20"></i><i style="--n:21"></i><i style="--n:22"></i><i style="--n:23"></i></div>
+      <div><i style="--n:24"></i><i style="--n:25"></i><i class="hit" data-morph="pin-5" style="--n:26"></i><i style="--n:27"></i><i style="--n:28"></i><i style="--n:29"></i></div>
+    </div>
+    <div>
+      <h2 data-a data-morph="title">Or one pin at a time</h2>
+      <b class="count" data-morph="count">30</b>
+      <p class="how" data-morph="how">6 + 6 + 6 + 6 + 6</p>
+      <p class="lead" data-a style="--i:6;margin-top:36px">A lock pick feels when a single pin is right. The lock answers five small questions instead of one big one.</p>
+    </div>
+  </div>
+  <aside class="notes" hidden>Go back and forward once: the same dots, the same lock. Only the order of the questions changed. Times became plus.</aside>
+</section>
+
+<section class="slide" aria-label="Slide 7: Never say which part was right">
+  <div class="wrap">
+    <h2 data-a>Never say which part was right</h2>
+    <div class="leak">
+      <div class="bad" data-a style="--i:3"><div class="box">sam@example.com</div><div class="box">••••••••</div><p class="says">Wrong password</p><p>So the email exists. One pin is set.</p></div>
+      <div class="good" data-a style="--i:6"><div class="box">sam@example.com</div><div class="box">••••••••</div><p class="says">Email or password is wrong</p><p>One question, one answer. Nothing to feel for.</p></div>
+    </div>
+  </div>
+  <aside class="notes" hidden>This is the one thing to take home. It is true for doors, login forms and anything else that checks a secret.</aside>
+</section>
+
+  <div class="brand" aria-hidden="true">Bardi</div>
+  <div class="counter" aria-live="polite"><b id="cur">01</b> / <span id="tot">07</span></div>
+  <div class="progress" id="bar"></div>
+</div>
+<script src="deck.js"></script>
+<script src="three.js"></script>
+<script src="scene.js"></script>
+<script>
+  // One lock, cut open along the middle, in four situations. The cylinder turns around the x axis, the pins stand
+  // at X, and the line between cylinder and body is at y = 1.
+  const X = [0, 1, 2, 3, 4].map(k => -1.9 + k * .95), REST = -.5, height = level => -.4 + level * .12;
+  const RIGHT = [2, 4, 1, 5, 3], WRONG = [4, 1, 3, 2, 5];
+  const ease = (t, from, to) => { const k = Math.min(1, Math.max(0, (t - from) / (to - from))); return k * k * (3 - 2 * k); };
+  const drop = k => { // falls and bounces twice
+    k = Math.min(1, Math.max(0, k));
+    return k < .5 ? 4 * k * k : k < .8 ? 1 - .22 * (1 - ((k - .65) / .15) ** 2) : 1 - .06 * (1 - ((k - .9) / .1) ** 2);
+  };
+
+  function lock(situation) {
+    return ({ THREE, scene, camera }) => {
+      const mat = (color, more) => new THREE.MeshStandardMaterial({ color, metalness: .55, roughness: .38, ...more });
+      const steel = mat('#5b77a6'), pale = mat('#cfd9e8', { roughness: .32 }), brass = mat('#e0a63a', { metalness: .75, roughness: .3 });
+      const yellow = mat('#ffc62e', { metalness: .3 }), red = mat('#e4492f', { metalness: .3 }), wire = mat('#eef2f8', { metalness: 1, roughness: .22 });
+      const add = (geometry, material, parent = scene) => { const m = new THREE.Mesh(geometry, material); parent.add(m); return m; };
+      const outline = points => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+      const box = (x0, x1, y0, y1) => outline([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+      const plate = (shapes, z, depth) => new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 2, curveSegments: 40 }).translate(0, 0, z);
+      const along = shape => new THREE.ExtrudeGeometry(shape, { depth: 5.2, bevelEnabled: false, curveSegments: 40 }).rotateY(Math.PI / 2).translate(-2.6, 0, 0);
+      const turning = new THREE.Group(), key = new THREE.Group();
+      scene.add(turning);
+      turning.add(key);
+
+      // body: a front plate with five shafts, and a back with room for the cylinder
+      add(plate([outline([[-2.6, 1.02], ...X.flatMap(x => [[x - .28, 1.02], [x - .28, 2.72], [x + .28, 2.72], [x + .28, 1.02]]), [2.6, 1.02], [2.6, 3], [-2.6, 3]]), box(-2.6, 2.6, -1.6, -1.02)], -.3, .28), steel);
+      const back = new THREE.Shape(), a = Math.acos(.3);
+      back.moveTo(.3, 3); back.lineTo(.3, Math.sin(a)); back.absarc(0, 0, 1, a, -a, true); back.lineTo(.3, -1.6); back.lineTo(1.5, -1.6); back.lineTo(1.5, 3);
+      add(along(back), steel);
+
+      // cylinder: the same, with a slot for the key
+      const edges = [-2.6, ...X.flatMap(x => [x - .28, x + .28]), 2.6];
+      add(plate([box(-2.6, 2.6, -.98, -.74), box(-2.6, -2.48, -.74, .36), ...[0, 2, 4, 6, 8, 10].map(k => box(edges[k], edges[k + 1], .36, .98))], -.3, .28), pale, turning);
+      const half = new THREE.Shape(), b = Math.acos(.3 / .98);
+      half.absarc(0, 0, .98, b, -b, true);
+      add(along(half), pale, turning);
+
+      // key: the teeth decide how high each pin is lifted
+      const cut = (situation === 'wrong' ? WRONG : RIGHT).map(height), teeth = [[X[0] - .52, -.6], [X[0] - .3, cut[0] + .06]];
+      cut.forEach((h, k) => {
+        teeth.push([X[k] - .1, h], [X[k] + .1, h]);
+        teeth.push([X[k] + .475, k < 4 ? Math.max(h, cut[k + 1]) + .13 : .34]);
+      });
+      const lift = x => {
+        if (x < teeth[0][0]) return REST;
+        for (let k = 1; k < teeth.length; k++) if (x < teeth[k][0]) { const [p, q] = [teeth[k - 1], teeth[k]]; return p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]); }
+        return .34;
+      };
+      const bow = new THREE.Shape(), hole = new THREE.Path();
+      bow.absarc(4.25, -.15, 1, 0, Math.PI * 2); hole.absarc(4.65, -.15, .24, 0, Math.PI * 2); bow.holes.push(hole);
+      add(plate([outline([...teeth, [3.5, .34], [3.5, -.68], [X[0] - .46, -.68]])], -.11, .22), brass, key);
+      add(plate([bow], -.15, .3), brass, key);
+
+      // pins and springs
+      const coil = new THREE.CatmullRomCurve3(Array.from({ length: 73 }, (_, k) => new THREE.Vector3(Math.cos(k * .6) * .17, k / 72, Math.sin(k * .6) * .17)));
+      const spiral = new THREE.TubeGeometry(coil, 260, .028, 6), long = RIGHT.map(l => .99 - height(l));
+      const lower = long.map((l, k) => {
+        const m = add(new THREE.LatheGeometry([[0, 0], [.08, 0], [.235, .15], [.235, l - .03], [.205, l], [0, l]].map(([x, y]) => new THREE.Vector2(x, y)), 32), yellow, turning);
+        m.position.x = X[k];
+        return m;
+      });
+      const upper = X.map(x => { const m = add(new THREE.LatheGeometry([[0, 0], [.205, 0], [.235, .03], [.235, .77], [.205, .8], [0, .8]].map(([p, q]) => new THREE.Vector2(p, q)), 32), red); m.position.x = x; return m; });
+      const springs = X.map(x => { const m = add(spiral, wire); m.position.x = x; return m; });
+
+      // the line that has to be clear
+      const glow = new THREE.MeshBasicMaterial({ toneMapped: false }), stop = new THREE.Color('#ff5a3c'), free = new THREE.Color('#5ff0b0');
+      add(new THREE.BoxGeometry(5.6, .028, .02), glow).position.set(0, 1, .27);
+
+      const sun = new THREE.DirectionalLight('#fff4e0', 2.6), rim = new THREE.DirectionalLight('#8fc4ff', 1.6);
+      sun.position.set(-4, 7, 8);
+      rim.position.set(6, 3, -4);
+      scene.add(sun, rim);
+
+      return t => {
+        // where the key is (0 is all the way in), how far it is turned, how far the pins have fallen
+        let away = 9, turn = 0, fallen = X.map(() => 1);
+        const stuck = from => Math.sin(Math.min(Math.PI, Math.max(0, (t - from) % 3.2) * 5) * 3) * .035 * (t > from);
+        if (situation === 'none') { fallen = X.map((_, k) => drop((t - .7 - k * .16) / .8)); turn = stuck(3.2); }
+        if (situation === 'wrong') { away = 6.2 * (1 - ease(t, .5, 2.8)); turn = stuck(3.2); }
+        if (situation === 'right') { away = 6.2 * (1 - ease(t, .5, 2.8)); turn = ease(t, 3.4, 5) * .8; }
+        if (situation === 'hero') { const s = t % 12; away = 6.2 * (1 - ease(s, .4, 2.6) + ease(s, 9.4, 11.6)); turn = (ease(s, 3, 4.6) - ease(s, 7.4, 9)) * .8; }
+        key.position.x = away;
+        key.visible = situation !== 'none';
+        turning.rotation.x = turn;
+        let clear = true;
+        X.forEach((x, k) => {
+          const y = Math.max(REST, lift(x - away)) + (1 - fallen[k]) * (.99 - long[k] - REST), top = y + long[k];
+          lower[k].position.y = y;
+          // once the cylinder turns, the upper pins ride on its surface
+          upper[k].position.y = Math.abs(turn) > .1 ? 1 : top;
+          springs[k].position.y = upper[k].position.y + .8;
+          springs[k].scale.y = 2.71 - springs[k].position.y;
+          if (Math.abs(top - .99) > .02) clear = false;
+        });
+        glow.color.lerpColors(stop, free, clear ? 1 : 0);
+        if (situation === 'hero') { camera.position.set(2 + Math.sin(t * .22) * 1.5, 3.8, 14.2); camera.lookAt(-2.05, .55, 0); }
+        else { camera.position.set(.8 + Math.sin(t * .25) * .5, 2.8, 14.2); camera.lookAt(-1.95, .75, 0); }
+      };
+    };
+  }
+  for (const situation of ['hero', 'none', 'wrong', 'right']) scene3d(situation, lock(situation), { still: 6 });
+</script>
+</body>
+</html>
