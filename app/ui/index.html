@@ -14,6 +14,7 @@
   <strong id="title" data-tauri-drag-region>Bardi</strong>
   <button id="sound" aria-pressed="true" title="Sounds" aria-label="Sounds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5M21 9.5l-5 5"/></svg></button>
   <button id="update-tab" aria-expanded="false" aria-controls="panel" hidden><i class="dot new"></i>Update</button>
+  <button id="store-tab" aria-expanded="false" aria-controls="store">Store<i class="dot new" id="store-dot" title="Decks are waiting for approval" hidden></i></button>
   <button id="folder">Show files</button>
   <button id="share-tab" aria-expanded="false" aria-controls="panel" hidden>Share</button>
   <button id="backup-tab" aria-expanded="false" aria-controls="panel"><i class="dot" id="backup-dot"></i>Account</button>
@@ -21,6 +22,7 @@
 </header>
 <main>
   <iframe id="deck" title="Your decks" allow="fullscreen; clipboard-write"></iframe>
+  <section id="store" aria-label="Deck store" hidden></section>
   <aside id="panel" inert>
     <section id="chat" aria-label="Chat">
       <div id="log" role="log" aria-live="polite"></div>

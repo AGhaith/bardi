@@ -1,0 +1,175 @@
+// The deck store: look through decks other people made, add one to your own, or offer one of yours.
+import { arrange, pictures, scripts, toText, withoutNotes } from './bundle.js';
+import { pack, unpack } from './pack.js';
+import { listMissing } from './sync.js';
+
+const LIST = 'decks/list.js', text = new TextDecoder(), COVER = `<script>if(location.hash==='#cover')document.documentElement.classList.add('kit-embed')</script>`;
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export function startStore({ account, make, root, dot, copy, invoke, play, opened, reference }) {
+  let decks = null, mine = null, owner = null, failed = '', chosen = null, find = '', busy = '';
+  const p = (textContent, className = '') => make('p', { textContent, className });
+  const button = (textContent, onclick, className = '') => make('button', { textContent, onclick, className, disabled: !!busy });
+  const plain = why => why instanceof TypeError ? 'The store cannot be reached. Check your connection.' : why?.message || String(why);
+  const problem = message => { const line = p(message, 'error'); line.setAttribute('role', 'alert'); return line; };
+  const post = (path, body) => account.api(path, { method: 'POST', ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+  const read = async path => new Uint8Array(await invoke('read_file', { path }));
+  const write = (path, bytes) => invoke('write_file', bytes, { headers: { path: encodeURIComponent(path) } });
+
+  const loadMine = async () => {
+    const user = account.user();
+    if (!user) { mine = owner = null; }
+    else if (!mine || owner !== user.id) { mine = await (await account.api('/store/mine')).json(); owner = user.id; }
+    dot.hidden = !mine?.waiting.length; // something for the keeper to look at
+  };
+  const load = async () => {
+    failed = '';
+    try { [decks] = await Promise.all([account.open('/store').then(r => r.json()), loadMine().catch(() => {})]); }
+    catch (why) { failed = plain(why); }
+    draw();
+  };
+
+  // ---------- pictures of decks: the real first slide, standing still, and only while it is on screen ----------
+  const frame = (src, title, still) => {
+    const el = make('iframe', { src, title, tabIndex: still ? -1 : 0 });
+    el.setAttribute('sandbox', 'allow-scripts');
+    if (still) el.setAttribute('aria-hidden', 'true');
+    return el;
+  };
+  const near = new IntersectionObserver(seen => seen.forEach(({ target, isIntersecting }) => target.replaceChildren(...(isIntersecting ? [frame(target.src, '', true)] : []))), { root, rootMargin: '300px' });
+  const card = deck => {
+    const cover = make('div', { className: 'cover' });
+    cover.src = `${deck.view}/deck#cover`;
+    near.observe(cover);
+    return make('li', {}, make('button', { className: 'card', onclick: () => { play('tap'); chosen = deck; failed = ''; draw(); } }, cover, make('b', { textContent: deck.title }), make('span', { textContent: `${deck.author} · ${count(deck.slides, 'slide')}${deck.update ? ' · new version' : ''}` })));
+  };
+
+  // ---------- one deck ----------
+  const act = (word, work) => async () => {
+    busy = word;
+    failed = '';
+    draw();
+    try { await work(); } catch (why) { failed = plain(why); play('fail'); }
+    busy = '';
+    draw();
+  };
+  const fetchSource = async (path, init) => JSON.parse(text.decode(await unpack('deck.html', new Uint8Array(await (await path(init)).arrayBuffer()))));
+  const add = (deck, after) => act('Adding it to your decks', async () => {
+    const source = await fetchSource(() => account.open(`/store/source?id=${encodeURIComponent(deck.id)}`));
+    const { path, files } = await arrange(source, deck.title, new Set((await invoke('list_files')).map(f => f.path)), read);
+    for (const file of files) await write(file.path, file.bytes);
+    await write(LIST, new TextEncoder().encode(listMissing(text.decode(await read(LIST)), [{ path, title: deck.title, about: deck.about, slides: deck.slides, date: new Date().toISOString().slice(0, 10) }])));
+    play('done');
+    chosen = null;
+    after(path);
+  });
+  const judge = (deck, approve, why) => act(approve ? 'Approving' : 'Sending your answer', async () => {
+    await post('/store/decide', { object: deck.object, approve, why: why?.value });
+    chosen = mine = null;
+    await load();
+  });
+  const keeping = deck => {
+    const wait = mine.waiting.some(d => d.object === deck.object), why = make('input', { placeholder: 'Reason. The author reads this.', ariaLabel: 'Reason', maxLength: 300 });
+    const code = make('div', { className: 'code-list' }, p('Reading the code', 'wait'));
+    if (wait) fetchSource(() => post('/store/read', { object: deck.object })).then(source => {
+      const found = scripts(source.html), odd = Object.keys(source.images).filter(k => !pictures(source.html).some(i => i.path === k));
+      code.replaceChildren(p(found.length ? `The download has ${count(found.length, 'piece')} of code. The preview cannot show you a trick hidden here, so read it.` : 'The download has no code of its own.'), ...(odd.length ? [p(`Pictures it never uses: ${odd.join(', ')}`)] : []),
+        ...found.map(s => make('pre', { textContent: s, tabIndex: 0 })));
+    }, error => code.replaceChildren(problem(plain(error))));
+    return make('div', { className: 'keeper' }, make('h3', { textContent: wait ? 'Waiting for your approval' : 'You keep this store' }), ...(wait ? [code] : []), why,
+      make('div', { className: 'row' }, ...(wait ? [button('Approve', judge(deck, true), 'main')] : []), button(wait ? 'Decline' : 'Take it down', () => judge(deck, false, why)(), 'again')));
+  };
+  const page = deck => {
+    const stage = make('div', { className: 'stage' }, frame(`${deck.view}/deck`, deck.title)), waits = mine?.waiting.some(d => d.object === deck.object);
+    stage.firstChild.onload = e => e.target.focus({ preventScroll: true });
+    return [button('← All decks', () => { chosen = null; failed = ''; draw(); }, 'back'), stage,
+      make('div', { className: 'facts' },
+        make('div', {}, make('h2', { textContent: deck.title }), p(`By ${deck.author} · ${count(deck.slides, 'slide')}${deck.downloads ? ` · ${count(deck.downloads, 'download')}` : ''}`), ...(deck.about ? [p(deck.about, 'about')] : [])),
+        make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : waits ? [] : [button('Add to my decks', add(deck, opened), 'main'), button('Use as a reference', add(deck, reference), 'again'), p('Free to use and change. You do not have to credit anyone.')]),
+          ...(failed ? [problem(failed)] : []),
+          ...(waits ? [] : [make('button', { className: 'link', textContent: 'Report this deck', onclick: () => invoke('open_page', { url: `https://github.com/AGhaith/bardi/issues/new?title=${encodeURIComponent(`Report a store deck: ${deck.id}`)}&body=${encodeURIComponent('What is wrong with it? This page is public, so do not include anything private.')}` }) })]))),
+      ...(mine?.keeper && !busy ? [keeping(deck)] : [])];
+  };
+
+  // ---------- all decks ----------
+  const grid = make('ul', { className: 'grid' });
+  const fill = () => {
+    const words = find.toLowerCase().split(/\s+/).filter(Boolean), shown = decks.filter(d => words.every(w => `${d.title} ${d.about} ${d.author}`.toLowerCase().includes(w)));
+    grid.replaceChildren(...(shown.length ? shown.map(card) : [make('li', { className: 'none' }, p(decks.length ? `No deck matches “${find}”.` : 'No decks yet. Open one of yours, press Share, and put it in the store.'))]));
+  };
+  function draw() {
+    if (root.hidden) return;
+    near.disconnect();
+    root.classList.toggle('one', !!chosen);
+    if (chosen) return root.replaceChildren(...page(chosen));
+    const head = make('div', { className: 'top' }, make('div', {}, make('h1', { textContent: 'Deck store' }), p('Decks other people made. Add one to yours, or use it as a reference.')));
+    if (failed) return root.replaceChildren(head, problem(failed), button('Try again', load, 'again'));
+    if (!decks) return root.replaceChildren(head, p('Loading the store', 'wait'));
+    const search = make('input', { type: 'search', placeholder: 'Search', ariaLabel: 'Search the store', value: find, oninput: e => { find = e.target.value; near.disconnect(); fill(); } });
+    if (decks.length) head.append(search);
+    fill();
+    root.replaceChildren(head, ...(mine?.waiting.length ? [make('h3', { textContent: 'Waiting for your approval' }), make('ul', { className: 'grid' }, ...mine.waiting.map(card)), make('h3', { textContent: 'In the store' })] : []), grid);
+  }
+
+  // ---------- offering a deck, shown at the end of the Share panel ----------
+  const offer = path => {
+    const box = make('div', { className: 'offer' });
+    let word = '', wrong = '', form = null;
+    const run = (what, work) => async () => {
+      word = what;
+      wrong = '';
+      render();
+      try { await work(); mine = null; await loadMine(); form = null; } catch (why) { wrong = plain(why); }
+      word = '';
+      render();
+    };
+    const send = fields => run('Preparing your deck', async () => {
+      const { html } = await copy(path), source = withoutNotes(text.decode(await read(path))), images = {}, here = new Set((await invoke('list_files')).map(f => f.path));
+      for (const { path: picture } of pictures(source.html)) if (here.has(picture)) images[picture] = toText(await read(picture));
+      const zip = value => pack('deck.html', new TextEncoder().encode(value));
+      const view = await zip(html.replace('<head>', '<head>' + COVER)), whole = await zip(JSON.stringify({ html: source.html, images }));
+      const body = new Uint8Array(view.length + whole.length);
+      body.set(view);
+      body.set(whole, view.length);
+      if (body.length > 20 * 1024 * 1024) throw new Error('This deck is larger than 20 MB. Use smaller pictures, then try again.');
+      const about = { title: fields.title.value, about: fields.about.value, author: fields.author.value, slides: source.slides };
+      localStorage.setItem('author', about.author);
+      await account.api(`/store?path=${encodeURIComponent(path)}`, { method: 'PUT', body, headers: { 'X-Split': String(view.length), 'X-About': encodeURIComponent(JSON.stringify(about)) } });
+      play('done');
+    });
+    const ask = async () => {
+      const now = mine?.own.find(d => d.path === path), label = (name, el) => make('label', {}, name, el);
+      const fields = {
+        title: make('input', { required: true, maxLength: 80, value: now?.title || new DOMParser().parseFromString(text.decode(await read(path)), 'text/html').title }),
+        about: make('textarea', { rows: 3, maxLength: 240, value: now?.about || '', placeholder: 'What it is about, or what is worth copying' }),
+        author: make('input', { required: true, maxLength: 40, value: now?.author || localStorage.getItem('author') || '' }),
+      };
+      form = make('form', { onsubmit: e => { e.preventDefault(); send(fields)(); } }, label('Title', fields.title), label('About', fields.about), label('Your name, shown to everyone', fields.author),
+        make('label', { className: 'agree' }, make('input', { type: 'checkbox', required: true }), make('span', { textContent: 'This deck and its pictures are mine to give. Anyone may use and change them, without crediting me. I cannot take that back for copies people already have.' })),
+        make('div', { className: 'row' }, make('button', { className: 'main', textContent: 'Send for approval' }), make('button', { type: 'button', textContent: 'Cancel', onclick: () => { form = null; wrong = ''; render(); } })));
+      render();
+      fields.title.focus();
+    };
+    const render = () => {
+      const now = mine?.own.find(d => d.path === path), out = make('button', { className: 'link', textContent: now?.live ? 'Take it out of the store' : 'Withdraw it', onclick: run('Taking it out', () => post(`/store/withdraw?path=${encodeURIComponent(path)}`)) });
+      const go = name => make('button', { className: 'again', textContent: name, onclick: () => ask().catch(why => { wrong = plain(why); render(); }) });
+      box.replaceChildren(make('h3', { textContent: 'Deck store' }), ...(word ? [p(word, 'wait')] : form ? [form] : [
+        ...(now?.declined ? [p(`${now.live ? 'The new version was' : 'It was'} not accepted: ${now.declined}`)] : []),
+        ...(now?.waiting ? [p(now.live ? 'Your new version is waiting for approval. People see the old one until then.' : 'Waiting for approval. Nobody else sees it yet.'), out]
+          : now?.live ? [p('Everyone can find this deck in the store.'), go('Send a new version'), out]
+          : [...(now?.declined ? [] : [p('Let everyone browse, download and reuse this deck.')]), go(now ? 'Send it again' : 'Put it in the store'), ...(now ? [out] : [])]),
+      ]), ...(wrong ? [problem(wrong)] : []));
+    };
+    render();
+    loadMine().then(render, why => { wrong = plain(why); render(); });
+    return box;
+  };
+
+  loadMine().catch(() => {});
+  return {
+    offer,
+    show() { root.hidden = false; chosen = null; draw(); load(); },
+    hide() { root.hidden = true; near.disconnect(); root.replaceChildren(); },
+    get open() { return !root.hidden; },
+  };
+}

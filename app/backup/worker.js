@@ -2,6 +2,7 @@
 // The app only ever holds a person's own session, never a database or storage key.
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { store } from './store.js';
 
 const APP = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'];
 const BIGGEST = 20 * 1024 * 1024, ROOM = 100 * 1024 * 1024; // one file, one account
@@ -14,8 +15,8 @@ const newId = () => [...crypto.getRandomValues(new Uint8Array(10))].map(n => ID[
 const json = (data, status = 200) => Response.json(data, { status });
 const no = (status, message) => json({ message }, status);
 
-export function backup({ sql, keys, auth, bucket, shared, shareUrl, attempts, later }) {
-  const issuer = new URL(auth).origin;
+export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, attempts, later }) {
+  const issuer = new URL(auth).origin, shop = store({ sql, shared, shareUrl, keeper, attempts, later, newId, json, no, BIGGEST });
 
   // ---------- account ----------
   const ask = (request, path, { session, cookie = session && `${COOKIE}=${session}`, ...init } = {}) => fetch(auth + path, {
@@ -68,6 +69,7 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, attempts, la
     const links = await sql`select id from public.shares where owner = ${owner}`;
     if (links.length) await shared.delete(links.map(l => l.id));
     await sql`delete from public.shares where owner = ${owner}`;
+    await shop.forget(owner);
     await sql`delete from public.files where owner = ${owner}`;
     await sql`delete from neon_auth."user" where id = ${owner}`; // its sessions and Google link go with it
     return json({});
@@ -142,7 +144,9 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, attempts, la
     if (route === 'POST /google/finish') return googleFinish(request);
     if (route === 'POST /token') return token(request);
     if (route === 'POST /sign-out') return leave(request);
-    if (!['/files', '/file', '/delete', '/shares', '/share', '/unshare'].includes(pathname)) return no(404, 'Nothing here.');
+    if (route === 'GET /store') return shop.list();
+    if (route === 'GET /store/source') return shop.source(request, searchParams.get('id') || '');
+    if (!['/files', '/file', '/delete', '/shares', '/share', '/unshare', '/store', '/store/mine', '/store/decide', '/store/read', '/store/withdraw'].includes(pathname)) return no(404, 'Nothing here.');
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '')?.[1] || '';
     const owner = await jwtVerify(bearer, keys, { algorithms: ['EdDSA'], issuer, audience: issuer, requiredClaims: ['sub', 'exp'] })
       .then(t => t.payload.role === 'authenticated' && t.payload.sub, why => { if (why.code === 'ERR_JWKS_TIMEOUT') throw why; });
@@ -150,8 +154,13 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, attempts, la
     if (route === 'GET /files') return json((await sql`select path, rev, mark from public.files where owner = ${owner} order by path`).map(f => ({ path: f.path, rev: Number(f.rev), mark: f.mark })));
     if (route === 'POST /delete') return remove(owner);
     if (route === 'GET /shares') return links(owner);
+    if (route === 'GET /store/mine') return shop.mine(owner);
+    if (route === 'POST /store/read') return shop.open(request, owner);
+    if (route === 'POST /store/decide') return shop.decide(request, owner);
     const path = searchParams.get('path') || '';
     if (!PATH.test(path)) return no(400, 'That is not a deck file.');
+    if (route === 'POST /store/withdraw') return shop.withdraw(owner, path);
+    if (route === 'PUT /store') return path.endsWith('.html') ? shop.submit(request, owner, path) : no(400, 'That is not a deck.');
     if (route === 'POST /unshare') return unpublish(owner, path);
     if (route === 'PUT /share') return path.endsWith('.html') ? publish(request, owner, path) : no(400, 'That is not a deck.');
     if (route === 'GET /file') return send(owner, path);
@@ -164,11 +173,11 @@ let keys; // the public keys are the same for every request, and jose refreshes 
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin');
-    const cors = { Vary: 'Origin', ...(APP.includes(origin) && { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, X-Mark, X-Session, X-Title', 'Access-Control-Max-Age': '86400' }) };
+    const cors = { Vary: 'Origin', ...(APP.includes(origin) && { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, X-Mark, X-Session, X-Title, X-About, X-Split', 'Access-Control-Max-Age': '86400' }) };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const auth = env.NEON_AUTH_BASE_URL.replace(/\/$/, '');
     keys ||= createRemoteJWKSet(new URL(auth + '/.well-known/jwks.json'));
-    const answer = await backup({ sql: neon(env.DATABASE_URL), keys, auth, bucket: env.DECKS, shared: env.SHARED, shareUrl: env.SHARE_URL, attempts: env.ATTEMPTS, later: p => ctx.waitUntil(p) })(request)
+    const answer = await backup({ sql: neon(env.DATABASE_URL), keys, auth, bucket: env.DECKS, shared: env.SHARED, shareUrl: env.SHARE_URL, keeper: env.STORE_KEEPER, attempts: env.ATTEMPTS, later: p => ctx.waitUntil(p) })(request)
       .catch(why => { console.error(JSON.stringify({ path: new URL(request.url).pathname, error: String(why) })); return no(500, 'The backup service had a problem.'); });
     const out = new Response(answer.body, answer);
     for (const [name, value] of Object.entries(cors)) out.headers.set(name, value);

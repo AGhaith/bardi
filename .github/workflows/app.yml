@@ -34,6 +34,7 @@ jobs:
       - run: node ui/sync.test.mjs
       - run: node ui/pack.test.mjs
       - run: node ui/code.test.mjs
+      - run: node ui/bundle.test.mjs
       - run: npm ci && npm test
         working-directory: app/backup
       - run: cargo test --release --locked

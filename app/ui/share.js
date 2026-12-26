@@ -4,7 +4,8 @@ import { pack } from './pack.js';
 
 const when = at => new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-export function startShare({ account, make, root, copy, invoke, play }) {
+export function startShare({ account, make, root, copy, invoke, play, offer }) {
+  let offered = null; // kept while the panel is redrawn, so nothing typed is lost
   let deck = null, links = null, busy = '', failed = '', owner = null;
   const h = text => make('h2', { textContent: text }), p = (text, className = '') => make('p', { textContent: text, className });
   const button = (textContent, onclick, className = '') => make('button', { textContent, onclick, className, disabled: !!busy });
@@ -88,6 +89,7 @@ export function startShare({ account, make, root, copy, invoke, play }) {
     else kids = [h('Share this deck'), p('Make a link and a code that open this deck in any browser. Anyone who has the link can watch it, but not edit it. Your notes are left out.'),
       button('Make a link', publish(deck), 'main'), problem()];
     if (user && !busy && others.length) kids.push(make('div', { className: 'foot' }, p('Your other shared decks'), make('ul', {}, ...others.map(l => make('li', {}, make('span', { textContent: l.path.slice(6) }), button('Stop sharing', stop(l.path)))))));
+    if (user) { if (offered?.path !== deck || offered.user !== user.id) offered = { path: deck, user: user.id, box: offer(deck) }; kids.push(offered.box); }
     root.replaceChildren(...kids);
   }
   return {

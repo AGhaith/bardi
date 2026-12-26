@@ -22,3 +22,19 @@ create table public.shares (
   primary key (owner, path)
 );
 alter table public.shares enable row level security;
+
+-- One row per deck in the store. `live` is what everybody sees, `waiting` what the keeper still has to approve:
+-- {object, title, about, author, slides}, where `object` names its two files in the bardi-shared bucket.
+create table public.store (
+  id text primary key,
+  owner uuid not null,
+  path text not null check (length(path) < 300),
+  live jsonb,
+  waiting jsonb,
+  declined text,
+  downloads integer not null default 0,
+  live_at timestamptz,
+  updated_at timestamptz not null default now(),
+  unique (owner, path)
+);
+alter table public.store enable row level security;

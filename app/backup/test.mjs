@@ -35,7 +35,7 @@ const app = backup({
   sql, auth: issuer + '/db/auth', keys: createLocalJWKSet({ keys: [{ ...await exportJWK(publicKey), kid: 'k', alg: 'EdDSA' }] }),
   bucket: { put: async (k, v) => store.set(k, v), get: async k => store.has(k) ? { body: store.get(k) } : null, delete: async k => [k].flat().forEach(x => store.delete(x)),
     list: async ({ prefix }) => ({ objects: [...store.keys()].filter(k => k.startsWith(prefix)).slice(0, 2).map(key => ({ key })) }) },
-  shareUrl: 'https://share.example', shared: { put: async (k, v, { customMetadata }) => out.set(k, { v, customMetadata }), delete: async k => [k].flat().forEach(x => out.delete(x)) },
+  keeper: '00000000-0000-4000-8000-00000000000c', shareUrl: 'https://share.example', shared: { put: async (k, v, { customMetadata }) => out.set(k, { v, customMetadata }), get: async k => out.has(k) ? { body: out.get(k).v } : null, delete: async k => [k].flat().forEach(x => out.delete(x)) },
   attempts: { limit: async () => ({ success: tries-- > 0 }) }, later: p => waiting.push(p),
 });
 const call = async (method, path, { token, body, headers = {} } = {}) => {
@@ -135,7 +135,7 @@ assert.ok(!html.includes('allow-same-origin') && page.headers.get('Content-Secur
 const inner = await visit(`/${id}/deck`), rules = inner.headers.get('Content-Security-Policy');
 assert.equal(inner.headers.get('Content-Encoding'), 'gzip');
 for (const rule of ['sandbox allow-scripts', "default-src 'none'", "form-action 'none'", "frame-ancestors 'self'"]) assert.ok(rules.includes(rule), rule);
-assert.ok(!/https?:|allow-same-origin|connect-src [^;]*\*/.test(rules), 'a shared deck cannot reach the network');
+assert.ok(!/https?:|allow-same-origin|connect-src [^;]*\*/.test(rules.replace(/frame-ancestors.*/, '')), 'a shared deck cannot reach the network');
 assert.equal((await visit(`/${id}/deck`, { 'Sec-Fetch-Dest': 'document' })).headers.get('Location'), `/${id}`);
 for (const path of ['/aaaaaaaaaa', '/aaaaaaaaaa/deck', '/x', `/${id}/../x`]) assert.equal((await visit(path)).status, 404, path);
 assert.equal((await visit('/' + id, {}, 'POST')).status, 405);
@@ -149,7 +149,69 @@ await call('POST', '/delete', { token: ann });
 assert.equal(out.size, 1, 'a deleted account takes its links with it, and nobody else\'s');
 await db.query(`update public.shares set size = 99999999`);
 assert.equal((await publish(bob, 'decks/c.html', zip('x'.repeat(5e6))))[0], 413);
+
+// the store: nothing is seen before the keeper approves it, and an update waits while the old version stays
+tries = 999;
+out.clear();
+const KIM = '00000000-0000-4000-8000-00000000000c', kim = await sign(KIM);
+await db.query('insert into neon_auth."user" values ($1)', [ANN]);
+const submit = (token, path, view, source, about = { title: ' My\ndeck ', about: 'x'.repeat(999), author: 'Ann', slides: 3 }, split = zip(view).length) => {
+  const body = new Uint8Array([...zip(view), ...zip(source)]);
+  return app(new Request(`https://backup.example/store?path=${encodeURIComponent(path)}`, { method: 'PUT', body, headers: { Authorization: `Bearer ${token}`, 'Content-Length': body.length, 'X-Split': split, 'X-About': encodeURIComponent(JSON.stringify(about)) } })).then(async r => { await Promise.all(waiting.splice(0)); return [r.status, await r.json()]; });
+};
+const read = file => new TextDecoder().decode(out.get(file).v.subarray(2)), listed = async () => (await call('GET', '/store'))[1], queue = async () => (await call('GET', '/store/mine', { token: kim }))[1].waiting;
+const decide = (token, body) => call('POST', '/store/decide', { token, body: JSON.stringify(body) });
+assert.equal((await submit('junk', 'decks/a.html', 'v1', 's1'))[0], 401);
+assert.equal((await submit(ann, 'decks/list.js', 'v1', 's1'))[0], 400);
+assert.equal((await submit(ann, 'decks/a.html', 'v1', 's1', { title: 'x', author: ' ' }))[0], 400);
+for (const split of [0, 3, 9999, 'x']) assert.equal((await submit(ann, 'decks/a.html', 'v1', 's1', undefined, split))[0], 400);
+assert.equal(out.size, 0);
+assert.equal((await submit(ann, 'decks/a.html', 'v1', 's1'))[0], 200);
+assert.deepEqual(await listed(), []);
+const [first] = await queue();
+assert.equal(first.title, 'My deck');
+assert.equal(first.about.length, 240);
+assert.equal((await call('GET', `/store/source?id=${first.id}`))[0], 404, 'not to be had before it is approved');
+const anns = (await call('GET', '/store/mine', { token: ann }))[1];
+assert.deepEqual([anns.keeper, anns.waiting, anns.own[0].waiting, anns.own[0].live], [false, [], true, false]);
+for (const token of [ann, bob]) assert.equal((await call('POST', '/store/read', { token, body: JSON.stringify({ object: first.object }) }))[0], 403);
+assert.equal((await call('POST', '/store/read', { token: kim, body: JSON.stringify({ object: first.object }) }))[0], 200);
+for (const token of [ann, bob]) assert.equal((await decide(token, { object: first.object, approve: true }))[0], 403);
+await submit(ann, 'decks/a.html', 'v2', 's2');
+assert.equal(out.size, 2, 'the upload it replaced is gone');
+assert.equal((await decide(kim, { object: first.object, approve: true }))[0], 409, 'not the one the keeper looked at');
+const [second] = await queue();
+assert.equal((await decide(kim, { object: second.object, approve: true }))[0], 200);
+const [deck] = await listed();
+assert.deepEqual([deck.view, deck.downloads, Object.keys(deck).includes('owner')], [`https://share.example/${second.object}`, 0, false]);
+assert.equal((await call('GET', `/store/source?id=${deck.id}`))[0], 200);
+assert.equal((await listed())[0].downloads, 1);
+assert.equal(read(`${deck.object}.source`), 's2');
+assert.equal((await visit(`/${deck.object}.source`)).status, 404, 'the source is not a page');
+await submit(ann, 'decks/a.html', 'v3', 's3');
+assert.equal((await listed())[0].object, deck.object);
+const [third] = await queue();
+assert.equal(third.update, true);
+await decide(kim, { object: third.object, approve: false, why: 'Too short' });
+assert.deepEqual([(await listed()).length, (await call('GET', '/store/mine', { token: ann }))[1].own[0].declined, out.size], [1, 'Too short', 2]);
+await submit(ann, 'decks/a.html', 'v4', 's4');
+await decide(kim, { object: (await queue())[0].object, approve: true });
+assert.equal(read((await listed())[0].object), 'v4');
+assert.equal(out.size, 2, 'the old version is gone');
+await decide(kim, { object: (await listed())[0].object, approve: false, why: 'Reported' });
+assert.deepEqual([await listed(), out.size], [[], 0], 'the keeper can take a deck down');
+await call('POST', '/store/withdraw?path=decks/a.html', { token: bob });
+assert.equal((await call('GET', '/store/mine', { token: ann }))[1].own.length, 1, 'nobody else can withdraw it');
+await submit(ann, 'decks/a.html', 'v5', 's5');
+await call('POST', '/store/withdraw?path=decks/a.html', { token: ann });
+assert.deepEqual([(await call('GET', '/store/mine', { token: ann }))[1].own, out.size], [[], 0]);
+for (let n = 0; n < 10; n++) assert.equal((await submit(ann, `decks/n${n}.html`, 'v', 's'))[0], 200);
+assert.equal((await submit(ann, 'decks/n10.html', 'v', 's'))[0], 413);
+await submit(bob, 'decks/b.html', 'v', 's');
+await call('POST', '/delete', { token: ann });
+assert.deepEqual([(await queue()).length, out.size], [1, 2], 'a deleted account takes its store decks with it');
 tries = 0;
+assert.equal((await submit(bob, 'decks/b.html', 'v', 's'))[0], 429);
 assert.equal((await publish(bob, 'decks/a.html', zip('x')))[0], 429);
 server.close();
 console.log('backup ok');
