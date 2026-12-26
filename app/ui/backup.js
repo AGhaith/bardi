@@ -10,7 +10,7 @@ const LIST = 'decks/list.js';
 const load = name => { try { return JSON.parse(localStorage.getItem(name)); } catch { return null; } };
 const keep = (name, value) => value ? localStorage.setItem(name, JSON.stringify(value)) : localStorage.removeItem(name);
 
-export function startBackup({ updates, invoke, listen, port, make, privacy, root, dot, onPulled }) {
+export function startBackup({ show, play, updates, invoke, listen, port, make, privacy, root, dot, onPulled }) {
   let service = load('service') || SERVICE, user = load('user'), running = null, message = '', apart = [], pass = null;
 
   // ---------- account ----------
@@ -47,7 +47,7 @@ export function startBackup({ updates, invoke, listen, port, make, privacy, root
   // Google's page opens in the browser, which then calls this app back on its own address (src/server.rs)
   let back = null;
   listen('signed-in', e => back?.(new URLSearchParams(e.payload)));
-  const google = async () => {
+  const google = async (page = show) => { // `page` shows the questions of a first sign-in
     google.stop();
     let on = true;
     const answer = new Promise((done, stop) => { back = done; google.stop = () => { on = false; back = null; stop(null); }; });
@@ -58,7 +58,7 @@ export function startBackup({ updates, invoke, listen, port, make, privacy, root
       const params = await answer;
       const found = await post('google/finish', { challenge, verifier: params.get('verifier') });
       // an older service does not say `joined`, and has nowhere to keep the answers
-      if (found.joined === false && !await join({ make, name: found.name, privacy, save: about => introduce(found, about) })) {
+      if (found.joined === false && !await join({ make, name: found.name, privacy, show: page, tick: () => play('change', 2), save: about => introduce(found, about) })) {
         fetch(service + '/sign-out', { method: 'POST', headers: { 'X-Session': found.session } }).catch(() => {});
         throw null; // cancelled
       }

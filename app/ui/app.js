@@ -307,7 +307,13 @@ label();
 const privacy = () => invoke('open_page', { url: 'https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md' });
 const update = startUpdate({ make, root: $('update'), tab: $('update-tab'), write, invoke, Channel, isBusy: () => busy, play });
 const updates = () => { play('tap'); show('update'); update.look(); };
-const account = startBackup({ updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
+// the desert covers the app; nothing behind it can be reached until it is gone
+const cover = (props, done = () => {}) => {
+  const behind = [document.querySelector('header'), document.querySelector('main')], was = document.activeElement;
+  behind.forEach(el => { el.inert = true; });
+  return welcome({ make, privacy, play, shown, ...props, done: () => { behind.forEach(el => { el.inert = false; }); if (was?.isConnected) was.focus(); done(); } });
+};
+const account = startBackup({ show: (...ask) => cover({ ask }), play, updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
 
 // ---------- sharing ----------
 // the deck makes its own single-file copy (portableHTML in kit.js), because only its page knows what it uses
@@ -335,8 +341,5 @@ const share = startShare({ account, make, root: $('share'), copy, invoke, play, 
 
 // ---------- the first launch ----------
 if (!localStorage.getItem('welcomed')) {
-  const behind = [document.querySelector('header'), document.querySelector('main')];
-  behind.forEach(el => { el.inert = true; });
-  welcome({ make, privacy, google: account.google, turnOn: account.turnOn, play, shown,
-    done: () => { localStorage.setItem('welcomed', '1'); behind.forEach(el => { el.inert = false; }); play('done'); } });
+  cover({ google: account.google, turnOn: account.turnOn }, () => { localStorage.setItem('welcomed', '1'); play('done'); });
 }

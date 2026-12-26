@@ -137,7 +137,7 @@ app/src/main.rs     Starts everything and opens the window.
 app/src/server.rs   serve.py again, in Rust, with the same four protections.
 app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates add new example decks and refresh the ones nobody changed (`.delivered` holds them as delivered). A deck the person edited, deleted or made is never touched.
 app/src/agents.rs   Runs Claude Code, Codex or the Antigravity CLI for the chat.
-app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), welcome.js (first launch; img/ holds the dune pictures behind it), backup.js (account and backup), sync.js, pack.js (makes uploads smaller), sound.js (made in code, no audio files).
+app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), welcome.js (first launch; img/ holds the dune pictures behind it), backup.js (account and backup), join.js (the questions after a first sign-in), date.js (the date field; use it wherever a date is asked), sync.js, pack.js (makes uploads smaller), sound.js (made in code, no audio files).
 app/tests/          Tests of the window's scripts.
 ```
 
