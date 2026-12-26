@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bardi-share",
+  "main": "share.js",
+  "compatibility_date": "2026-12-20",
+  "observability": { "enabled": true },
+  // no database, no accounts and no backups: this address runs other people's decks
+  "r2_buckets": [{ "binding": "SHARED", "bucket_name": "bardi-shared" }]
+}

@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="deck-version" content="1">
+<meta name="deck-version" content="5">
 <title>Building blocks</title>
-<script src="theme.js"></script>
-<link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="kit.css">
-<script src="kit.js" defer></script>
+<script src="../engine/theme.js"></script>
+<link rel="stylesheet" href="../engine/fonts/fonts.css">
+<link rel="stylesheet" href="../engine/theme.css">
+<link rel="stylesheet" href="../engine/kit.css">
+<script src="../engine/kit.js" defer></script>
 <style>
   /* deck-local styles only: anything reusable belongs in theme.css */
   .cover h1 { font-size: 168px; }
@@ -25,6 +25,29 @@
   .steps.bare div { border: 0; padding: 0; }
   .keys td:first-child { color: var(--accent); }
   .keys td:last-child { font-family: var(--body); font-size: 26px; }
+  /* the same day twice: circles that become one bar, see data-morph */
+  .day { position: relative; display: flex; }
+  .day div { position: relative; flex: none; display: grid; justify-items: center; align-content: center; }
+  .day i { position: absolute; background: var(--c); }
+  .day b, .day span { position: relative; text-align: center; }
+  .day b { font: 800 72px/1 var(--display); color: var(--on-c); }
+  .day span { font-size: 32px; }
+  .day .sleep { --c: #35546b; --on-c: #fff; } .day .work { --c: #1f6b5f; --on-c: #fff; } .day .travel { --c: #a8432c; --on-c: #fff; } .day .free { --c: var(--accent-fill); --on-c: var(--on-accent); }
+  .day.apart { justify-content: space-between; align-items: center; height: 560px; }
+  .day.apart div { width: calc(var(--d) * 1px); height: calc(var(--d) * 1px); }
+  .day.apart i { inset: 0; border-radius: 50%; }
+  .day.apart span { position: absolute; top: calc(100% + 20px); left: 50%; width: 300px; margin-left: -150px; }
+  .day.line { height: 400px; }
+  .day.line div { width: calc(var(--h) / 24 * 100%); height: 260px; }
+  .day.line i { inset: 0 4px 0 0; border-radius: 14px; }
+  .day.line > :not(.free) { --c: var(--bg-2); --on-c: var(--muted); }
+  .day.line b { font-size: 56px; }
+  .day.line .free b { font-size: 120px; }
+  .day.line span { position: absolute; top: calc(100% + 20px); left: 0; width: 100%; }
+  .inside canvas { position: absolute; inset: 0; }
+  .inside .wrap { position: relative; }
+  .inside .lead { max-width: 19ch; }
+  .inside h2 { font-size: 104px; }
 </style>
 </head>
 <body>
@@ -116,6 +139,8 @@
           <tr style="--i:4"><td>A</td><td>Replay the animations on this slide</td></tr>
           <tr style="--i:5"><td>Ctrl+Z</td><td>Undo, up to 200 steps</td></tr>
           <tr style="--i:6"><td>D</td><td>Switch between light and dark</td></tr>
+          <tr style="--i:7"><td>S</td><td>Presenter view: your notes, the next slide and a timer</td></tr>
+          <tr style="--i:8"><td>L H I</td><td>While presenting: laser pointer, spotlight, pen</td></tr>
         </tbody>
       </table>
     </div>
@@ -141,7 +166,66 @@
   </div>
 </section>
 
-<section class="slide" aria-label="Slide 7: Now make yours">
+<section class="slide inside" aria-label="Slide 7: Real 3D">
+  <canvas data-scene="key" width="1920" height="1080" aria-label="A keyboard key comes apart in mid-air: cap, stem, spring and housing. Then it closes and gets pressed."></canvas>
+  <div class="wrap">
+    <h2 data-a>One key press,<br><span class="hl">four parts</span></h2>
+    <p class="lead" data-a style="--i:3">A real 3D scene, for things that are easier to understand from more than one side.</p>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 8: Where 24 hours go">
+  <div class="wrap">
+    <h2 data-a data-morph="title">Where 24 hours go</h2>
+    <div class="day apart">
+      <div class="sleep" style="--h:8;--d:420"><i data-morph="sleep"></i><b data-morph="sleep-h">8 h</b><span data-morph="sleep-name">Sleep</span></div>
+      <div class="work" style="--h:8;--d:420"><i data-morph="work"></i><b data-morph="work-h">8 h</b><span data-morph="work-name">Work</span></div>
+      <div class="travel" style="--h:2;--d:210"><i data-morph="travel"></i><b data-morph="travel-h">2 h</b><span data-morph="travel-name">Travel</span></div>
+      <div class="free" style="--h:6;--d:364"><i data-morph="free"></i><b data-morph="free-h">6 h</b><span data-morph="free-name">Yours</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 9: Six of them are yours">
+  <div class="wrap">
+    <h2 data-a data-morph="title">Six of them are yours</h2>
+    <div class="day line">
+      <div class="sleep" style="--h:8"><i data-morph="sleep"></i><b data-morph="sleep-h">8 h</b><span data-morph="sleep-name">Sleep</span></div>
+      <div class="work" style="--h:8"><i data-morph="work"></i><b data-morph="work-h">8 h</b><span data-morph="work-name">Work</span></div>
+      <div class="travel" style="--h:2"><i data-morph="travel"></i><b data-morph="travel-h">2 h</b><span data-morph="travel-name">Travel</span></div>
+      <div class="free" style="--h:6"><i data-morph="free"></i><b data-morph="free-h">6 h</b><span data-morph="free-name">Yours</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 10: The same jump on the Moon">
+  <div class="wrap">
+    <h2 data-a>The same jump on the Moon is six times higher</h2>
+    <ul class="bars" style="--max:3.03">
+      <li class="hit" style="--v:3.03;--i:0"><span>Moon</span><i></i><b>3.0 m</b></li>
+      <li style="--v:1.32;--i:1"><span>Mars</span><i></i><b>1.3 m</b></li>
+      <li style="--v:0.50;--i:2"><span>Earth</span><i></i><b>0.5 m</b></li>
+      <li style="--v:0.20;--i:3"><span>Jupiter</span><i></i><b>0.2 m</b></li>
+    </ul>
+    <p class="source" data-a style="--i:12">A jump that reaches 0.5 m on Earth, with the same push</p>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 11: Vienna’s longest day">
+  <div class="wrap">
+    <h2 data-a>Vienna’s longest day has almost twice the light</h2>
+    <figure class="trend" role="img" aria-label="Hours of daylight in Vienna over a year, from 8 h 20 min in December to 16 h 05 min in June.">
+      <i style="--y:33.3">12 h</i>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0.0 53.2 L1.4 52.7 L2.7 52.1 L4.1 51.2 L5.5 50.3 L6.8 49.2 L8.2 48.0 L9.6 46.7 L11.0 45.3 L12.3 43.8 L13.7 42.3 L15.1 40.8 L16.4 39.2 L17.8 37.5 L19.2 35.9 L20.5 34.2 L21.9 32.6 L23.3 30.9 L24.7 29.2 L26.0 27.6 L27.4 25.9 L28.8 24.3 L30.1 22.7 L31.5 21.2 L32.9 19.7 L34.2 18.2 L35.6 16.9 L37.0 15.6 L38.4 14.4 L39.7 13.4 L41.1 12.5 L42.5 11.8 L43.8 11.2 L45.2 10.9 L46.6 10.7 L47.9 10.7 L49.3 11.0 L50.7 11.4 L52.1 12.0 L53.4 12.7 L54.8 13.7 L56.2 14.7 L57.5 15.9 L58.9 17.2 L60.3 18.6 L61.6 20.1 L63.0 21.6 L64.4 23.1 L65.8 24.8 L67.1 26.4 L68.5 28.0 L69.9 29.7 L71.2 31.4 L72.6 33.0 L74.0 34.7 L75.3 36.4 L76.7 38.0 L78.1 39.6 L79.5 41.2 L80.8 42.7 L82.2 44.2 L83.6 45.7 L84.9 47.0 L86.3 48.3 L87.7 49.5 L89.0 50.6 L90.4 51.5 L91.8 52.3 L93.2 52.9 L94.5 53.3 L95.9 53.6 L97.3 53.7 L98.6 53.6 L100.0 53.3"/></svg>
+      <b class="hit" style="--x:47.1;--y:10.7">16 h 05 min</b>
+      <b class="below" style="--x:97.0;--y:53.7">8 h 20 min</b>
+      <span style="--x:4">Jan</span><span style="--x:47.1">Jun</span><span style="--x:97.0">Dec</span>
+    </figure>
+    <p class="source" data-a style="--i:12">Sunrise to sunset, calculated for 48.2° north</p>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 12: Now make yours">
   <div class="wrap">
     <h2 data-a>Now make yours</h2>
     <ul class="recap">
@@ -153,9 +237,61 @@
 </section>
 
   <div class="brand" aria-hidden="true">Bardi</div>
-  <div class="counter" aria-live="polite"><b id="cur">01</b> / <span id="tot">07</span></div>
+  <div class="counter" aria-live="polite"><b id="cur">01</b> / <span id="tot">12</span></div>
   <div class="progress" id="bar"></div>
 </div>
-<script src="deck.js"></script>
+<script src="../engine/deck.js"></script>
+<script src="../engine/three.js"></script>
+<script src="../engine/scene.js"></script>
+<script>
+  scene3d('key', ({ THREE, scene, camera }) => {
+    const mat = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: .45, ...more });
+    const add = (geometry, material, parent) => { const m = new THREE.Mesh(geometry, material); parent.add(m); return m; };
+    const key = new THREE.Group(), cap = new THREE.Group(), stem = new THREE.Group(), base = new THREE.Group();
+    key.position.x = 2.1;
+    key.add(cap, stem, base);
+    scene.add(key);
+
+    // cap: a rounded block, narrower at the top
+    const shape = new THREE.RoundedBoxGeometry(2.3, 1.05, 2.3, 5, .2), p = shape.attributes.position;
+    for (let k = 0; k < p.count; k++) { const s = 1 - Math.max(0, p.getY(k) + .5) * .2; p.setXYZ(k, p.getX(k) * s, p.getY(k), p.getZ(k) * s); }
+    shape.computeVertexNormals();
+    add(shape, mat('#e0a03c', { roughness: .5 }), cap);
+
+    // stem: a cross on a slider
+    const red = mat('#c2402a');
+    add(new THREE.BoxGeometry(.62, .5, .16), red, stem).position.y = .5;
+    add(new THREE.BoxGeometry(.16, .5, .62), red, stem).position.y = .5;
+    add(new THREE.RoundedBoxGeometry(1.1, .5, 1.1, 3, .08), red, stem);
+
+    // spring: one tube, squashed with scale instead of being rebuilt
+    const coil = new THREE.CatmullRomCurve3(Array.from({ length: 91 }, (_, k) => new THREE.Vector3(Math.cos(k * .42) * .36, k / 90, Math.sin(k * .42) * .36)));
+    const spring = add(new THREE.TubeGeometry(coil, 260, .045, 8), mat('#d8d6cc', { metalness: 1, roughness: .25 }), key);
+
+    // housing: four walls and a floor
+    const dark = mat('#3a3a36', { roughness: .6 });
+    add(new THREE.RoundedBoxGeometry(2, .18, 2, 3, .06), dark, base).position.y = -.5;
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) add(new THREE.RoundedBoxGeometry(x ? .16 : 2, 1, z ? .16 : 2, 3, .06), dark, base).position.set(x * .92, 0, z * .92);
+
+    const sun = new THREE.DirectionalLight('#fff1d6', 1.9);
+    sun.position.set(4, 7, 5);
+    scene.add(sun);
+
+    const ease = (t, from, to) => { const k = Math.min(1, Math.max(0, (t - from) / (to - from))); return k * k * (3 - 2 * k); };
+    return t => {
+      // apart by second 3, held, together by 9, then one press every 1.6 seconds
+      const apart = ease(t, .6, 3) - ease(t, 7, 9), press = t > 9.4 ? Math.max(0, Math.sin((t - 9.4) * Math.PI / .8)) ** 3 * .28 : 0;
+      cap.position.y = 1.15 + apart * 1.75 - press;
+      stem.position.y = .3 + apart * .95 - press;
+      base.position.y = -.2 - apart * 1.5;
+      const top = stem.position.y - .25, floor = base.position.y - .42 + apart * .55;
+      spring.position.y = floor;
+      spring.scale.y = top - floor - apart * .25;
+      key.rotation.y = .65 + t * .22;
+      camera.position.set(0, 3.4 + Math.sin(t * .3) * .3, 11.5);
+      camera.lookAt(0, .35, 0);
+    };
+  }, { still: 5 });
+</script>
 </body>
 </html>

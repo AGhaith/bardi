@@ -1,0 +1,44 @@
+# Privacy
+
+Bardi does not need your data. It has no ads and no tracking. Nobody sells your data or uses it to train AI.
+
+## As a guest
+
+Your decks, settings and chat history stay on your computer. Bardi does not send them to us.
+
+## If you sign in
+
+Signing in is optional, and works with Google only. We never see your Google password. We keep:
+
+- your name, your email address, the link to your Google profile picture, and what Google sends to confirm it is you
+- when you signed in, with the network address and browser details the sign-in service records
+
+**Backup is off until you turn it on.** When it is on, Bardi copies your decks, their pictures and the deck list to our server, up to 100 MB. Large pictures are made smaller in that copy. The files on your computer are not changed.
+
+The copies are private to your account. They are not end-to-end encrypted, which means the person who runs the server could technically open them. We do not, unless you ask for help with one.
+
+Accounts are stored with [Neon](https://neon.com/privacy-policy) in Frankfurt. Files are stored with [Cloudflare](https://www.cloudflare.com/privacypolicy/). Cloudflare also sees your network address when the app talks to our server.
+
+## Updates
+
+The desktop app asks GitHub for the newest version when it starts and every six hours. GitHub sees your network address and nothing about you or your decks.
+
+## If you share a deck
+
+Sharing puts a copy of that one deck on our server, without your notes. Anyone who has the link can open it, so do not share private material. Your name and email are not shown. **Stop sharing** deletes the copy and turns the link off. People who watch a deck do not need an account. Cloudflare sees their network address, as with any website.
+
+## If you put a deck in the store
+
+The deck, its pictures, its title and the name you typed become public once they are approved. Speaker notes are left out, and your email is not shown. Anyone may use and change the deck without crediting you. You can take it out of the store, but not out of the hands of people who already added it. Deleting your account removes your decks from the store.
+
+## If you chat
+
+Your messages go to the assistant you chose: Claude, Codex or Antigravity. It can also read the decks in your Bardi folder. Its maker's own privacy terms apply. We never see your chats.
+
+## Delete everything
+
+Open **Account** in the app and choose **Delete my account and backup**. This removes your account and every file in your backup and every shared deck straight away. Neon can keep short-lived recovery copies of the database for a few hours or days. The decks on your computer stay.
+
+## Questions
+
+Open an [issue](https://github.com/AGhaith/bardi/issues). It is public, so do not include anything private.

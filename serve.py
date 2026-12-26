@@ -21,8 +21,7 @@ HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 SAVING = threading.Lock()
 
 
-def etag(path):
-    stat = path.stat()
+def etag(stat):
     return f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
 
 
@@ -35,14 +34,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         target = (ROOT / unquote(urlparse(self.path).path).lstrip("/")).resolve()
         return target if target.parent == DECKS and target.suffix == ".html" and target.is_file() else None
 
-    def do_HEAD(self):
-        # the editor asks which version of its deck it has open, and names it again when it saves
+    def do_GET(self):
+        # a deck comes with its version, which the editor names again when it saves
         target = self.deck()
         if not target:
-            return super().do_HEAD()
+            return super().do_GET()
+        with target.open("rb") as file:
+            version = etag(os.fstat(file.fileno()))  # of the file being sent, even if it is replaced meanwhile
+            body = file.read()
         self.send_response(200)
-        self.send_header("ETag", etag(target))
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("ETag", version)
         self.end_headers()
+        self.wfile.write(body)
 
     def end_headers(self):
         # always serve the latest saved version
@@ -61,13 +66,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         with SAVING:
             # an agent or another tab changed the file since this tab loaded it: keep that version
-            if self.headers.get("If-Match") != etag(target):
+            if self.headers.get("If-Match") != etag(target.stat()):
                 self.send_error(412, "The deck changed outside this tab")
                 return
             tmp = target.with_suffix(".html.tmp")
             tmp.write_bytes(body)
             os.replace(tmp, target)  # all or nothing: a crash never leaves half a file
-            version = etag(target)
+            version = etag(target.stat())
         self.send_response(204)
         self.send_header("ETag", version)
         self.end_headers()

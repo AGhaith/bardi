@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/bardi-on-dark.svg">
-    <img src="docs/bardi-on-light.svg" alt="Bardi" width="320">
+    <source media="(prefers-color-scheme: dark)" srcset="engine/bardi-on-dark.svg">
+    <img src="engine/bardi-on-light.svg" alt="Bardi" width="320">
   </picture>
 </p>
 
@@ -12,15 +12,15 @@
 <p align="center">
   <a href="https://aghaith.github.io/bardi/decks/welcome.html">
     <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="docs/social.png">
-      <img src="docs/demo.gif" alt="Two slides from the Welcome deck. Wind-blown sand builds the word Bardi, then one line draws 5,000 years of the page, from papyrus to a chat prompt." width="720">
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/social.jpg">
+      <img src="docs/img/demo.webp" alt="Two slides from the Welcome deck. Wind lifts sand off the dunes and it forms the word Bardi. Then the Moon passes in front of the Sun, seen from space and from the ground." width="720">
     </picture>
   </a>
 </p>
 
-Bardi is a repo you clone and hand to an agent such as Claude Code, Codex or Antigravity. The agent reads [AGENTS.md](AGENTS.md), which explains how decks are built, and writes yours as plain HTML. You present it in the browser and fix the details by hand in the built-in editor.
+Bardi is a repo you clone and hand to an agent such as Claude Code, Codex or Antigravity. The agent reads [AGENTS.md](AGENTS.md), which explains how decks are built, and the [Bardi skill](bardi.md), which teaches it to plan, animate and polish. It writes your deck as plain HTML. You present it in the browser and fix the details by hand in the built-in editor.
 
-Slides are real web pages, so anything a browser can animate, a slide can: diagrams that draw themselves, numbers that count up, a solar eclipse that plays out behind your heading. Open the [**Welcome** deck](https://aghaith.github.io/bardi/decks/welcome.html) to see nine examples, most with the kind of prompt you would use to ask for it.
+Slides are real web pages, so anything a browser can animate, a slide can: diagrams that draw themselves, numbers that count up, a solar eclipse that plays out behind your heading. Open the [**Welcome** deck](https://aghaith.github.io/bardi/decks/welcome.html) to see eight slides, from one typed sentence to a deck you edit by hand. [**It’s only a dot**](https://aghaith.github.io/bardi/decks/dot.html) shows how far flat 2D shapes go with HTML and CSS alone.
 
 *Bardi* (بردي) is Arabic for papyrus.
 
@@ -49,8 +49,8 @@ On Windows, double-click `start.bat` instead.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/editor-dark.jpg">
-    <img src="docs/editor-light.jpg" alt="The Bardi editor: tools on the left, the current slide in the middle, all slides in a strip below" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/editor-dark.jpg">
+    <img src="docs/img/editor-light.jpg" alt="The Bardi editor: tools on the left, the current slide in the middle, all slides in a strip below" width="860">
   </picture>
 </p>
 
@@ -62,20 +62,41 @@ A deck opens in edit mode. Click to select, drag to move, double-click to change
 | `←` `→` | Previous or next slide |
 | `D` | Switch between light and dark |
 | `O` | See and reorder all slides |
+| `S` | Open the presenter view in a second window |
+| `L` | Laser pointer, while presenting |
+| `H` | Spotlight, while presenting. Scroll to resize it |
+| `I` | Pen (ink), while presenting. Drawings clear when the slide changes |
+| `Esc` | Put the laser, spotlight or pen away, then leave full screen |
 | `T` | Add a text box |
 | `A` | Replay the slide's animations |
 | `Ctrl+Z` | Undo |
 | `M` | Back to the menu |
 
-**Export HTML** in the sidebar gives you one file to send. It opens in any browser, offline, without Bardi.
+**Notes and presenter view.** Type what you want to say in the **Notes** field under each slide. Press `S` to open the presenter view: the current and next slide, your notes, a timer and the clock. Put it on your laptop screen, the deck on the projector, and move through the slides from either window. If nothing opens, allow pop-ups for the page. The presenter view and the pointing tools need the deck opened through `serve.py` or a website, not as a file.
+
+**Export HTML** in the sidebar gives you one file to send. It opens in any browser, offline, without Bardi. Your notes are left out of it. They are still in the deck file, so anyone who has that file, or your website, can read them.
 
 > [!IMPORTANT]
 > If your agent changes a deck you have open, reload the tab to see it. Until you do, the editor refuses to save, so your tab cannot overwrite the agent's work.
+
+## Desktop app
+
+There is also a small app for Mac and Windows, in [`app/`](app/), with your decks, the editor and a chat in one window. Ask for a deck or a change, and watch it appear on the slide.
+
+- **Chat** uses the agent you already have: Claude Code, Codex or the Antigravity CLI. Pick the agent and model under the message box. You sign in to it yourself, and Bardi never sees your password. Usage counts towards your own plan.
+- **Sounds** mark each change and the finish, so you can look away while the agent works. The speaker button turns them off.
+- **No account needed.** Use it as a guest and everything Bardi saves stays on your computer. Sign in with Google only if you want a copy of your decks on our server, up to 100 MB. Backup is off until you turn it on, and you can delete it all from the app. See the [privacy notes](docs/PRIVACY.md).
+- Your decks are ordinary files in the `Bardi` folder in your home folder.
+
+There is no download yet. [Build it yourself](docs/ARCHITECTURE.md#the-desktop-app).
 
 ## Good to know
 
 - Slides are built for laptops and projectors. There is no phone layout: a phone shows the whole slide, small, and you tap to move on.
 - The server only listens on your own computer.
+- **Share a deck** from the desktop app: open it, press **Share**, and send the link or show the round code. It opens in any browser, phones too.
+- **The deck store** in the desktop app has decks other people made. Add one to yours, or use it as a reference. To offer your own, open it and press **Share**.
+- **Open decks only from people you trust.** A deck is a web page and can run code. The desktop app stops decks from sending anything to the internet, but one could still change your other decks.
 - To put your decks online, host the repo on any static site, such as GitHub Pages. Visitors get them ready to watch, and their edits stay in their own browser.
 - Your decks live in `decks/`. If they are private, keep them in a private copy of this repo.
 
@@ -85,4 +106,4 @@ Editor improvements, tooling, translations and example decks are welcome. Start 
 
 ## License
 
-[MIT](LICENSE). The bundled fonts, Bricolage Grotesque and JetBrains Mono, use the [SIL Open Font License](decks/fonts/OFL.txt).
+[MIT](LICENSE). The bundled fonts, Archivo, Bricolage Grotesque, JetBrains Mono and Newsreader, use the [SIL Open Font License](engine/fonts/OFL.txt). The Earth and Moon maps in the Welcome deck are made from images by NASA Earth Observatory and NASA's Scientific Visualization Studio.

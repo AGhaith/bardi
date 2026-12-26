@@ -1,0 +1,121 @@
+// Fit the fixed slide stage into the window, or the area reserved by the editor.
+function fitStage() {
+  const [x, y, w, h] = window.stageArea?.() || [0, 0, innerWidth, innerHeight];
+  const k = Math.min(w / 1920, h / 1080);
+  const style = document.documentElement.style;
+  style.setProperty('--stage-k', k);
+  style.setProperty('--stage-x', x + (w - 1920 * k) / 2 + 'px');
+  style.setProperty('--stage-y', y + (h - 1080 * k) / 2 + 'px');
+}
+window.fitStage = fitStage;
+fitStage();
+addEventListener('resize', fitStage);
+
+// Slide navigation shared by every deck. Expects #cur, #tot, #bar and #aurora in the page.
+// slides are looked up on every call: the edit toolkit can add, reorder and delete them
+const all = () => [...document.querySelectorAll('.slide')];
+const cur = document.getElementById('cur');
+const bar = document.getElementById('bar');
+const aurora = document.getElementById('aurora');
+const pad = n => String(n).padStart(2, '0');
+let i = 0;
+
+// Two things with the same data-morph name on the old and the new slide become one that moves, grows and recolours.
+// Only Web Animations are used, so nothing is left in the page for the editor to save.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function takeMorph(from, to) {
+  if (!from || from === to || !from.classList.contains('is-active') || still.matches) return;
+  if (document.body.classList.contains('kit-edit') || document.documentElement.classList.contains('kit-embed')) return;
+  const look = el => {
+    const { fontSize, textAlign, color, backgroundColor, borderRadius } = getComputedStyle(el);
+    return { el, box: el.getBoundingClientRect(), size: parseFloat(fontSize), textAlign, color, backgroundColor, radius: parseFloat(borderRadius) || 0, round: borderRadius.includes('%') };
+  };
+  const old = new Map([...from.querySelectorAll('[data-morph]')].map(el => [el.dataset.morph, look(el)]));
+  const pairs = [...to.querySelectorAll('[data-morph]')].filter(el => old.has(el.dataset.morph)).map(el => [old.get(el.dataset.morph), el]);
+  if (!pairs.length) return;
+  return () => {
+    const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-k')) || 1;
+    const time = { duration: 850, easing: 'cubic-bezier(.6, 0, .1, 1)' };
+    // the new slide is there at once; what is new on it fades in around the moving things
+    to.animate({ opacity: [1, 1], transform: ['none', 'none'] }, 900);
+    const arrive = box => [...box.children].forEach(el => {
+      if (pairs.some(([, m]) => m === el)) return;
+      if (el.querySelector('[data-morph]')) return arrive(el);
+      if (getComputedStyle(el).animationName === 'none') el.animate({ opacity: [0, 1] }, { duration: 450, delay: 350, fill: 'backwards' });
+    });
+    arrive(to);
+    for (const [a, el] of pairs) {
+      a.el.animate({ opacity: [0, 0] }, 900);
+      // its own entrance would fight with the move
+      for (const own of el.getAnimations()) if (own.effect.getComputedTiming().endTime !== Infinity) own.finish();
+      const b = look(el), style = getComputedStyle(el), own = style.transform === 'none' ? '' : style.transform;
+      const text = el.textContent.trim() !== '', s = a.size / b.size;
+      const sx = text ? s : a.box.width / b.box.width, sy = text ? s : a.box.height / b.box.height;
+      const start = (x, y) => `translate(${x}px, ${y}px) scale(${sx}, ${sy}) ${own}`;
+      // text keeps its proportions and stays on its own edge; anything else stretches from its centre
+      const side = !text || b.textAlign === 'center' ? .5 : ['right', 'end'].includes(b.textAlign) ? 1 : 0;
+      const probe = el.animate({ transform: [start(0, 0), start(0, 0)] }, 1000), p = el.getBoundingClientRect();
+      probe.cancel();
+      const unit = k * (parseFloat(style.scale) || 1);
+      const x = (a.box.left + a.box.width * side - p.left - p.width * side) / unit, y = (a.box.top + a.box.height / 2 - p.top - p.height / 2) / unit;
+      const frames = [{ transform: start(x, y), color: a.color, backgroundColor: a.backgroundColor, opacity: 1 }, { transform: start(0, 0).replace(/scale\([^)]*\)/, 'scale(1, 1)'), color: b.color, backgroundColor: b.backgroundColor, opacity: 1 }];
+      // corners are stretched with the shape, so they start at the radius that looks right after stretching
+      const corner = look => look.round ? Math.min(look.box.width, look.box.height) / k / 2 : look.radius;
+      if (!text && corner(a) + corner(b)) { frames[0].borderRadius = `${corner(a) / sx}px / ${corner(a) / sy}px`; frames[1].borderRadius = `${corner(b)}px`; }
+      el.animate(frames, time);
+    }
+  };
+}
+
+function show(n) {
+  const slides = all(), morph = takeMorph(slides[i], slides[Math.max(0, Math.min(slides.length - 1, n))]);
+  i = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, k) => {
+    s.classList.toggle('is-active', k === i);
+    s.classList.toggle('is-past', k < i);
+    s.setAttribute('aria-hidden', k !== i);
+    s.querySelectorAll('svg').forEach(g => k === i ? g.unpauseAnimations() : g.pauseAnimations()); // SMIL packets only run on the shown slide
+  });
+  slides[i].scrollTop = 0;
+  morph?.();
+  cur.textContent = pad(i + 1);
+  document.getElementById('tot').textContent = pad(slides.length);
+  bar.style.width = ((i + 1) / slides.length * 100) + '%';
+  aurora.style.transform = `translate(${-i * 3}vw, ${i % 2 ? 4 : -4}vh) rotate(${i * 6}deg)`;
+  history.replaceState(history.state, '', '#' + (i + 1)); // keep the toolkit's Back-to-menu marker
+}
+
+document.addEventListener('keydown', e => {
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) show(i + 1);
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) show(i - 1);
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(all().length - 1);
+  else return;
+  e.preventDefault();
+});
+
+// phones and tablets have no arrow keys: swipe, or tap to go on and tap the left quarter to go back
+let down = null;
+addEventListener('pointerdown', e => { down = e; });
+addEventListener('pointerup', e => {
+  if (e.pointerType !== 'touch' || !down || document.body.classList.contains('kit-edit')) return;
+  const x = e.clientX - down.clientX, y = e.clientY - down.clientY;
+  if (Math.abs(x) > 40 && Math.abs(x) > 2 * Math.abs(y)) return show(i + (x < 0 ? 1 : -1));
+  if (Math.hypot(x, y) > 12 || e.target.closest?.('a, button, .kit-bar, .kit-overview')) return;
+  show(i + (e.clientX < innerWidth / 4 ? -1 : 1));
+});
+
+show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+
+// long code lines shrink to fit their panel instead of being cut off
+function fitCode() {
+  document.querySelectorAll('.stage > .slide pre').forEach(p => {
+    p.style.fontSize = '';
+    if (p.scrollWidth > p.clientWidth + 1) {
+      const size = parseFloat(getComputedStyle(p).fontSize);
+      p.style.fontSize = Math.max(10, size * p.clientWidth / p.scrollWidth * 0.98).toFixed(1) + 'px';
+    }
+  });
+}
+document.fonts.ready.then(fitCode);
+addEventListener('resize', fitCode);
