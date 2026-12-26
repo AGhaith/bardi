@@ -87,9 +87,13 @@
       letGo();
       return window.refreshThumb?.(list[0].closest('.slide'));
     }
-    list.forEach(c => draw(c, (c.getAnimations()[0]?.currentTime || 0) / 1000, scale));
+    const times = [...list].map(c => (c.getAnimations()[0]?.currentTime || 0) / 1000);
+    // once everything has arrived, what is left moves slowly: 30 pictures a second look the same and cost half
+    const settled = times.every((t, k) => t > (scenes.get(list[k].dataset.scene)?.still ?? Infinity));
+    if (settled && now - last < 30) return void (frame = requestAnimationFrame(tick));
+    list.forEach((c, k) => draw(c, times[k], scale));
     // a slow graphics card gets fewer pixels instead of fewer frames
-    slow = now - last > 24 && now - last < 200 ? slow + 1 : Math.max(0, slow - 1);
+    slow = now - last > (settled ? 40 : 24) && now - last < 200 ? slow + 1 : Math.max(0, slow - 1);
     last = now;
     if (slow > 20 && scale > .5) { scale -= .125; slow = 0; }
     frame = requestAnimationFrame(tick);

@@ -4,7 +4,7 @@ import { dateField } from './date.js';
 const YOUNGEST = 7;
 
 /** `show(title, form)` puts it on screen and returns how to take it away. Resolves true once `save` accepts the answers, false when the person cancels. */
-export function join({ make, name, privacy, save, show, tick }) {
+export function join({ make, name, privacy, save, show, tick, leave: out = 'Cancel sign-in' }) {
   const day = new Date();
   day.setFullYear(day.getFullYear() - YOUNGEST);
   const latest = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(n => String(n).padStart(2, '0')).join('-');
@@ -16,7 +16,7 @@ export function join({ make, name, privacy, save, show, tick }) {
     if (!props.min) input.setAttribute('aria-describedby', `join-${props.name}-hint`);
     return make('div', {}, title, input, make('p', { textContent: hint, id: `join-${props.name}-hint` }));
   };
-  const ok = make('button', { className: 'main big', textContent: 'Continue' }), no = make('button', { type: 'button', textContent: 'Cancel sign-in', onclick: () => end(false) });
+  const ok = make('button', { className: 'main big', textContent: 'Continue' }), no = make('button', { type: 'button', textContent: out, onclick: () => end(false) });
   const form = make('form', { className: 'join' },
     field('Full name', '', { name: 'name', value: name, maxLength: 80, autocomplete: 'name' }),
     field('Username', '3 to 20 letters, numbers or underscores.', { name: 'username', pattern: '[A-Za-z0-9_]{3,20}', title: '3 to 20 letters, numbers or underscores', maxLength: 20, autocomplete: 'username', autocapitalize: 'off', spellcheck: false }),
