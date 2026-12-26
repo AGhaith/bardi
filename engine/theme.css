@@ -93,13 +93,13 @@
 
   /* drifting glow; the whole field also shifts per slide (see show()) */
   .aurora { position: fixed; inset: -20%; pointer-events: none; transition: transform 1.6s var(--ease-io); }
-  .aurora i { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; will-change: transform; }
+  .aurora i { position: absolute; width: 17.5vmax; height: 17.5vmax; margin: 26.25vmax; border-radius: 50%; transform: scale(4); will-change: transform; } /* painted small and stretched: nobody can tell with a glow, and it takes a sixteenth of the memory */
   .aurora i:nth-child(1) { left: 45%; top: -15%; background: radial-gradient(circle, var(--glow-1) 0%, transparent 62%); animation: driftA 24s ease-in-out infinite alternate; }
   .aurora i:nth-child(2) { left: -10%; top: 35%; background: radial-gradient(circle, var(--glow-2) 0%, transparent 60%); animation: driftB 30s ease-in-out infinite alternate; }
   .aurora i:nth-child(3) { left: 30%; top: 55%; background: radial-gradient(circle, var(--glow-3) 0%, transparent 65%); animation: driftC 36s ease-in-out infinite alternate; }
-  @keyframes driftA { to { transform: translate(-22vw, 16vh) scale(1.25); } }
-  @keyframes driftB { to { transform: translate(26vw, -12vh) scale(.8); } }
-  @keyframes driftC { to { transform: translate(-14vw, -24vh) scale(1.15); } }
+  @keyframes driftA { to { transform: translate(-22vw, 16vh) scale(5); } }
+  @keyframes driftB { to { transform: translate(26vw, -12vh) scale(3.2); } }
+  @keyframes driftC { to { transform: translate(-14vw, -24vh) scale(4.6); } }
 
   html { touch-action: pan-y pinch-zoom; } /* a sideways swipe belongs to deck.js */
   .stage {

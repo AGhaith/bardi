@@ -640,7 +640,7 @@
       if (grid.children[k] !== tile) grid.insertBefore(tile, grid.children[k] || null);
     });
     old.forEach(t => t.remove());
-    requestAnimationFrame(() => grid.querySelectorAll('.kit-thumb').forEach(t => { t.firstElementChild.style.transform = `scale(${t.clientWidth / 1920})`; }));
+    requestAnimationFrame(() => grid.querySelectorAll('.kit-thumb').forEach(t => { t.firstElementChild.style.zoom = t.clientWidth / 1920; }));
   };
   const buildOverview = () => {
     const edit = mode === 'edit';

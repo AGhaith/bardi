@@ -33,7 +33,7 @@
     img.decode().then(() => createImageBitmap(img, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(bitmap => {
       map.image = bitmap;
       map.needsUpdate = true;
-      gl.initTexture(map); // now, not when the thing wearing it first comes into view
+      gl?.initTexture(map); // now, not when the thing wearing it first comes into view
       painted = new WeakSet();
       wake();
       later(paintNext);
@@ -48,13 +48,13 @@
       renderer();
       if (!s.scene) {
         s.scene = new THREE.Scene();
-        s.scene.environment = env;
         s.scene.environmentIntensity = .4;
         s.camera = new THREE.PerspectiveCamera(35, w / h, .1, 200);
         s.camera.position.set(0, 0, 10);
         s.update = s.build({ THREE, scene: s.scene, camera: s.camera, renderer: gl, picture }) || (() => {});
         gl.compile(s.scene, s.camera); // also what is hidden at `still`
       }
+      s.scene.environment = env;
       s.update(t, root.dataset.theme === 'light');
       gl.setSize(Math.round(w * size), Math.round(h * size), false);
       gl.render(s.scene, s.camera);
@@ -78,7 +78,8 @@
     const list = active();
     if (!list.length) return;
     if (still()) {
-      list.forEach(c => draw(c, scenes.get(c.dataset.scene)?.still));
+      list.forEach(c => draw(c, scenes.get(c.dataset.scene)?.still, embed() ? .5 : 1));
+      if (embed()) letGo();
       return window.refreshThumb?.(list[0].closest('.slide'));
     }
     list.forEach(c => draw(c, (c.getAnimations()[0]?.currentTime || 0) / 1000, scale));
@@ -87,6 +88,12 @@
     last = now;
     if (slow > 20 && scale > .5) { scale -= .125; slow = 0; }
     frame = requestAnimationFrame(tick);
+  };
+  // a menu preview is one still picture, so it gives its graphics memory back; a new theme starts it again
+  let leaving = 0;
+  const letGo = () => {
+    clearTimeout(leaving);
+    leaving = setTimeout(() => { env?.dispose(); gl?.dispose(); gl?.forceContextLoss(); gl = env = null; }, 2500);
   };
   const wake = () => { if (!frame) frame = requestAnimationFrame(tick); };
 
