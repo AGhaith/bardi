@@ -95,9 +95,21 @@
     .keys { display: none; }
     .meta { flex-wrap: wrap; gap: 2px 16px; }
   }
+  /* opening a deck, and coming back: its picture grows into the slide and shrinks again */
+  @view-transition { navigation: auto; types: page; }
+  html:active-view-transition-type(page)::view-transition-group(deck) { animation-duration: .42s; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
+  html:active-view-transition-type(page)::view-transition-old(deck) { animation: none; } html:active-view-transition-type(page)::view-transition-new(deck) { display: none; } /* WebKit leaves the words out of the new one, so the old one makes the whole trip */
+  html:active-view-transition-type(page)::view-transition-old(root), html:active-view-transition-type(page)::view-transition-new(root) { animation-duration: .28s; }
+  .returned .deck { animation: none; }
+  .thumb iframe { opacity: 0; transition: opacity .3s; }
+  .thumb iframe.loaded { opacity: 1; }
+  .deck:active .thumb { transform: scale(.985); transition-duration: .15s; }
+  .theme svg { transition: transform .5s var(--ease); }
+  [data-theme="light"] .theme svg { transform: rotate(180deg); }
   /* light and dark cross-fade, started by theme.js */
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
   @media (prefers-reduced-motion: reduce) {
+    @view-transition { navigation: none; }
     *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
   }
 </style>
@@ -127,8 +139,19 @@
       <p>${esc(d.about)}</p>
     </a></li>`).join('');
 
+  // which picture becomes the slide: the one that was clicked, or the one of the deck you come back from
+  const pair = url => grid.querySelectorAll('.deck').forEach(a => { a.querySelector('.thumb').style.viewTransitionName = a.href && a.href === url?.split('#')[0] ? 'deck' : ''; });
+  grid.addEventListener('click', e => pair(e.target.closest('.deck')?.href));
+  addEventListener('pagereveal', e => {
+    if (!e.viewTransition) return;
+    document.documentElement.classList.add('returned');
+    pair(document.referrer);
+    e.viewTransition.finished.then(() => pair());
+  });
+
   // a deck whose file was deleted or renamed still has its entry
   grid.querySelectorAll('iframe').forEach(f => f.addEventListener('load', () => {
+    f.classList.add('loaded');
     if (f.contentDocument?.URL === 'about:blank' || f.contentDocument?.querySelector('.stage')) return;
     const card = f.closest('.deck');
     card.removeAttribute('href');

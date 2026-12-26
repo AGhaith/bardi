@@ -28,6 +28,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     failed = '';
     try { [decks] = await Promise.all([account.open('/store').then(r => r.json()), loadMine(true).catch(() => {})]); }
     catch (why) { failed = plain(why); }
+    stale = true;
     draw();
   };
 
@@ -39,13 +40,47 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     if (still) el.setAttribute('aria-hidden', 'true');
     return el;
   };
-  const near = new IntersectionObserver(seen => seen.forEach(({ target, isIntersecting }) => target.replaceChildren(...(isIntersecting ? [frame(target.src, '', true)] : []))), { root, rootMargin: '300px' });
+  const near = new IntersectionObserver(seen => seen.forEach(({ target, isIntersecting }) => { if (isIntersecting !== !!target.firstChild) target.replaceChildren(...(isIntersecting ? [frame(target.src, '', true)] : [])); }), { root, rootMargin: '300px' });
   const card = deck => {
     const cover = make('div', { className: 'cover' });
     cover.src = `${deck.view}/deck#cover`;
     near.observe(cover);
-    return make('li', {}, make('button', { className: 'card', onclick: () => { play('tap'); chosen = deck; failed = ''; draw(); } }, cover, make('b', { textContent: deck.title }), make('span', { textContent: `${deck.author} · ${count(deck.slides, 'slide')}${deck.update ? ' · new version' : ''}` })));
+    return make('li', {}, make('button', { className: 'card', onclick: () => { play('tap'); choose(deck, cover); } }, cover, make('b', { textContent: deck.title }), make('span', { textContent: `${deck.author} · ${count(deck.slides, 'slide')}${deck.update ? ' · new version' : ''}` })));
   };
+
+  // ---------- from the list to a deck and back: its picture grows into the stage ----------
+  let list = [], at = 0, from = null, stale = false; // the list waits, hidden, so its pictures need not load again
+  const swap = (change, before, after) => {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+    const name = (el, word) => { if (el) el.style.viewTransitionName = word; };
+    document.documentElement.classList.toggle('homeward', !!chosen);
+    name(before(), 'cover');
+    const move = document.startViewTransition(() => { name(before(), ''); change(); name(after(), 'cover'); });
+    move.ready.catch(() => {}); // a quick second click ends the first move early
+    move.finished.then(() => name(after(), ''));
+  };
+  const stage = () => root.querySelector('.stage');
+  const choose = (deck, cover) => swap(() => {
+    near.disconnect();
+    grid.classList.remove('fresh');
+    [list, at, from, stale] = [[...root.children], root.scrollTop, cover, false];
+    list.forEach(el => { el.hidden = true; });
+    chosen = deck;
+    failed = '';
+    draw();
+    root.scrollTop = 0;
+  }, () => cover, stage);
+  const back = () => swap(() => {
+    chosen = null;
+    failed = '';
+    if (stale || !list.length) return draw();
+    root.classList.remove('one');
+    [...root.children].forEach(el => { if (!list.includes(el)) el.remove(); });
+    list.forEach(el => { el.hidden = false; });
+    root.scrollTop = at;
+    root.querySelectorAll('.cover').forEach(el => near.observe(el));
+    from.parentNode.focus({ preventScroll: true });
+  }, stage, () => from?.isConnected ? from : null);
 
   // ---------- one deck ----------
   const act = (word, work) => async () => {
@@ -85,7 +120,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   const page = deck => {
     const stage = make('div', { className: 'stage' }, frame(`${deck.view}/deck`, deck.title)), waits = mine?.waiting.some(d => d.object === deck.object);
     stage.firstChild.onload = e => e.target.focus({ preventScroll: true });
-    return [button('← All decks', () => { chosen = null; failed = ''; draw(); }, 'back'), stage,
+    return [button('← All decks', back, 'back'), stage,
       make('div', { className: 'facts' },
         make('div', {}, make('h2', { textContent: deck.title }), p(`By ${deck.author} · ${count(deck.slides, 'slide')}${deck.downloads ? ` · ${count(deck.downloads, 'download')}` : ''}`), ...(deck.about ? [p(deck.about, 'about')] : [])),
         make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : waits ? [] : [button('Add to my decks', add(deck, opened), 'main'), button('Use as a reference', add(deck, reference), 'again'), p('Free to use and change. You do not have to credit anyone.')]),
@@ -104,7 +139,9 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     if (root.hidden) return;
     near.disconnect();
     root.classList.toggle('one', !!chosen);
-    if (chosen) return root.replaceChildren(...page(chosen));
+    if (chosen) { [...root.children].forEach(el => { if (!list.includes(el)) el.remove(); }); return root.append(...page(chosen)); }
+    list = [];
+    grid.hidden = false;
     const head = make('div', { className: 'top' }, make('div', {}, make('h1', { textContent: 'Deck store' }), p('Decks other people made. Add one to yours, or use it as a reference.')));
     if (failed) return root.replaceChildren(head, problem(failed), button('Try again', load, 'again'));
     if (!decks) return root.replaceChildren(head, p('Loading the store', 'wait'));
@@ -174,8 +211,8 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   loadMine().catch(() => {});
   return {
     offer,
-    show() { root.hidden = false; desert(true); chosen = null; draw(); load(); },
-    hide() { root.hidden = true; desert(false); near.disconnect(); root.replaceChildren(); },
+    show() { root.hidden = false; desert(true); chosen = null; list = []; draw(); load(); },
+    hide() { root.hidden = true; desert(false); near.disconnect(); setTimeout(() => { if (root.hidden) { list = []; root.replaceChildren(); } }, 300); },
     get open() { return !root.hidden; },
   };
 }

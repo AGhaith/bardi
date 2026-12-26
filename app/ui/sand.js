@@ -99,7 +99,7 @@ export function sand(canvas, scroller) {
   scroller.addEventListener('pointermove', e => { const box = canvas.getBoundingClientRect(); lean = [(e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2]; });
   scroller.addEventListener('pointerleave', () => { lean = [0, 0]; });
   const still = () => { if (on && calm.matches) paint(0); };
-  new ResizeObserver(() => { light = null; still(); }).observe(canvas);
+  new ResizeObserver(still).observe(canvas);
   scroller.addEventListener('scroll', still, { passive: true });
   new MutationObserver(still).observe(document.documentElement, { attributeFilter: ['data-theme'] });
   return on_ => {
