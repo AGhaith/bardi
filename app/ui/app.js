@@ -87,7 +87,7 @@ const you = turn => make('div', { className: 'you', textContent: turn.text });
 const answer = turn => {
   const body = make('div', { className: 'body' });
   write(body, turn.text);
-  return make('div', { className: 'answer' }, make('div', { className: 'by', textContent: AGENTS[turn.who]?.name || turn.who }), body);
+  return make('div', { className: 'answer' }, make('div', { className: 'by', textContent: 'Bardi', title: `With ${AGENTS[turn.who]?.name || turn.who}` }), body);
 };
 const undoRow = turn => {
   const row = make('div', { className: 'undo' });
@@ -253,7 +253,7 @@ async function ask(message) {
     await new Promise(r => setTimeout(r, 60));
     prompt = `[The user has ${at.path.slice(1)} open on slide ${at.slide}.]\n\n${prompt}`;
   }
-  if (missed.length) prompt = `[Earlier in this chat, with another assistant:\n${missed.map(t => `${t.who === 'you' ? 'User' : AGENTS[t.who]?.name}: ${t.text}`).join('\n').slice(-8000)}]\n\n${prompt}`;
+  if (missed.length) prompt = `[Earlier in this chat:\n${missed.map(t => `${t.who === 'you' ? 'User' : 'Bardi'}: ${t.text}`).join('\n').slice(-8000)}]\n\n${prompt}`;
   const mended = await invoke('chat', { agent, model: chat.model[agent] || null, session: session || null, prompt, events }).catch(why => { turn.failed ||= String(why); });
   if (mended?.length) { turn.mended = true; say('reload'); }
   await compare();

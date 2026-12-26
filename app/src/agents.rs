@@ -4,7 +4,7 @@ use crate::{library, Library};
 use std::{env, io::{BufRead, BufReader, Read, Write}, path::PathBuf, process::{Child, Command, Stdio}, sync::Mutex};
 use tauri::{ipc::Channel, Manager, State};
 
-/// How to work and what to leave alone. The limits are also enforced: `chat` puts the app's own files back.
+/// Who Bardi is, how to work, what is not appropriate and what to leave alone. The limits are also enforced: `chat` puts the app's own files back.
 const RULES: &str = include_str!("chat.md");
 
 #[derive(Default)]

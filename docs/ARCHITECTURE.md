@@ -87,7 +87,7 @@ export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 ## Chat
 
-`app/src/chat.md` is what every assistant is told, on top of `AGENTS.md`. Claude Code and Codex get it as instructions, Antigravity with the first message. Its limits are also enforced: `chat` in `agents.rs` reads the app's own files before a message and puts back any that changed, so only decks, the list and pictures can change.
+`app/src/chat.md` is what every assistant is told, on top of `AGENTS.md` and the skill `bardi.md`. Claude Code and Codex get it as instructions, Antigravity with the first message. Its limits are also enforced: `chat` in `agents.rs` reads the app's own files before a message and puts back any that changed, so only decks, the list and pictures can change.
 
 ## Updates
 

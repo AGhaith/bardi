@@ -27,6 +27,7 @@
       "../index.html": "library/index.html",
       "../AGENTS.md": "library/AGENTS.md",
       "../CLAUDE.md": "library/CLAUDE.md",
+      "../bardi.md": "library/bardi.md",
       "../docs/bardi-on-dark.svg": "library/docs/bardi-on-dark.svg",
       "../docs/bardi-on-light.svg": "library/docs/bardi-on-light.svg",
       "../decks": "library/decks"
