@@ -23,12 +23,13 @@ For a small change, skip to the change. Do not redesign what nobody mentioned.
 
 | You want | Look at | Class |
 | --- | --- | --- |
-| Words that whisper, shout and shake the slide | `welcome.html`, slide 3 | `voice` |
-| A camera that rises past things of different heights | `welcome.html`, slide 4 | `tall` |
-| A realistic 3D scene | `welcome.html`, slides 1 and 5 | `dune`, `eclipse` |
-| Code that turns into what it makes | `welcome.html`, slide 6 | `build` |
-| Something that comes apart in layers | `welcome.html`, slide 7 | `apart` |
-| A long journey along one line | `welcome.html`, slide 8 | `journey` |
+| Words that whisper, shout, stretch and fall over | `dot.html`, slide 5 | `type-play` |
+| A sentence that is typed, then travels to the next slide | `welcome.html`, slides 2 and 3 | `say-it` |
+| A camera that rises past things of different heights | `welcome.html`, slide 3 | `tall` |
+| A realistic 3D scene | `welcome.html`, slides 1 and 4 | `dune`, `eclipse` |
+| A pointer that uses something step by step | `welcome.html`, slide 5 | `yours` |
+| Bold bands of colour and type | `welcome.html`, slide 6 | `looks` |
+| A long journey along one line | `welcome.html`, slide 7 | `journey` |
 | Weight, bounce and squash | `dot.html`, slide 2 | `weight` |
 | A line that draws a picture | `dot.html`, slide 3 | `draw` |
 | Many small parts forming one shape | `dot.html`, slide 4 | `flock` |

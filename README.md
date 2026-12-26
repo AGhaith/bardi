@@ -20,7 +20,7 @@
 
 Bardi is a repo you clone and hand to an agent such as Claude Code, Codex or Antigravity. The agent reads [AGENTS.md](AGENTS.md), which explains how decks are built, and the [Bardi skill](bardi.md), which teaches it to plan, animate and polish. It writes your deck as plain HTML. You present it in the browser and fix the details by hand in the built-in editor.
 
-Slides are real web pages, so anything a browser can animate, a slide can: diagrams that draw themselves, numbers that count up, a solar eclipse that plays out behind your heading. Open the [**Welcome** deck](https://aghaith.github.io/bardi/decks/welcome.html) to see nine examples, most with the kind of prompt you would use to ask for it. [**It’s only a dot**](https://aghaith.github.io/bardi/decks/dot.html) shows how far flat 2D shapes go with HTML and CSS alone.
+Slides are real web pages, so anything a browser can animate, a slide can: diagrams that draw themselves, numbers that count up, a solar eclipse that plays out behind your heading. Open the [**Welcome** deck](https://aghaith.github.io/bardi/decks/welcome.html) to see eight slides, from one typed sentence to a deck you edit by hand. [**It’s only a dot**](https://aghaith.github.io/bardi/decks/dot.html) shows how far flat 2D shapes go with HTML and CSS alone.
 
 *Bardi* (بردي) is Arabic for papyrus.
 
