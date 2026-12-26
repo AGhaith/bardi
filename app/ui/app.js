@@ -72,8 +72,8 @@ const pinned = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
 const add = el => { const stay = pinned(); log.querySelector('.hello')?.remove(); log.append(el); if (stay) log.scrollTop = log.scrollHeight; return el; };
 
 // built as elements, so nothing an agent writes can become markup
-const inline = raw => raw.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\))/).map(part =>
-  /^\*\*.+\*\*$/.test(part) ? make('strong', { textContent: part.slice(2, -2) }) : /^`.+`$/.test(part) ? make('code', { textContent: part.slice(1, -1) })
+const inline = raw => raw.split(/(\*\*[^*\n]+\*\*|\*[^\s*][^*\n]*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\))/).map(part =>
+  /^\*\*.+\*\*$/.test(part) ? make('strong', { textContent: part.slice(2, -2) }) : /^\*.+\*$/.test(part) ? make('em', { textContent: part.slice(1, -1) }) : /^`.+`$/.test(part) ? make('code', { textContent: part.slice(1, -1) })
     : /^\[.+\]\(.+\)$/.test(part) ? part.slice(1, part.indexOf('](')) : part);
 const write = (el, raw) => blocks(raw).forEach((block, k) => {
   const now = JSON.stringify(block), old = el.children[k];
@@ -158,7 +158,7 @@ const loadModels = async () => {
   lists[agent] = models(agent, await invoke('agent_models', { agent }).catch(() => ''));
   if (agent !== chat.agent) return;
   label();
-  if (!menu.hidden) { const inside = $('models').contains(document.activeElement); drawMenu(); if (inside) $('models').querySelector('[tabindex="0"]').focus(); }
+  if (!menu.hidden) { const inside = ['agents', 'models'].find(id => $(id).contains(document.activeElement)); drawMenu(); if (inside) $(inside).querySelector('[tabindex="0"]').focus(); }
 };
 const closeMenu = (focus = true) => { menu.hidden = true; pick.setAttribute('aria-expanded', 'false'); if (focus) text.focus(); };
 pick.onclick = () => {
