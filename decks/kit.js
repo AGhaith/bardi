@@ -9,7 +9,8 @@
 // O opens the slide overview: click to jump; in edit mode drag to reorder, duplicate or delete slides.
 (() => {
   // thumbnail inside the menu: no tools, and the slide shows finished instead of mid-animation
-  if (window.top !== window) { document.documentElement.classList.add('kit-embed'); return; }
+  // (the desktop app also shows decks in a frame, but from another origin, where frameElement is null)
+  if (window.frameElement) { document.documentElement.classList.add('kit-embed'); return; }
 
   // the browser's Back button always leads to the menu. Opened from the menu, plain history already
   // does that. Opened any other way, a guard entry sits under the deck, added once (not on reloads,

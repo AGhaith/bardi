@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bardi</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header data-tauri-drag-region>
+  <button id="home" title="All decks" aria-label="All decks"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
+  <strong id="title" data-tauri-drag-region>Bardi</strong>
+  <button id="folder">Show files</button>
+  <button id="backup-tab" aria-expanded="false" aria-controls="panel"><i class="dot" id="backup-dot"></i>Backup</button>
+  <button id="chat-tab" aria-expanded="false" aria-controls="panel">Ask Claude</button>
+</header>
+<main>
+  <iframe id="deck" title="Your decks" allow="fullscreen; clipboard-write"></iframe>
+  <aside id="panel" inert>
+    <section id="chat" aria-label="Chat with Claude">
+      <div id="log" role="log" aria-live="polite"></div>
+      <div id="notice" hidden><p></p><button class="main"></button></div>
+      <form id="ask">
+        <textarea id="text" rows="1" placeholder="Ask for a deck or a change" aria-label="Message to Claude"></textarea>
+        <div><span id="about"></span><button type="button" id="fresh">New chat</button><button class="main" id="send">Send</button></div>
+      </form>
+    </section>
+    <section id="backup" aria-label="Backup" hidden></section>
+  </aside>
+</main>
+</body>
+</html>

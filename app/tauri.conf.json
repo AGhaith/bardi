@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Bardi",
+  "version": "0.1.0",
+  "identifier": "io.github.aghaith.bardi",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; frame-src http://127.0.0.1:*; connect-src ipc: http://ipc.localhost https://*.supabase.co"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "nsis"],
+    "category": "Productivity",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "resources": {
+      "../index.html": "library/index.html",
+      "../AGENTS.md": "library/AGENTS.md",
+      "../CLAUDE.md": "library/CLAUDE.md",
+      "../docs/bardi-on-dark.svg": "library/docs/bardi-on-dark.svg",
+      "../docs/bardi-on-light.svg": "library/docs/bardi-on-light.svg",
+      "../decks": "library/decks"
+    }
+  }
+}
