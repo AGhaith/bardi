@@ -56,6 +56,7 @@
   h1 img { width: 360px; height: auto; }
   [data-theme="light"] .on-dark, [data-theme="dark"] .on-light { display: none; }
   .theme { position: absolute; right: 48px; top: 72px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--fg); cursor: pointer; }
+  .theme[hidden] { display: none; }
   .theme:hover { border-color: var(--accent); }
   .theme svg { width: 20px; height: 20px; }
   .sub { color: var(--muted); max-width: 60ch; }
@@ -136,6 +137,7 @@
   }));
 
   document.getElementById('theme').onclick = toggleTheme;
+  document.getElementById('theme').hidden = window.parent !== window; // the desktop app has one in its top bar
   addEventListener('keydown', e => { if (e.key.toLowerCase() === 'd' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleTheme(); });
 
   // scale each 1920x1080 preview to its card

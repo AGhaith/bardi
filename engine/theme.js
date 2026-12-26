@@ -5,7 +5,7 @@
   const system = matchMedia('(prefers-color-scheme: light)');
   const read = () => { try { return localStorage.getItem('bardi-theme'); } catch { return null; } };
   const apply = () => { root.dataset.theme = read() || (system.matches ? 'light' : 'dark'); };
-  window.toggleTheme = () => {
+  window.toggleTheme = (fade = true) => {
     const next = root.dataset.theme === 'light' ? 'dark' : 'light';
     const change = () => {
       root.dataset.theme = next;
@@ -13,8 +13,8 @@
       document.querySelectorAll('iframe').forEach(f => { if (f.contentDocument) f.contentDocument.documentElement.dataset.theme = next; });
     };
     try { localStorage.setItem('bardi-theme', next); } catch {}
-    // cross-fades the whole page as one picture; gradients and SVG cannot transition their colours
-    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(change);
+    // cross-fades the whole page as one picture; gradients and SVG cannot transition their colours.
+    if (fade && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(change);
     else change();
   };
   apply();
@@ -26,6 +26,7 @@
     addEventListener('message', e => {
       if (e.source !== window.parent) return;
       if (e.data === 'where') tell();
+      if (e.data === 'theme' || e.data === 'theme-hidden') window.toggleTheme(e.data === 'theme'); // a hidden page never gets to fade
       if (e.data === 'reload') location.reload();
     });
   }

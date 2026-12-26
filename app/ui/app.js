@@ -33,6 +33,7 @@ deck.src = home;
 const shown = new Promise(done => deck.addEventListener('load', () => done(invoke('show_window')), { once: true }));
 $('home').onclick = () => { shop(false); deck.src = home; };
 $('folder').onclick = () => invoke('open_folder');
+$('theme').onclick = () => { play('tap'); say(deck.hidden ? 'theme-hidden' : 'theme'); }; // the page on screen keeps the choice and answers with it (theme.js)
 const drawSound = () => $('sound').setAttribute('aria-pressed', !muted());
 $('sound').onclick = () => { mute(!muted()); drawSound(); play('change', 2); };
 drawSound();
