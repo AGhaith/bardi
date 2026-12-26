@@ -135,18 +135,18 @@ For a place. Three or more layers wider than the slide; the near ones move furth
 
 ### A number that counts
 
-One per deck, at most two. Set the value in `--to`, and put the real number in the label for screen readers. It shows no thousands separator.
+One per deck, at most two. Each digit is a strip that rolls to its place, with `--d` as the digit and `--i` as its position. Put the whole number in the label for screen readers. Do not animate a CSS counter instead: Safari and the Mac app show 0 until the end.
 
 ```html
-<p class="tally" role="img" aria-label="7,776 keys" style="--to:7776"></p>
+<p class="tally" role="img" aria-label="7,776 keys"><i style="--d:7;--i:0"></i>,<i style="--d:7;--i:1"></i><i style="--d:7;--i:2"></i><i style="--d:6;--i:3"></i></p>
 ```
 
 ```css
-@property --tally { syntax: "<integer>"; inherits: true; initial-value: 0; }
-.tally { --tally: var(--to); counter-reset: tally var(--tally); font: 800 340px/1 var(--display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--accent); }
-.tally::before { content: counter(tally); }
-.is-active .tally { animation: tally-up 1.8s var(--ease) .4s backwards; }
-@keyframes tally-up { from { --tally: 0; } }
+.tally { display: flex; height: 1.2em; overflow: hidden; font: 800 340px/1.2 var(--display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--accent); }
+.tally i { font-style: normal; }
+.tally i::before { content: "0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9"; display: block; white-space: pre; transform: translateY(calc(var(--d) * -1.2em)); }
+.is-active .tally i::before { animation: tally-roll calc(1.4s + var(--i) * .25s) var(--ease-io) .4s backwards; }
+@keyframes tally-roll { from { transform: none; } }
 ```
 
 ### Some out of a hundred

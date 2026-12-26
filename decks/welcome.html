@@ -7,7 +7,7 @@
 <meta property="og:description" content="Animated slides, built by your coding agent.">
 <meta property="og:image" content="https://aghaith.github.io/bardi/docs/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="deck-version" content="6">
+<meta name="deck-version" content="7">
 <title>Welcome to Bardi</title>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -21,7 +21,6 @@
   .ask, .weave, .world, .blind, .fill { position: absolute; }
   p.ask { left: 170px; bottom: 92px; max-width: none; font: 400 26px/1.3 var(--mono); color: var(--muted); }
   .ask b { color: var(--accent); font-weight: 400; }
-  @property --count { syntax: "<integer>"; inherits: true; initial-value: 0; }
 
   /* 1. desert: sky, dunes and sand are the 3D scene, the finished name is real SVG on top */
   .dune canvas, .tall canvas, .eclipse canvas, .apart canvas { position: absolute; left: 0; top: 0; }
@@ -126,16 +125,16 @@
   .tag .name { top: 876px; font-size: 28px; line-height: 36px; color: var(--ink); }
   .is-active .tag { animation: fade-in .7s ease calc(10.6s + var(--k) * .18s) both; }
   .cap { right: 150px; top: 640px; text-align: right; opacity: 0; }
-  .cap .metres { font: 800 144px/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; --count: var(--m); counter-reset: m var(--count); }
+  .cap .metres { font: 800 144px/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; display: flex; justify-content: flex-end; height: 1.2em; line-height: 1.2; overflow: hidden; }
   .cap .metres b { font-weight: inherit; }
-  .cap .metres b::before { content: counter(m); }
+  .cap .metres b::before { content: "0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9"; display: block; white-space: pre; transform: translateY(calc(var(--d) * -1.2em)); }
   .cap .name { margin-left: auto; font-size: 40px; color: var(--ink-2); }
   .cap .metres { margin-left: auto; }
   .is-active.tall .ask { animation-delay: 11.4s; }
   .is-active .cap { animation: cap var(--len) linear var(--at) both; }
-  .is-active .cap .metres { animation: count 1.1s cubic-bezier(.3, 0, .15, 1) var(--at) both; }
+  .is-active .cap .metres b::before { animation: roll-to 1.1s cubic-bezier(.3, 0, .15, 1) var(--at) both; }
   @keyframes cap { 0% { opacity: 0; transform: translateY(30px); } 14%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-20px); } }
-  @keyframes count { from { --count: 0; } }
+  @keyframes roll-to { from { transform: none; } }
   .stage:has(.tall.is-active) :is(.counter, .counter b, .brand) { color: #d8d2c0; }
   [data-theme="light"] .stage:has(.tall.is-active) :is(.counter, .counter b, .brand) { color: #191917; }
 
@@ -427,10 +426,10 @@
 
 <section class="slide tall" aria-label="Slide 4: How tall is tall?">
   <canvas data-scene="towers" width="1920" height="1080" aria-label="The Great Pyramid, the Cairo Tower, the Eiffel Tower and the Burj Khalifa in 3D, to the same scale, from dawn to fireworks."></canvas>
-  <div class="cap" style="--at:.5s;--len:2.4s;--m:139" aria-hidden="true"><p class="metres"><b></b> m</p><p class="name">Great Pyramid</p></div>
-  <div class="cap" style="--at:2.9s;--len:2.2s;--m:187" aria-hidden="true"><p class="metres"><b></b> m</p><p class="name">Cairo Tower</p></div>
-  <div class="cap" style="--at:5.1s;--len:2.2s;--m:330" aria-hidden="true"><p class="metres"><b></b> m</p><p class="name">Eiffel Tower</p></div>
-  <div class="cap" style="--at:7.3s;--len:2.9s;--m:828" aria-hidden="true"><p class="metres"><b></b> m</p><p class="name">Burj Khalifa</p></div>
+  <div class="cap" style="--at:.5s;--len:2.4s" aria-hidden="true"><p class="metres"><b style="--d:1"></b><b style="--d:3"></b><b style="--d:9"></b>&nbsp;m</p><p class="name">Great Pyramid</p></div>
+  <div class="cap" style="--at:2.9s;--len:2.2s" aria-hidden="true"><p class="metres"><b style="--d:1"></b><b style="--d:8"></b><b style="--d:7"></b>&nbsp;m</p><p class="name">Cairo Tower</p></div>
+  <div class="cap" style="--at:5.1s;--len:2.2s" aria-hidden="true"><p class="metres"><b style="--d:3"></b><b style="--d:3"></b><b style="--d:0"></b>&nbsp;m</p><p class="name">Eiffel Tower</p></div>
+  <div class="cap" style="--at:7.3s;--len:2.9s" aria-hidden="true"><p class="metres"><b style="--d:8"></b><b style="--d:2"></b><b style="--d:8"></b>&nbsp;m</p><p class="name">Burj Khalifa</p></div>
   <div class="tag" style="--x:420px;--top:666px;--k:0"><p class="metres">139 m</p><p class="name">Great Pyramid</p></div>
   <div class="tag" style="--x:760px;--top:622px;--k:1"><p class="metres">187 m</p><p class="name">Cairo Tower</p></div>
   <div class="tag" style="--x:1090px;--top:494px;--k:2"><p class="metres">330 m</p><p class="name">Eiffel Tower</p></div>
