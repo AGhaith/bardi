@@ -1151,9 +1151,13 @@
     withExtra(x => { if (mode === 'present' && x.toggle(name)) toast(`${label}. Esc to stop.`); });
   }
   // a presenter window that is already open finds this tab again after a reload
-  if (web) new BroadcastChannel('bardi:' + location.pathname).addEventListener('message', ({ data }) => {
-    if (data.type === 'hello' && !loading && (!data.to || data.to === id)) withExtra(x => x.send());
-  });
+  const greet = ({ data, source }) => {
+    if (data?.type === 'hello' && !loading && (!data.to || data.to === id)) withExtra(x => x.send(source));
+  };
+  if (web) {
+    new BroadcastChannel('bardi:' + location.pathname).addEventListener('message', greet);
+    addEventListener('message', e => { if (e.origin === location.origin) greet(e); });
+  }
 
   addEventListener('pointermove', wake);
   const online = web && !served; // on a website people come to watch, not to edit

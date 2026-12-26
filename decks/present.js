@@ -6,14 +6,27 @@ const CHANNEL = 'bardi:' + location.pathname;
 // ---------- the deck's side: answer the presenter window, and draw over the slide ----------
 export function setup({ id, state, go }) {
   const channel = new BroadcastChannel(CHANNEL);
-  const send = () => channel.postMessage({ type: 'state', from: id, ...state() });
-  channel.onmessage = ({ data }) => {
+  let popup = null;
+  // the channel reaches every tab in a browser. In the desktop app the deck is in a frame, where the channel
+  // does not reach other windows, so the two windows also write to each other directly
+  const send = to => {
+    popup = to || popup;
+    const now = { type: 'state', from: id, ...state() };
+    channel.postMessage(now);
+    if (popup && !popup.closed) popup.postMessage(now, location.origin);
+  };
+  const hear = data => {
     if (data.to && data.to !== id) return; // meant for another tab of this deck
     if (data.type === 'go') go(data.n);
     if (data.type === 'go' || data.type === 'hello') send();
   };
+  channel.onmessage = e => hear(e.data);
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || !['go', 'hello'].includes(e.data?.type)) return;
+    popup = e.source; // also finds the window again after this page was reloaded
+    hear(e.data);
+  });
 
-  let popup = null;
   const open = () => {
     if (popup && !popup.closed) popup.focus();
     else popup = window.open(`${location.pathname}?presenter=${id}#${state().i + 1}`, 'bardi-presenter-' + id, 'popup,width=1280,height=720');
@@ -259,14 +272,19 @@ export async function presenterView() {
   frames.forEach(f => f.addEventListener('load', render));
 
   const channel = new BroadcastChannel(CHANNEL);
-  const post = data => channel.postMessage({ to: id, ...data });
-  channel.onmessage = ({ data }) => {
-    if (data.type !== 'state' || (id && data.from !== id)) return;
+  const post = data => {
+    channel.postMessage({ to: id, ...data });
+    window.opener?.postMessage({ to: id, ...data }, location.origin);
+  };
+  const hear = data => {
+    if (data?.type !== 'state' || (id && data.from !== id)) return;
     heard = Date.now();
     i = data.i;
     html = data.html || html;
     render();
   };
+  channel.onmessage = e => hear(e.data);
+  addEventListener('message', e => { if (e.origin === location.origin) hear(e.data); });
   const go = n => { i = n; render(); post({ type: 'go', n: i }); };
 
   let since = Date.now(), banked = 0;
