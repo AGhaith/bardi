@@ -60,7 +60,7 @@ Keep this structure and these ids; the scripts depend on them. For a small label
 
 ## The canvas
 
-Every slide is exactly 1920 by 1080 pixels and is scaled to fit the screen. Size everything in `px`, never `vw`, `vh` or media queries. `.wrap` holds the content and is 1580px wide. Text is 28px by default; keep anything people must read at 22px or more.
+Every slide is exactly 1920 by 1080 pixels and is scaled to fit the screen. Size everything in `px`, never `vw`, `vh` or media queries. `.wrap` holds the content and is 1580px wide. Text is 28px by default. Someone at the back of a room has to read it: use 28px or more for anything that matters, and 22px only for captions, code and axis labels.
 
 ## Blocks
 
@@ -75,6 +75,7 @@ Every slide is exactly 1920 by 1080 pixels and is scaled to fit the screen. Size
 | Code or terminal | `.term` with `.term-bar` (`<i></i><i></i><i></i><span>name</span>`), then `<pre>` |
 | Table | `.table-wrap` around a `table`; give each body `tr` a `style="--i:N"` |
 | Highlighted table row | `tr.hit` lights up while the other rows dim |
+| Real 3D | `canvas` with `data-scene`, see [3D](#3d) |
 | Diagram | `svg.graph`: `path` with `pathLength="1"`, `circle`, `text`, each with `--d` as its delay |
 | Moving dot in a diagram | `<circle class="packet" r="7">` with an `animateMotion` inside |
 | Small label | `.pill` |
@@ -84,7 +85,25 @@ In code, escape `<`, `>` and `&`. Colour it with spans: `.k` keyword, `.s` strin
 
 ## Motion
 
-Animation is the main reason people use Bardi, so give every deck at least one moment built for its subject: a diagram that draws itself, a chart that counts up, a process that plays out. `welcome.html` has nine to learn from.
+Animation is the main reason people use Bardi. A deck of headings, lists and tables is a failed deck, however correct it is.
+
+- **Open with a scene, not a title beside a picture.** The first slide fills the whole 1920 by 1080 canvas with something from the subject, moving, with the title set into it.
+- **Build two or three more big moments** for a deck of about ten slides: a process that plays out, a cutaway that comes apart, a camera that travels, a chart that grows. Draw them at 900px or larger, or edge to edge.
+- **At most one slide in three may be only text or a table.** For each of the others, ask what the audience should see happen, and draw that.
+- **Give drawings depth:** several layers, light and shadow, small details and secondary movement. One flat shape in the middle of a slide looks unfinished.
+
+`welcome.html` shows the level to aim for. Read how its slides are built, then make something new for your subject instead of copying its scenes. The techniques:
+
+| Effect | How |
+| --- | --- |
+| Scene that fills the slide | An `svg` or `div` with `position: absolute; inset: 0`, placed before `.wrap` in the `section` |
+| Depth | Three or more layers that move by different amounts |
+| Camera move | One wide SVG group, animated with `transform` between stops |
+| Line that draws itself | `pathLength="1"` with `stroke-dasharray` and `stroke-dashoffset` |
+| Reveal | `clip-path` or a mask that grows from the point of interest |
+| Many small parts | Repeat one element, with `--i` or `--d` for its delay |
+
+Rules for every animation:
 
 - Put `data-a` on a block to animate it in, and `style="--i:N"` to set its turn. Higher numbers arrive later.
 - Animate one idea per slide, and make the motion explain something. Do not animate every word.
@@ -93,6 +112,52 @@ Animation is the main reason people use Bardi, so give every deck at least one m
 - Do not use `.slide` in a deck's own selectors for anything thumbnails need. Thumbnails are copies without that class. Add a class of your own to the `section` instead, such as `class="slide tall"`, and use `.tall`.
 - Prefer animating `transform`, `opacity`, `clip-path` and `stroke-dashoffset`; they stay smooth.
 - For reveals or effects, use CSS keyed to `.is-active`. Scripts must not leave attributes, classes or elements on a slide, because the editor saves them into the file.
+
+## 3D
+
+Use real 3D when seeing the thing from more than one side explains it: an object that comes apart, a landscape, a molecule, a building, data with a third dimension. For cards that tilt or layers that slide, CSS `perspective` and `transform` are lighter. One or two 3D slides in a deck is plenty.
+
+three.js is included; do not load it from the internet. Slide 7 of `blocks.html` is a complete example. Put the canvas in the slide, and the scripts after `deck.js`:
+
+```html
+<canvas data-scene="planet" width="1920" height="1080" aria-label="What the scene shows, in a sentence"></canvas>
+```
+
+```html
+<script src="three.js"></script>
+<script src="scene.js"></script>
+<script>
+  scene3d('planet', ({ THREE, scene, camera }) => {
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(2, 64, 48), new THREE.MeshStandardMaterial({ color: '#e0a03c', roughness: .6 }));
+    scene.add(planet);
+    return (t, light) => { planet.rotation.y = t * .2; }; // t: seconds since the slide opened, light: true in the light theme
+  }, { still: 6 });
+</script>
+```
+
+`scene.js` runs the clock, renders only the slide on screen, shares one graphics context, lowers the resolution on slow computers, and adds soft studio light. The background is transparent, so the slide's colours show through. `THREE` also has `RoundedBoxGeometry` and `mergeGeometries`.
+
+**Rules that keep it correct**
+
+- Work out every position from `t` alone. Do not add to the last frame's value, and do not start your own `requestAnimationFrame`, timer or renderer. Replay, thumbnails and Export depend on it.
+- Set `still` to a second when everything has arrived. Thumbnails, edit mode and reduced motion show that moment.
+- Keep words in HTML, over the canvas, never inside the scene. Give `.wrap` `position: relative` so it sits in front of a full-slide canvas.
+- Check the scene in light and dark. Something nearly black or nearly white disappears in one of them.
+
+**Limits that keep it smooth**
+
+| | Aim for | How |
+| --- | --- | --- |
+| Draw calls | under 100 | `InstancedMesh` for anything repeated more than about 20 times, `mergeGeometries` for parts that never move apart |
+| Triangles | under 200,000 | 32 to 64 segments on a sphere that fills the slide, 12 to 16 on a small one |
+| Lights | the built-in light plus one or two | each extra light costs every pixel |
+| Shadows | none, or one light at 1024px | a soft dark ellipse under the object is often enough |
+| Textures | 1024px or smaller | draw them on a canvas, or put files in `decks/img/` |
+
+- Create geometries, materials and vectors once, in the setup. Creating them inside the returned function makes the animation stutter.
+- Move, turn and scale objects instead of rebuilding geometry. To move thousands of points, use a small vertex shader with a time value.
+- Avoid `transmission` (glass) and post-processing effects. Use `transparent` with low `roughness` for glass.
+- Add bevels, varied roughness and a slow camera move. Plain cubes under flat light look unfinished.
 
 ## Colour and type
 
@@ -109,7 +174,8 @@ Animation is the main reason people use Bardi, so give every deck at least one m
 - One idea per slide. The heading says the point, not the topic: "Cold water ruins espresso", not "Water temperature".
 - Slides support a speaker. Cut any sentence the speaker will say aloud.
 - Vary the layout. Three slides in a row with the same block feels like a form.
-- Do not invent facts, figures or quotes. Ask, or mark them clearly as placeholders.
+- Fill the canvas. If the bottom third is empty, make the picture or the type bigger.
+- Do not invent facts, figures or quotes. Ask, or mark them clearly as placeholders. When you finish, list every number and claim that came from your own knowledge, with its slide, so the user can check it.
 
 ## Check your work
 

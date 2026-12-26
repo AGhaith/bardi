@@ -12,8 +12,8 @@ window.DECKS = [
     file: 'decks/blocks.html',
     title: 'Building blocks',
     session: 'Reference',
-    about: 'The ready-made layouts: steps, code panels, tables, comparisons and summaries. Copy from here when you build a deck.',
-    slides: 7,
+    about: 'The ready-made layouts: steps, code panels, tables, comparisons, 3D and summaries. Copy from here when you build a deck.',
+    slides: 8,
     date: '2026-12-26',
   },
 ];
