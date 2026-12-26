@@ -1,7 +1,7 @@
 //! The folder with the user's decks (~/Bardi) and the files they share.
 use crate::{server, Library};
 use std::{fs, io, path::{Path, PathBuf}, time::UNIX_EPOCH};
-use tauri::State;
+use tauri::{Manager, State};
 
 /// Belongs to the user: written once, never updated by the app.
 fn is_users(path: &Path) -> bool {
@@ -87,6 +87,28 @@ pub fn write_file(library: State<Library>, request: tauri::ipc::Request) -> Resu
     server::save(&file, body).map_err(text)
 }
 
+/// Puts a picture in Downloads under a name that is still free, and returns that name.
+#[tauri::command(async)]
+pub fn save_picture(app: tauri::AppHandle, request: tauri::ipc::Request) -> Result<String, String> {
+    let name = request.headers().get("name").and_then(|p| server::decode(p.to_str().ok()?)).ok_or("No name")?;
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err("No picture".into()) };
+    if !body.starts_with(b"\x89PNG") { return Err("Not a picture".into()) }
+    new_picture(&app.path().download_dir().map_err(text)?, &name, body).map_err(text)
+}
+
+fn new_picture(dir: &Path, name: &str, body: &[u8]) -> io::Result<String> {
+    let plain: String = name.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '-' }).take(80).collect();
+    for n in 1..1000 {
+        let file = if n == 1 { format!("{plain} code.png") } else { format!("{plain} code {n}.png") };
+        match fs::OpenOptions::new().write(true).create_new(true).open(dir.join(&file)) {
+            Ok(mut to) => return io::Write::write_all(&mut to, body).map(|_| file),
+            Err(why) if why.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(why) => return Err(why),
+        }
+    }
+    Err(io::Error::other("Too many codes with that name in Downloads."))
+}
+
 const KEPT: usize = 30;
 
 /// Copies the decks and the list as they are now, so a chat message can be undone. Returns the copy's name.
@@ -150,6 +172,17 @@ mod tests {
         for no in ["decks/kit.js", "index.html", "../x.html", "decks/../x.html", "decks/..\\x.html", "decks/img/../../a.png", "decks/C:x.html", "/decks/a.html", "decks/.a.html"] {
             assert!(!backed_up(no), "{no}");
         }
+    }
+
+    #[test]
+    fn a_picture_never_replaces_a_file_or_leaves_the_folder() {
+        let dir = std::env::temp_dir().join(format!("bardi-picture-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        assert_eq!(new_picture(&dir, "my deck", b"a").unwrap(), "my deck code.png");
+        assert_eq!(new_picture(&dir, "my deck", b"b").unwrap(), "my deck code 2.png");
+        assert_eq!(fs::read(dir.join("my deck code.png")).unwrap(), b"a");
+        assert_eq!(new_picture(&dir, "../../x", b"c").unwrap(), "------x code.png");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

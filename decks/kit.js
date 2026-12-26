@@ -1177,6 +1177,15 @@
     addEventListener('message', e => { if (e.origin === location.origin) greet(e); });
   }
 
+  // the desktop app asks for the single-file copy when a deck is shared. A website that puts this page in a frame gets no answer
+  addEventListener('message', async e => {
+    if (e.data !== 'portable' || !['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'].includes(e.origin)) return;
+    stopTyping();
+    const portable = decodeURIComponent(location.pathname);
+    try { e.source.postMessage({ portable, title: document.title, html: await portableHTML() }, '*'); }
+    catch (err) { e.source.postMessage({ portable, why: `The deck could not be prepared. ${err.message}` }, '*'); }
+  });
+
   addEventListener('pointermove', wake);
   const online = web && !served; // on a website people come to watch, not to edit
   setMode(document.fullscreenElement || online ? 'present' : 'edit');

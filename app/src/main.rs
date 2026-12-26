@@ -64,6 +64,7 @@ fn main() {
             library::list_files,
             library::read_file,
             library::write_file,
+            library::save_picture,
             library::keep_version,
             library::restore_version,
             agents::agent_status,

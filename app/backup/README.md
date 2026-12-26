@@ -11,6 +11,7 @@ You need a free Neon account and a Cloudflare account with R2 turned on.
    npm install
    npx wrangler login
    npx wrangler r2 bucket create bardi-decks
+   npx wrangler r2 bucket create bardi-shared
    ```
 
 3. **Secrets:** paste the database connection string, then the Auth URL. Both are in the Neon console.
@@ -20,7 +21,7 @@ You need a free Neon account and a Cloudflare account with R2 turned on.
    npx wrangler secret put NEON_AUTH_BASE_URL
    ```
 
-4. **Deploy:** `npx wrangler deploy` prints the address, such as `https://bardi-backup.you.workers.dev`.
+4. **Deploy:** set `SHARE_URL` in `wrangler.jsonc` to `https://bardi-share.you.workers.dev`, then run `npm run deploy`. It prints two addresses: the backup service, and the one that shows shared decks.
 5. **Neon again:** under **Auth > Configuration > Domains**, add that address. Sign-in is refused without it.
 6. **Google only:** turn off email and password sign-in in Neon Auth. Bardi does not use it, and without checked emails a stranger could register somebody else's address.
 
@@ -34,5 +35,19 @@ You need a free Neon account and a Cloudflare account with R2 turned on.
 Anyone who knows the address can create an account. Each account can hold 100 MB, and each file 20 MB; both limits are at the top of `worker.js`. The app compresses decks and makes large pictures smaller before it uploads them.
 
 Updating a service from before Google sign-in? Run `alter table public.files add column if not exists mark text;` in the SQL editor, then deploy.
+
+## Shared decks
+
+`share.js` runs at its own address because a shared deck can run any script. It can read the `bardi-shared` bucket and nothing else. The deck sits in a frame without an origin and cannot reach the network. Keep it that way.
+
+To take a deck down, use the last part of its link:
+
+```bash
+npx wrangler r2 object delete bardi-shared/<id> --remote
+```
+
+Its owner could share it again. To stop that, delete their account in Neon.
+
+Updating a service from before sharing? Create the bucket, run the `public.shares` part of `schema.sql`, then deploy.
 
 `npm test` checks the service against a real Postgres engine, with stand-ins for Neon Auth and R2.

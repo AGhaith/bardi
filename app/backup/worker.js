@@ -8,10 +8,13 @@ const BIGGEST = 20 * 1024 * 1024, ROOM = 100 * 1024 * 1024; // one file, one acc
 const COOKIE = '__Secure-neon-auth.session_token', CHALLENGE = '__Secure-neon-auth.session_challenge';
 const PATH = /^decks\/(list\.js|(?!\.)[^/\\:\0]+\.html|img\/(?!\.)[^/\\:\0]+\.(png|jpe?g|gif|webp|svg))$/i;
 
+const ID = 'abcdefghijkmnpqrstuvwxyz23456789'; // 32 letters and digits nobody mixes up; ten of them cannot be guessed
+const newId = () => [...crypto.getRandomValues(new Uint8Array(10))].map(n => ID[n % 32]).join('');
+
 const json = (data, status = 200) => Response.json(data, { status });
 const no = (status, message) => json({ message }, status);
 
-export function backup({ sql, keys, auth, bucket, attempts, later }) {
+export function backup({ sql, keys, auth, bucket, shared, shareUrl, attempts, later }) {
   const issuer = new URL(auth).origin;
 
   // ---------- account ----------
@@ -62,6 +65,9 @@ export function backup({ sql, keys, auth, bucket, attempts, later }) {
   // the account goes last: if a step fails, the person is still signed in and can try again
   const remove = async owner => {
     for (let found; (found = await bucket.list({ prefix: `${owner}/` })).objects.length;) await bucket.delete(found.objects.map(o => o.key));
+    const links = await sql`select id from public.shares where owner = ${owner}`;
+    if (links.length) await shared.delete(links.map(l => l.id));
+    await sql`delete from public.shares where owner = ${owner}`;
     await sql`delete from public.files where owner = ${owner}`;
     await sql`delete from neon_auth."user" where id = ${owner}`; // its sessions and Google link go with it
     return json({});
@@ -102,6 +108,33 @@ export function backup({ sql, keys, auth, bucket, attempts, later }) {
     return file ? new Response(file.body, { headers: { 'Content-Type': 'application/octet-stream' } }) : no(404, 'Not in the backup.');
   };
 
+  // ---------- shared decks: one file each, in a bucket of their own, shown by share.js at another address ----------
+  const publish = async (request, owner, path) => {
+    if (!(await attempts.limit({ key: `share:${owner}` })).success) return no(429, 'Too many changes. Wait a minute, then try again.');
+    if (!(Number(request.headers.get('Content-Length')) <= BIGGEST)) return no(413, 'That deck is larger than 20 MB.');
+    const body = new Uint8Array(await request.arrayBuffer());
+    if (body.length > BIGGEST) return no(413, 'That deck is larger than 20 MB.');
+    if (body[0] !== 0x1f || body[1] !== 0x8b) return no(400, 'That is not a packed deck.');
+    let title = '';
+    try { title = decodeURIComponent(request.headers.get('X-Title') || '').slice(0, 120); } catch { /* no title */ }
+    const [{ used, known }] = await sql`select (select coalesce(sum(size), 0) from public.files where owner = ${owner}) + (select coalesce(sum(size), 0) from public.shares where owner = ${owner} and path <> ${path}) as used, exists(select from neon_auth."user" where id = ${owner}) as known`;
+    if (!known) return no(401, 'This account was deleted.');
+    if (Number(used) + body.length > ROOM) return no(413, 'Your backup and shared decks are full (100 MB).');
+    const fresh = newId();
+    const [{ id }] = await sql`insert into public.shares (owner, path, id, size) values (${owner}, ${path}, ${fresh}, ${body.length}) on conflict (owner, path) do update set size = excluded.size, updated_at = now() returning id`;
+    try { await shared.put(id, body, { customMetadata: { title: encodeURIComponent(title) } }); }
+    catch (why) { if (id === fresh) await sql`delete from public.shares where id = ${id}`; throw why; }
+    // stopped on another computer while this was uploading
+    if (!(await sql`select from public.shares where id = ${id}`).length) { await shared.delete(id); return no(409, 'Sharing was stopped. Try again.'); }
+    return json({ path, url: `${shareUrl}/${id}`, at: new Date().toISOString() });
+  };
+  const links = async owner => json((await sql`select path, id, updated_at from public.shares where owner = ${owner} order by path`).map(s => ({ path: s.path, url: `${shareUrl}/${s.id}`, at: new Date(s.updated_at).toISOString() })));
+  const unpublish = async (owner, path) => { // the file goes first: if that fails, the link is still listed and can be stopped again
+    const [row] = await sql`select id from public.shares where owner = ${owner} and path = ${path}`;
+    if (row) { await shared.delete(row.id); await sql`delete from public.shares where id = ${row.id}`; }
+    return json({});
+  };
+
   return async request => {
     const { pathname, searchParams } = new URL(request.url), route = `${request.method} ${pathname}`;
     if (route === 'POST /google/start') return googleStart(request);
@@ -109,15 +142,18 @@ export function backup({ sql, keys, auth, bucket, attempts, later }) {
     if (route === 'POST /google/finish') return googleFinish(request);
     if (route === 'POST /token') return token(request);
     if (route === 'POST /sign-out') return leave(request);
-    if (!['/files', '/file', '/delete'].includes(pathname)) return no(404, 'Nothing here.');
+    if (!['/files', '/file', '/delete', '/shares', '/share', '/unshare'].includes(pathname)) return no(404, 'Nothing here.');
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '')?.[1] || '';
     const owner = await jwtVerify(bearer, keys, { algorithms: ['EdDSA'], issuer, audience: issuer, requiredClaims: ['sub', 'exp'] })
       .then(t => t.payload.role === 'authenticated' && t.payload.sub, why => { if (why.code === 'ERR_JWKS_TIMEOUT') throw why; });
     if (!owner) return no(401, 'Please sign in again.');
     if (route === 'GET /files') return json((await sql`select path, rev, mark from public.files where owner = ${owner} order by path`).map(f => ({ path: f.path, rev: Number(f.rev), mark: f.mark })));
     if (route === 'POST /delete') return remove(owner);
+    if (route === 'GET /shares') return links(owner);
     const path = searchParams.get('path') || '';
     if (!PATH.test(path)) return no(400, 'That is not a deck file.');
+    if (route === 'POST /unshare') return unpublish(owner, path);
+    if (route === 'PUT /share') return path.endsWith('.html') ? publish(request, owner, path) : no(400, 'That is not a deck.');
     if (route === 'GET /file') return send(owner, path);
     if (route === 'PUT /file') return save(request, owner, path);
     return no(405, 'Not possible.');
@@ -128,11 +164,11 @@ let keys; // the public keys are the same for every request, and jose refreshes 
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin');
-    const cors = { Vary: 'Origin', ...(APP.includes(origin) && { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, X-Mark, X-Session', 'Access-Control-Max-Age': '86400' }) };
+    const cors = { Vary: 'Origin', ...(APP.includes(origin) && { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, X-Mark, X-Session, X-Title', 'Access-Control-Max-Age': '86400' }) };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const auth = env.NEON_AUTH_BASE_URL.replace(/\/$/, '');
     keys ||= createRemoteJWKSet(new URL(auth + '/.well-known/jwks.json'));
-    const answer = await backup({ sql: neon(env.DATABASE_URL), keys, auth, bucket: env.DECKS, attempts: env.ATTEMPTS, later: p => ctx.waitUntil(p) })(request)
+    const answer = await backup({ sql: neon(env.DATABASE_URL), keys, auth, bucket: env.DECKS, shared: env.SHARED, shareUrl: env.SHARE_URL, attempts: env.ATTEMPTS, later: p => ctx.waitUntil(p) })(request)
       .catch(why => { console.error(JSON.stringify({ path: new URL(request.url).pathname, error: String(why) })); return no(500, 'The backup service had a problem.'); });
     const out = new Response(answer.body, answer);
     for (const [name, value] of Object.entries(cors)) out.headers.set(name, value);

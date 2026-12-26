@@ -19,13 +19,17 @@ The copies are private to your account. They are not end-to-end encrypted, which
 
 Accounts are stored with [Neon](https://neon.com/privacy-policy) in Frankfurt. Files are stored with [Cloudflare](https://www.cloudflare.com/privacypolicy/). Cloudflare also sees your network address when the app talks to our server.
 
+## If you share a deck
+
+Sharing puts a copy of that one deck on our server, without your notes. Anyone who has the link can open it, so do not share private material. Your name and email are not shown. **Stop sharing** deletes the copy and turns the link off. People who watch a deck do not need an account. Cloudflare sees their network address, as with any website.
+
 ## If you chat
 
 Your messages go to the assistant you chose: Claude, Codex or Antigravity. It can also read the decks in your Bardi folder. Its maker's own privacy terms apply. We never see your chats.
 
 ## Delete everything
 
-Open **Account** in the app and choose **Delete my account and backup**. This removes your account and every file in your backup straight away. Neon can keep short-lived recovery copies of the database for a few hours or days. The decks on your computer stay.
+Open **Account** in the app and choose **Delete my account and backup**. This removes your account and every file in your backup and every shared deck straight away. Neon can keep short-lived recovery copies of the database for a few hours or days. The decks on your computer stay.
 
 ## Questions
 
