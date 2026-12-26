@@ -20,6 +20,7 @@ decks/
   welcome.html      Demo deck: what the animation can do.
   blocks.html       Reference deck: every common layout block.
   *.html            One file per deck.
+app/                Desktop app for Mac and Windows.
 docs/               This file, the logo and screenshots.
 ```
 
@@ -77,3 +78,31 @@ export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 ## The server
 
 `serve.py` listens only on `127.0.0.1`. It writes only to existing `.html` files directly inside `decks/`, and replaces them in one step so a crash cannot leave half a file. It refuses saves whose `Host` header is not the local address, so a website cannot write to your decks by pointing its own domain at your computer. It also refuses saves from a tab whose copy is out of date. Keep all four protections.
+
+## The desktop app
+
+`app/` is a [Tauri 2](https://tauri.app) app: a small Rust program that shows the pages in the system's own web view. To run it, install [Rust](https://rustup.rs) and Node, then:
+
+```bash
+cd app
+npx @tauri-apps/cli@2.13.1 dev
+```
+
+`build` instead of `dev` makes the app. The **Desktop app** workflow on GitHub builds it for Mac and Windows. The builds are not signed, so both systems warn before opening one.
+
+```
+app/src/main.rs     Starts everything and opens the window.
+app/src/server.rs   serve.py again, in Rust, with the same four protections.
+app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates never replace a deck.
+app/src/agents.rs   Runs Claude Code, Codex or the Antigravity CLI for the chat.
+app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), backup.js, sync.js.
+app/supabase.sql    The table for backups.
+```
+
+**The deck is in a frame from another origin** (`http://127.0.0.1:8767`), so a script in a deck cannot reach the app. They talk only through `postMessage`, in `theme.js`. Set `BARDI_HOME` to use another folder while testing.
+
+**Chat.** Each message starts the agent's own command line tool once, and later messages continue its session. `agents.rs` gives every agent the same limits: it may read and change files in the library, but not outside it. `agents.js` turns their three output formats into the same few events. To add an agent, add its arguments in `arguments()`, its reader and name in `agents.js`, and a case in `agents.test.mjs`. If someone switches agents in the middle of a chat, the new one is sent what it missed.
+
+**Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup.
+
+Tests: `cargo test`, `node ui/agents.test.mjs` and `node ui/sync.test.mjs`, all in `app/`.
