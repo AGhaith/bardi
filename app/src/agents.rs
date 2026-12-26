@@ -1,8 +1,11 @@
 //! Chat runs the user's own Claude Code, Codex or Antigravity CLI, unmodified and signed in by them.
 //! Bardi never sees their credentials.
-use crate::Library;
+use crate::{library, Library};
 use std::{env, io::{BufRead, BufReader, Read, Write}, path::PathBuf, process::{Child, Command, Stdio}, sync::Mutex};
-use tauri::{ipc::Channel, State};
+use tauri::{ipc::Channel, Manager, State};
+
+/// How to work and what to leave alone. The limits are also enforced: `chat` puts the app's own files back.
+const RULES: &str = include_str!("chat.md");
 
 #[derive(Default)]
 pub struct Running(Mutex<Option<Child>>);
@@ -69,10 +72,12 @@ pub fn agent_models(library: State<Library>, agent: String) -> Result<String, St
 fn arguments(agent: &str, model: Option<&str>, session: Option<&str>) -> Result<Vec<String>, String> {
     let safe = |s: &&str| !s.is_empty() && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/[]".contains(c));
     if [model, session].iter().flatten().any(|s| !safe(s)) { return Err("That model or chat name is not valid.".into()); }
+    let rules = RULES.replace('\n', " "); // Windows refuses line breaks in what is passed to a .cmd file
+    let instructions = format!("developer_instructions={}", serde_json::Value::from(rules.as_str())); // a JSON string is also a TOML string
     let mut args: Vec<&str> = match agent {
         "claude" => vec!["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--restricted", "--strict-mcp-config",
-            "--permission-mode", "acceptEdits", "--permission-prompts", "none"],
-        "codex" => vec!["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "workspace-write", "--web-search", "disabled"],
+            "--permission-mode", "acceptEdits", "--permission-prompts", "none", "--append-system-prompt", &rules],
+        "codex" => vec!["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "workspace-write", "--web-search", "disabled", "-c", &instructions],
         _ => vec!["--input-format", "stream-json", "--output-format", "stream-json", "--mode", "accept-edits", "--sandbox"],
     };
     if let Some(name) = model { args.extend(["--model", name]); }
@@ -87,12 +92,18 @@ fn arguments(agent: &str, model: Option<&str>, session: Option<&str>) -> Result<
 }
 
 /// Sends one message and passes on every line the agent prints (one JSON event each).
+/// Returns the app's own files that were changed and put back.
 #[tauri::command(async)]
-pub fn chat(library: State<Library>, running: State<Running>, agent: String, model: Option<String>, session: Option<String>, prompt: String, events: Channel<String>) -> Result<(), String> {
+pub fn chat(app: tauri::AppHandle, library: State<Library>, running: State<Running>, agent: String, model: Option<String>, session: Option<String>, prompt: String, events: Channel<String>) -> Result<Vec<String>, String> {
     let mut command = command(&agent, &library)?;
     command.args(arguments(&agent, model.as_deref(), session.as_deref())?);
+    // agy has no flag for instructions, so its first message carries them
+    let prompt = if agent == "agy" && session.is_none() { format!("<instructions>\n{RULES}</instructions>\n\n{prompt}") } else { prompt };
     let input = if agent == "agy" { serde_json::json!({ "event": "user", "message": { "content": prompt } }).to_string() + "\n" } else { prompt };
-    run(command, &input, &running, |line| { let _ = events.send(line); })
+    let own = library::own_files(&app.path().resource_dir().map_err(|e| e.to_string())?.join("library"), &library.0).map_err(|e| e.to_string())?;
+    let done = run(command, &input, &running, |line| { let _ = events.send(line); });
+    let mended = library::mend(&library.0, &own); // also after a stop or a failure
+    done.map(|()| mended)
 }
 
 fn run(mut command: Command, input: &str, running: &Running, mut each: impl FnMut(String)) -> Result<(), String> {
@@ -172,6 +183,6 @@ mod tests {
     fn arguments_cannot_be_smuggled_in() {
         assert!(arguments("claude", Some("--dangerously-skip-permissions"), None).is_err());
         assert!(arguments("codex", None, Some("a b")).is_err());
-        assert_eq!(arguments("codex", Some("gpt-6"), Some("id")).unwrap()[8..], ["--model", "gpt-6", "resume", "id", "-"]);
+        assert_eq!(arguments("codex", Some("gpt-6"), Some("id")).unwrap()[10..], ["--model", "gpt-6", "resume", "id", "-"]);
     }
 }
