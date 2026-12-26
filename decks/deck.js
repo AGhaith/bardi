@@ -20,8 +20,55 @@ const aurora = document.getElementById('aurora');
 const pad = n => String(n).padStart(2, '0');
 let i = 0;
 
+// Two things with the same data-morph name on the old and the new slide become one that moves, grows and recolours.
+// Only Web Animations are used, so nothing is left in the page for the editor to save.
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function takeMorph(from, to) {
+  if (!from || from === to || !from.classList.contains('is-active') || still.matches) return;
+  if (document.body.classList.contains('kit-edit') || document.documentElement.classList.contains('kit-embed')) return;
+  const look = el => {
+    const { fontSize, textAlign, color, backgroundColor, borderRadius } = getComputedStyle(el);
+    return { el, box: el.getBoundingClientRect(), size: parseFloat(fontSize), textAlign, color, backgroundColor, radius: parseFloat(borderRadius) || 0, round: borderRadius.includes('%') };
+  };
+  const old = new Map([...from.querySelectorAll('[data-morph]')].map(el => [el.dataset.morph, look(el)]));
+  const pairs = [...to.querySelectorAll('[data-morph]')].filter(el => old.has(el.dataset.morph)).map(el => [old.get(el.dataset.morph), el]);
+  if (!pairs.length) return;
+  return () => {
+    const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-k')) || 1;
+    const time = { duration: 850, easing: 'cubic-bezier(.6, 0, .1, 1)' };
+    // the new slide is there at once; what is new on it fades in around the moving things
+    to.animate({ opacity: [1, 1], transform: ['none', 'none'] }, 900);
+    const arrive = box => [...box.children].forEach(el => {
+      if (pairs.some(([, m]) => m === el)) return;
+      if (el.querySelector('[data-morph]')) return arrive(el);
+      if (getComputedStyle(el).animationName === 'none') el.animate({ opacity: [0, 1] }, { duration: 450, delay: 350, fill: 'backwards' });
+    });
+    arrive(to);
+    for (const [a, el] of pairs) {
+      a.el.animate({ opacity: [0, 0] }, 900);
+      // its own entrance would fight with the move
+      for (const own of el.getAnimations()) if (own.effect.getComputedTiming().endTime !== Infinity) own.finish();
+      const b = look(el), style = getComputedStyle(el), own = style.transform === 'none' ? '' : style.transform;
+      const text = el.textContent.trim() !== '', s = a.size / b.size;
+      const sx = text ? s : a.box.width / b.box.width, sy = text ? s : a.box.height / b.box.height;
+      const start = (x, y) => `translate(${x}px, ${y}px) scale(${sx}, ${sy}) ${own}`;
+      // text keeps its proportions and stays on its own edge; anything else stretches from its centre
+      const side = !text || b.textAlign === 'center' ? .5 : ['right', 'end'].includes(b.textAlign) ? 1 : 0;
+      const probe = el.animate({ transform: [start(0, 0), start(0, 0)] }, 1000), p = el.getBoundingClientRect();
+      probe.cancel();
+      const unit = k * (parseFloat(style.scale) || 1);
+      const x = (a.box.left + a.box.width * side - p.left - p.width * side) / unit, y = (a.box.top + a.box.height / 2 - p.top - p.height / 2) / unit;
+      const frames = [{ transform: start(x, y), color: a.color, backgroundColor: a.backgroundColor, opacity: 1 }, { transform: start(0, 0).replace(/scale\([^)]*\)/, 'scale(1, 1)'), color: b.color, backgroundColor: b.backgroundColor, opacity: 1 }];
+      // corners are stretched with the shape, so they start at the radius that looks right after stretching
+      const corner = look => look.round ? Math.min(look.box.width, look.box.height) / k / 2 : look.radius;
+      if (!text && corner(a) + corner(b)) { frames[0].borderRadius = `${corner(a) / sx}px / ${corner(a) / sy}px`; frames[1].borderRadius = `${corner(b)}px`; }
+      el.animate(frames, time);
+    }
+  };
+}
+
 function show(n) {
-  const slides = all();
+  const slides = all(), morph = takeMorph(slides[i], slides[Math.max(0, Math.min(slides.length - 1, n))]);
   i = Math.max(0, Math.min(slides.length - 1, n));
   slides.forEach((s, k) => {
     s.classList.toggle('is-active', k === i);
@@ -30,6 +77,7 @@ function show(n) {
     s.querySelectorAll('svg').forEach(g => k === i ? g.unpauseAnimations() : g.pauseAnimations()); // SMIL packets only run on the shown slide
   });
   slides[i].scrollTop = 0;
+  morph?.();
   cur.textContent = pad(i + 1);
   document.getElementById('tot').textContent = pad(slides.length);
   bar.style.width = ((i + 1) / slides.length * 100) + '%';

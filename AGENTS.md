@@ -76,6 +76,7 @@ Every slide is exactly 1920 by 1080 pixels and is scaled to fit the screen. Size
 | Table | `.table-wrap` around a `table`; give each body `tr` a `style="--i:N"` |
 | Highlighted table row | `tr.hit` lights up while the other rows dim |
 | Real 3D | `canvas` with `data-scene`, see [3D](#3d) |
+| The same thing on two slides | `data-morph="name"` on both, see [Morph](#morph) |
 | Diagram | `svg.graph`: `path` with `pathLength="1"`, `circle`, `text`, each with `--d` as its delay |
 | Moving dot in a diagram | `<circle class="packet" r="7">` with an `animateMotion` inside |
 | Small label | `.pill` |
@@ -112,6 +113,23 @@ Rules for every animation:
 - Do not use `.slide` in a deck's own selectors for anything thumbnails need. Thumbnails are copies without that class. Add a class of your own to the `section` instead, such as `class="slide tall"`, and use `.tall`.
 - Prefer animating `transform`, `opacity`, `clip-path` and `stroke-dashoffset`; they stay smooth.
 - For reveals or effects, use CSS keyed to `.is-active`. Scripts must not leave attributes, classes or elements on a slide, because the editor saves them into the file.
+
+## Morph
+
+When something stays on screen from one slide to the next, let it travel instead of fading out and in. Give it the same `data-morph` name on both slides:
+
+```html
+<i class="dot" data-morph="sales"></i>   <!-- slide 4: a small circle -->
+<i class="bar" data-morph="sales"></i>   <!-- slide 5: a wide bar -->
+```
+
+Position, size, corners and colours change over in one move, forwards and backwards. Everything else on the new slide fades in. Slides 8 and 9 of `blocks.html` are an example.
+
+- Use it when the audience should keep track of one thing: a part that becomes the topic, dots that become a chart, a title that moves to the corner.
+- Names are unique within a slide. Put them on HTML elements or on a whole `svg`, not on parts inside an `svg`.
+- Keep a shape and its text in separate elements. Text keeps its proportions, shapes stretch.
+- Duplicating a slide in the editor keeps the names, so moving things on the copy is enough.
+- With reduced motion the slides change as usual.
 
 ## 3D
 
