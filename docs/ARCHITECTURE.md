@@ -109,6 +109,8 @@ To release:
 
 `app/ui/store.js` shows the store and `service/store.js` keeps it. An upload has two files: the page people watch, which runs in the same closed frame as a shared deck, and the deck they download, with its pictures. They are made on the author's computer and could differ, so the keeper sees every piece of code in the download before approving it. A downloaded deck runs next to the person's other decks. `on_navigation` in `main.rs` and the server's policy keep it from sending anything away, but it could still change them.
 
+`app/ui/sand.js` draws the desert behind it with one small WebGL shader. It stops when the store closes, and stands still for people who ask for less motion. Words sit straight on it, so keep its colours within the contrast rule in both themes.
+
 ## Deck files
 
 A `.bardi` file is gzipped JSON: `{ "bardi": 1, "html": …, "images": { "decks/img/a.webp": base64 } }`. The HTML is the deck file as it is, notes included. Raise the number only if an older app could not read the file. `app/ui/opened.js` writes and reads it, and `app/src/opened.rs` takes the file from the system: an event on the Mac, an argument on Windows, where a second start hands it to the app that is open.
@@ -145,11 +147,11 @@ app/src/main.rs     Starts everything and opens the window.
 app/src/server.rs   serve.py again, in Rust, with the same four protections.
 app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates add new example decks and refresh the ones nobody changed (`.delivered` holds them as delivered). A deck the person edited, deleted or made is never touched.
 app/src/agents.rs   Runs Claude Code, Codex or the Antigravity CLI for the chat.
-app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), welcome.js (first launch; img/ holds the dune pictures behind it), backup.js (account and backup), sync.js, pack.js (makes uploads smaller), sound.js (made in code, no audio files).
+app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), welcome.js (first launch; img/ holds the dune pictures behind it), backup.js (account and backup), profile.js (picture and username in Account), join.js (the questions after a first sign-in), date.js (the date field; use it wherever a date is asked), sync.js, pack.js (makes uploads smaller), sound.js (made in code, no audio files).
 app/tests/          Tests of the window's scripts.
 ```
 
-**The deck is in a frame from another origin** (`http://127.0.0.1:8767`), so a script in a deck cannot reach the app. They talk only through `postMessage`, in `theme.js`. Set `BARDI_HOME` to use another folder while testing.
+**The deck is in a frame from another origin** (`http://127.0.0.1:8767`), so a script in a deck cannot reach the app. They talk only through `postMessage`, in `theme.js`: the page says what is on screen and which theme it has, the app asks it to reload or to switch the theme. Set `BARDI_HOME` to use another folder while testing.
 
 **Chat.** Each message starts the agent's own command line tool once, and later messages continue its session. `agents.rs` gives every agent the same limits: it may read and change files in the library, but not outside it. `agents.js` turns their three output formats into the same few events. To add an agent, add its arguments in `arguments()`, its reader and name in `agents.js`, and a case in `agents.test.mjs`. If someone switches agents in the middle of a chat, the new one is sent what it missed.
 

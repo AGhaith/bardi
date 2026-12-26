@@ -12,6 +12,18 @@ create table public.files (
 -- Only the Worker reads this table. With no policies, every other role sees nothing, even if the Data API is turned on.
 alter table public.files enable row level security;
 
+-- What people tell us about themselves after their first sign-in. Usernames are kept in small letters, so Ann and ann are the same one.
+create table public.people (
+  owner uuid primary key,
+  name text not null check (length(name) between 1 and 80),
+  username text not null unique check (username ~ '^[a-z0-9_]{3,20}$'),
+  born date not null,
+  renamed_at timestamptz, -- the last change of username; the first one can be made at any time
+  picture text check (length(picture) <= 100000), -- a small square JPEG as a data: address, made by the app
+  created_at timestamptz not null default now()
+);
+alter table public.people enable row level security;
+
 -- One row per shared deck. The page itself is in the bardi-shared bucket under `id`, which is also its address.
 create table public.shares (
   owner uuid not null,

@@ -17,6 +17,7 @@ const PICTURE = `<svg viewBox="0 0 640 520">
     <g class="deck d1"><rect x="55" y="126" width="162" height="102" rx="10"/><path d="M76 156h78M76 180h48"/></g>
     <g class="deck d2"><rect x="239" y="126" width="162" height="102" rx="10"/><g transform="translate(186 92) scale(.43)">${CAT}</g></g>
     <g class="deck d3"><rect x="423" y="126" width="162" height="102" rx="10"/><path d="M446 208v-24M472 208v-42M498 208v-60"/></g></g>
+  <g class="scene s5" aria-hidden="true"><rect class="face" x="62" y="82" width="190" height="299" rx="14"/><g transform="translate(-62 161) scale(.62)">${CAT}</g><text class="full" x="286" y="226"></text><text class="at" x="286" y="272"></text><path class="floor" d="M286 338H560"/></g>
   <g class="spot" aria-hidden="true"><circle class="hop" r="15"/></g>
 </svg>`;
 const STEPS = [
@@ -26,7 +27,8 @@ const STEPS = [
 ];
 const TIMES = ['dawn', 'day', 'dusk', 'night'];
 
-export function welcome({ make, google, turnOn, privacy, play, shown, done }) {
+/** With `ask`, a title and a form, it shows only that page. Returns how to close it. */
+export function welcome({ make, google, turnOn, privacy, play, shown, done, ask }) {
   const text = make('div', { className: 'words' }), root = make('section', { id: 'welcome', role: 'dialog', ariaModal: 'true' });
   root.setAttribute('aria-labelledby', 'welcome-title');
   const art = make('div', { className: 'art' });
@@ -166,8 +168,8 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done }) {
       go.disabled = true;
       go.lastChild.textContent = 'Waiting for your browser';
       cancel.hidden = false;
-      try { signedIn(await google()); }
-      catch (why) { if (why) problem.textContent = why.message || String(why); }
+      try { signedIn(await google(question)); }
+      catch (why) { if (root.dataset.step === '5') return enter(); if (why) problem.textContent = why.message || String(why); }
       go.disabled = false;
       go.lastChild.textContent = 'Continue with Google';
       cancel.hidden = true;
@@ -177,17 +179,34 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done }) {
     const cancel = make('button', { textContent: 'Cancel', hidden: true, onclick: () => google.stop() });
     const guest = button('Continue as a guest', () => { google.stop(); play('tap'); close(); }, 'guest');
     const row = (name, ...words) => make('div', {}, make('dt', { textContent: name }), make('dd', {}, ...words));
-    paint(3, h('Your decks are yours'), p('We do not need your data. No ads, no tracking. We never sell it or train AI with it.', 'say-it'),
+    paint(3, h('Your decks are yours'), p('You can use Bardi without giving us anything. No ads, no tracking. We never sell your data or train AI with it.', 'say-it'),
       make('dl', {},
         row('As a guest', 'Everything Bardi saves stays on this computer. Nothing is sent to us.'),
-        row('Signed in', 'We keep your name, email and Google picture link. Decks are copied to our server only if you turn backup on. You can delete it all at any time.'),
+        row('Signed in', 'We keep your name, username, date of birth, email, Google picture link and any picture you add. Decks are copied to our server only if you turn backup on. You can delete it all at any time.'),
         row('In the chat', 'Your messages go to the assistant you chose, under its own terms.')),
       make('div', { className: 'stack' }, go, cancel, guest), problem,
       make('div', { className: 'small' }, button('Read the privacy notes', privacy)));
   };
+  const question = (title, form) => {
+    const pen = document.createElement('canvas').getContext('2d'), write = (kind, words, blank, most) => {
+      const line = svg.querySelector(kind);
+      pen.font = '700 100px "Bricolage Grotesque"';
+      line.textContent = words || blank;
+      line.style.fontSize = `${Math.min(most, 27400 / pen.measureText(line.textContent).width)}px`;
+      line.classList.toggle('blank', !words);
+    };
+    const card = () => { write('.full', form.elements.name.value.trim(), 'Your name', 46); write('.at', form.elements.username.value && `@${form.elements.username.value.toLowerCase()}`, '@username', 28); };
+    form.addEventListener('input', card);
+    card();
+    paint(5, h(title), form);
+    [...form.elements].find(e => e.required && !e.value)?.focus({ preventScroll: true });
+    return ask ? close : () => {};
+  };
   const signedIn = user => paint(4, h('You are signed in'), p(user.email, 'who'), p('Should Bardi keep a copy of your decks? You can then restore them, or open them on another computer. Change this at any time under Account.', 'say-it'),
     make('div', { className: 'row' }, button('Turn backup on', () => { turnOn(); close(); }, 'main big'), button('Not now', () => { play('tap'); close(); })));
+  if (ask) { at = 3; root.className = 'calm'; root.dataset.step = 5; }
   document.body.append(root);
   const ready = TIMES.map(time => { const still = new Image(); still.src = `img/${time}.webp`; return still.decode().catch(() => {}); }); // so no step waits for a picture
-  Promise.all([shown, document.fonts.load('700 40px "Bricolage Grotesque"'), ...ready]).finally(() => { measure(); page(0); });
+  Promise.all([shown, document.fonts.load('700 40px "Bricolage Grotesque"'), ...ready]).finally(() => { measure(); if (ask) question(...ask); else page(0); });
+  return close;
 }

@@ -17,7 +17,12 @@ const deck = $('deck'), home = await invoke('server_url'), origin = new URL(home
 const say = word => deck.contentWindow.postMessage(word, origin);
 let at = { path: '/', slide: 1 }, title = 'Bardi', showing = null; // the open panel
 let store = null, file = null; // two pages that can lie over the deck
-const head = () => { $('title').textContent = store?.open ? 'Deck store' : file?.open ? 'Deck file' : title; $('share-tab').hidden = !!store?.open || !!file?.open || !at.path.startsWith('/decks/'); };
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), EASE = 'cubic-bezier(.32, .72, 0, 1)';
+const head = () => {
+  const name = store?.open ? 'Deck store' : file?.open ? 'Deck file' : title;
+  if (name !== $('title').textContent) { $('title').textContent = name; $('title').animate([{ opacity: 0 }, {}], { duration: 220, easing: 'ease' }); }
+  $('share-tab').hidden = !!store?.open || !!file?.open || !at.path.startsWith('/decks/');
+};
 addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow || typeof e.data?.bardi !== 'string') return;
   const url = new URL(e.data.bardi, origin);
@@ -34,6 +39,7 @@ deck.src = home;
 const shown = new Promise(done => deck.addEventListener('load', () => done(invoke('show_window')), { once: true }));
 $('home').onclick = () => { shop(false); deck.src = home; };
 $('folder').onclick = () => invoke('open_folder');
+$('theme').onclick = () => { play('tap'); say(deck.hidden ? 'theme-hidden' : 'theme'); }; // the page on screen keeps the choice and answers with it (theme.js)
 const drawSound = () => $('sound').setAttribute('aria-pressed', !muted());
 $('sound').onclick = () => { mute(!muted()); drawSound(); play('change', 2); };
 drawSound();
@@ -53,7 +59,11 @@ const panel = $('panel');
 const show = name => {
   showing = showing === name ? null : name;
   if (showing) for (const name of ['chat', 'backup', 'share', 'update']) $(name).hidden = showing !== name;
+  const before = deck.offsetWidth;
   document.body.classList.toggle('open', !!showing);
+  // the deck gets its new width at once; this lets the slide glide there from the size and place it had
+  const after = deck.offsetWidth, tall = deck.offsetHeight / 1080, size = wide => Math.min(wide / 1920, tall);
+  if (after && before !== after && at.path.startsWith('/decks/') && !calm.matches) deck.animate([{ transform: `translateX(${(before - after) / 2}px) scale(${size(before) / size(after)})` }, { transform: 'none' }], { duration: 320, easing: EASE });
   panel.inert = !showing;
   for (const tab of ['chat', 'backup', 'share', 'update']) $(`${tab}-tab`).setAttribute('aria-expanded', showing === tab);
   if (showing === 'chat') { $('text').focus({ preventScroll: true }); ready(); }
@@ -309,7 +319,13 @@ label();
 const privacy = () => invoke('open_page', { url: 'https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md' });
 const update = startUpdate({ make, root: $('update'), tab: $('update-tab'), write, invoke, Channel, isBusy: () => busy, play });
 const updates = () => { play('tap'); show('update'); update.look(); };
-const account = startBackup({ updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
+// the desert covers the app; nothing behind it can be reached until it is gone
+const cover = (props, done = () => {}) => {
+  const behind = [document.querySelector('header'), document.querySelector('main')], was = document.activeElement;
+  behind.forEach(el => { el.inert = true; });
+  return welcome({ make, privacy, play, shown, ...props, done: () => { behind.forEach(el => { el.inert = false; }); if (was?.isConnected) was.focus(); done(); } });
+};
+const account = startBackup({ show: (...ask) => cover({ ask }), play, updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
 
 // ---------- sharing ----------
 // the deck makes its own single-file copy (portableHTML in kit.js), because only its page knows what it uses
@@ -344,8 +360,5 @@ const share = startShare({ account, make, root: $('share'), copy, invoke, play, 
 
 // ---------- the first launch ----------
 if (!localStorage.getItem('welcomed')) {
-  const behind = [document.querySelector('header'), document.querySelector('main')];
-  behind.forEach(el => { el.inert = true; });
-  welcome({ make, privacy, google: account.google, turnOn: account.turnOn, play, shown,
-    done: () => { localStorage.setItem('welcomed', '1'); behind.forEach(el => { el.inert = false; }); play('done'); } });
+  cover({ google: account.google, turnOn: account.turnOn }, () => { localStorage.setItem('welcomed', '1'); play('done'); });
 }

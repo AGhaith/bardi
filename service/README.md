@@ -36,6 +36,8 @@ Anyone who knows the address can create an account. Each account can hold 100 MB
 
 Updating a service from before Google sign-in? Run `alter table public.files add column if not exists mark text;` in the SQL editor, then deploy.
 
+Updating a service from before usernames? Run the `public.people` part of `schema.sql`, then deploy, in that order: sign-in reads that table.
+
 ## Shared decks
 
 `share.js` runs at its own address because a shared deck can run any script. It can read the `bardi-shared` bucket and nothing else. The deck sits in a frame without an origin and cannot reach the network. Keep it that way.

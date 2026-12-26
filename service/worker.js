@@ -12,6 +12,15 @@ const PATH = /^decks\/(list\.js|(?!\.)[^/\\:\0]+\.html|img\/(?!\.)[^/\\:\0]+\.(p
 const ID = 'abcdefghijkmnpqrstuvwxyz23456789'; // 32 letters and digits nobody mixes up; ten of them cannot be guessed
 const newId = () => [...crypto.getRandomValues(new Uint8Array(10))].map(n => ID[n % 32]).join('');
 
+// a real calendar day, long enough ago; the app checks the same, for a quicker answer
+const YOUNGEST = 7;
+export const bornOk = (born, now = new Date()) => {
+  if (!/^\d{4}-\d\d-\d\d$/.test(born) || born < '1900' || new Date(`${born}T00:00:00Z`).toJSON()?.slice(0, 10) !== born) return false;
+  return born <= `${now.getUTCFullYear() - YOUNGEST}${now.toJSON().slice(4, 10)}`;
+};
+
+const RENAME = 14 * 24 * 60 * 60 * 1000, USERNAME = /^[a-z0-9_]{3,20}$/i, NAMING = 'A username has 3 to 20 letters, numbers or underscores.';
+
 const json = (data, status = 200) => Response.json(data, { status });
 const no = (status, message) => json({ message }, status);
 
@@ -48,7 +57,7 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     if (![challenge, verifier].every(v => typeof v === 'string' && /^[\w.%+/=-]+$/.test(v))) return no(400, 'Google did not finish the sign-in. Please try again.');
     const answer = await ask(request, `/get-session?neon_auth_session_verifier=${encodeURIComponent(verifier)}`, { cookie: `${CHALLENGE}=${challenge}` });
     const data = await answer.json().catch(() => null), session = sessionOf(answer);
-    return answer.ok && session && data?.user ? json({ session, email: data.user.email, id: data.user.id }) : no(401, 'Google did not finish the sign-in. Please try again.');
+    return answer.ok && session && data?.user ? json({ session, email: data.user.email, id: data.user.id, name: data.user.name || '', joined: (await sql`select from public.people where owner = ${data.user.id}`).length > 0 }) : no(401, 'Google did not finish the sign-in. Please try again.');
   };
   const token = async request => {
     const session = request.headers.get('X-Session') || '';
@@ -56,6 +65,44 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     const answer = await ask(request, '/get-session', { session }), jwt = answer.headers.get('set-auth-jwt');
     if (answer.status >= 500) return no(502, 'The account service did not answer.');
     return jwt ? json({ token: jwt, session: sessionOf(answer) || session }) : no(401, 'Please sign in again.');
+  };
+  const join = async (request, owner) => {
+    if (!(await attempts.limit({ key: `join:${owner}` })).success) return no(429, 'Too many tries. Wait a minute, then try again.');
+    const about = await request.json().catch(() => null) || {}, [name, username, born] = [about.name, about.username, about.born].map(v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim() : '');
+    if (!name || name.length > 80) return no(400, 'Enter your full name.');
+    if (!USERNAME.test(username)) return no(400, NAMING);
+    if (!bornOk(born)) return no(400, `Check your date of birth. You must be at least ${YOUNGEST}.`);
+    if (!(await sql`select from neon_auth."user" where id = ${owner}`).length) return no(401, 'This account was deleted.');
+    try { // sent twice, the first answers stay: a username changes only through `rename`
+      await sql`insert into public.people (owner, name, username, born) values (${owner}, ${name}, ${username.toLowerCase()}, ${born}) on conflict (owner) do nothing`;
+    } catch (why) { if (why.code === '23505') return no(409, 'That username is taken. Try another one.'); throw why; }
+    return json({});
+  };
+  const me = async owner => {
+    const [row] = await sql`select name, username, picture, renamed_at from public.people where owner = ${owner}`;
+    if (!row) return json({ joined: false });
+    const next = row.renamed_at ? new Date(row.renamed_at).getTime() + RENAME : 0;
+    return json({ joined: true, name: row.name, username: row.username, picture: row.picture || '', next: next > Date.now() ? new Date(next).toISOString() : null });
+  };
+  const rename = async (request, owner) => {
+    if (!(await attempts.limit({ key: `rename:${owner}` })).success) return no(429, 'Too many tries. Wait a minute, then try again.');
+    const { username } = await request.json().catch(() => null) || {};
+    if (typeof username !== 'string' || !USERNAME.test(username.trim())) return no(400, NAMING);
+    const wanted = username.trim().toLowerCase(), before = new Date(Date.now() - RENAME).toISOString();
+    try { // the limit is part of the update, so two computers at once cannot both change it
+      const done = await sql`update public.people set username = ${wanted}, renamed_at = now() where owner = ${owner} and username <> ${wanted} and (renamed_at is null or renamed_at <= ${before}) returning owner`;
+      if (!done.length && !(await sql`select from public.people where owner = ${owner} and username = ${wanted}`).length) return no(409, 'You can change your username once every 14 days.');
+    } catch (why) { if (why.code === '23505') return no(409, 'That username is taken. Try another one.'); throw why; }
+    return me(owner);
+  };
+  const portrait = async (request, owner) => {
+    if (!(await attempts.limit({ key: `picture:${owner}` })).success) return no(429, 'Too many tries. Wait a minute, then try again.');
+    if (!(Number(request.headers.get('Content-Length')) <= 110000)) return no(413, 'That picture is too large.');
+    const { picture } = await request.json().catch(() => null) || {};
+    // only a JPEG (/9j/ is how every one starts); an empty one takes the picture away
+    if (typeof picture !== 'string' || picture.length > 100000 || (picture && !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(picture))) return no(400, 'That is not a picture Bardi can use.');
+    await sql`update public.people set picture = ${picture || null} where owner = ${owner}`;
+    return me(owner);
   };
   const leave = async request => {
     const session = request.headers.get('X-Session') || '';
@@ -71,6 +118,7 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     await sql`delete from public.shares where owner = ${owner}`;
     await shop.forget(owner);
     await sql`delete from public.files where owner = ${owner}`;
+    await sql`delete from public.people where owner = ${owner}`;
     await sql`delete from neon_auth."user" where id = ${owner}`; // its sessions and Google link go with it
     return json({});
   };
@@ -146,12 +194,16 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     if (route === 'POST /sign-out') return leave(request);
     if (route === 'GET /store') return shop.list();
     if (route === 'GET /store/source') return shop.source(request, searchParams.get('id') || '');
-    if (!['/files', '/file', '/delete', '/shares', '/share', '/unshare', '/store', '/store/mine', '/store/decide', '/store/read', '/store/withdraw'].includes(pathname)) return no(404, 'Nothing here.');
+    if (!['/me', '/me/username', '/me/picture', '/files', '/file', '/delete', '/shares', '/share', '/unshare', '/store', '/store/mine', '/store/decide', '/store/read', '/store/withdraw'].includes(pathname)) return no(404, 'Nothing here.');
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '')?.[1] || '';
     const owner = await jwtVerify(bearer, keys, { algorithms: ['EdDSA'], issuer, audience: issuer, requiredClaims: ['sub', 'exp'] })
       .then(t => t.payload.role === 'authenticated' && t.payload.sub, why => { if (why.code === 'ERR_JWKS_TIMEOUT') throw why; });
     if (!owner) return no(401, 'Please sign in again.');
     if (route === 'GET /files') return json((await sql`select path, rev, mark from public.files where owner = ${owner} order by path`).map(f => ({ path: f.path, rev: Number(f.rev), mark: f.mark })));
+    if (route === 'GET /me') return me(owner);
+    if (route === 'PUT /me') return join(request, owner);
+    if (route === 'POST /me/username') return rename(request, owner);
+    if (route === 'POST /me/picture') return portrait(request, owner);
     if (route === 'POST /delete') return remove(owner);
     if (route === 'GET /shares') return links(owner);
     if (route === 'GET /store/mine') return shop.mine(owner);
