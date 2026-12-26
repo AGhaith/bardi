@@ -34,6 +34,13 @@
   --kit-warn: #8a5b00;
   --kit-error: #b3261e;
 }
+/* opening a deck from the menu, and going back: its picture and the slide are one thing that grows and shrinks (index.html) */
+@view-transition { navigation: auto; types: page; }
+html:active-view-transition-type(page) .stage { view-transition-name: deck; }
+html:active-view-transition-type(page)::view-transition-group(deck) { animation-duration: .42s; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
+html:active-view-transition-type(page)::view-transition-old(deck) { animation: none; } html:active-view-transition-type(page)::view-transition-new(deck) { display: none; } /* WebKit leaves the words out of the new one, so the old one makes the whole trip */
+html:active-view-transition-type(page)::view-transition-old(root), html:active-view-transition-type(page)::view-transition-new(root) { animation-duration: .28s; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 /* light and dark cross-fade, started by theme.js */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
 .kit-bar svg, .kit-side svg, .kit-overview svg { width: 16px; height: 16px; flex: none; }
@@ -52,7 +59,7 @@
   display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0;
   border: 0; border-radius: 9px; background: transparent; color: var(--kit-muted);
   text-decoration: none; cursor: pointer;
-  transition: background-color .15s ease, color .15s ease;
+  transition: background-color .15s ease, color .15s ease, transform .15s var(--kit-ease);
 }
 
 /* ---------- edit mode: sidebar, stage fits beside it ---------- */
@@ -113,8 +120,11 @@
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px;
   border: 0; border-radius: 8px; background: transparent; color: var(--kit-fg);
   font: inherit; text-align: left; text-decoration: none; cursor: pointer;
-  transition: background-color .15s ease, color .15s ease;
+  transition: background-color .15s ease, color .15s ease, transform .15s var(--kit-ease);
 }
+.kit-bar :is(button, a):active { transform: scale(.9); }
+.kit-side :is(button, a):active { transform: scale(.97); }
+.kit-side .kit-looks button:active { transform: scale(.9); }
 .kit-side .kit-back { color: var(--kit-muted); margin-bottom: 8px; }
 .kit-side .kit-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; background: var(--kit-raise); border-radius: 10px; margin-bottom: 6px; }
 .kit-side .kit-seg button { justify-content: center; gap: 6px; color: var(--kit-muted); }

@@ -15,7 +15,12 @@ document.documentElement.classList.toggle('mac', navigator.platform.startsWith('
 const deck = $('deck'), home = await invoke('server_url'), origin = new URL(home).origin;
 const say = word => deck.contentWindow.postMessage(word, origin);
 let at = { path: '/', slide: 1 }, title = 'Bardi', showing = null; // the open panel
-const head = () => { $('title').textContent = store?.open ? 'Deck store' : title; $('share-tab').hidden = !!store?.open || !at.path.startsWith('/decks/'); };
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), EASE = 'cubic-bezier(.32, .72, 0, 1)';
+const head = () => {
+  const name = store?.open ? 'Deck store' : title;
+  if (name !== $('title').textContent) { $('title').textContent = name; $('title').animate([{ opacity: 0 }, {}], { duration: 220, easing: 'ease' }); }
+  $('share-tab').hidden = !!store?.open || !at.path.startsWith('/decks/');
+};
 let store = null;
 addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow || typeof e.data?.bardi !== 'string') return;
@@ -52,7 +57,11 @@ const panel = $('panel');
 const show = name => {
   showing = showing === name ? null : name;
   if (showing) for (const name of ['chat', 'backup', 'share', 'update']) $(name).hidden = showing !== name;
+  const before = deck.offsetWidth;
   document.body.classList.toggle('open', !!showing);
+  // the deck gets its new width at once; this lets the slide glide there from the size and place it had
+  const after = deck.offsetWidth, tall = deck.offsetHeight / 1080, size = wide => Math.min(wide / 1920, tall);
+  if (after && before !== after && at.path.startsWith('/decks/') && !calm.matches) deck.animate([{ transform: `translateX(${(before - after) / 2}px) scale(${size(before) / size(after)})` }, { transform: 'none' }], { duration: 320, easing: EASE });
   panel.inert = !showing;
   for (const tab of ['chat', 'backup', 'share', 'update']) $(`${tab}-tab`).setAttribute('aria-expanded', showing === tab);
   if (showing === 'chat') { $('text').focus({ preventScroll: true }); ready(); }
