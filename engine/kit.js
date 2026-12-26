@@ -1189,5 +1189,5 @@
   addEventListener('pointermove', wake);
   const online = web && !served; // on a website people come to watch, not to edit
   setMode(document.fullscreenElement || online ? 'present' : 'edit');
-  if (online) toast(matchMedia('(pointer: coarse)').matches ? 'Tap for the next slide. Tap the left edge to go back.' : 'Press → for the next slide, E to edit, F for full screen.', 6000);
+  if (online) toast(matchMedia('(pointer: coarse)').matches ? innerHeight > innerWidth ? 'Tap or swipe. Turn sideways for a bigger picture.' : 'Tap or swipe for the next slide.' : 'Press → for the next slide, E to edit, F for full screen.', 6000);
 })();

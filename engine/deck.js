@@ -101,7 +101,7 @@ addEventListener('pointerup', e => {
   if (e.pointerType !== 'touch' || !down || document.body.classList.contains('kit-edit')) return;
   const x = e.clientX - down.clientX, y = e.clientY - down.clientY;
   if (Math.abs(x) > 40 && Math.abs(x) > 2 * Math.abs(y)) return show(i + (x < 0 ? 1 : -1));
-  if (Math.hypot(x, y) > 12 || !e.target.closest?.('.stage')) return;
+  if (Math.hypot(x, y) > 12 || e.target.closest?.('a, button, .kit-bar, .kit-overview')) return;
   show(i + (e.clientX < innerWidth / 4 ? -1 : 1));
 });
 
