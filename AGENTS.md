@@ -152,12 +152,22 @@ three.js is included; do not load it from the internet. Slide 7 of `blocks.html`
 | Triangles | under 200,000 | 32 to 64 segments on a sphere that fills the slide, 12 to 16 on a small one |
 | Lights | the built-in light plus one or two | each extra light costs every pixel |
 | Shadows | none, or one light at 1024px | a soft dark ellipse under the object is often enough |
-| Textures | 1024px or smaller | draw them on a canvas, or put files in `decks/img/` |
+| Textures | 1024px, or up to 2500px for the one object that fills the slide | draw them on a canvas, or use a [picture](#realistic-scenes) |
 
 - Create geometries, materials and vectors once, in the setup. Creating them inside the returned function makes the animation stutter.
 - Move, turn and scale objects instead of rebuilding geometry. To move thousands of points, use a small vertex shader with a time value.
 - Avoid `transmission` (glass) and post-processing effects. Use `transparent` with low `roughness` for glass.
 - Add bevels, varied roughness and a slow camera move. Plain cubes under flat light look unfinished.
+
+### Realistic scenes
+
+Slides 1 and 5 of `welcome.html` show how far this goes: a desert, and an eclipse with the real Earth and Moon.
+
+- **Pictures as textures.** Put `<img id="moon-map" src="img/moon.webp" alt="" hidden>` in the slide and call `picture('moon-map')`, which `scene3d` passes in next to `THREE`. The picture then loads and exports with the slide. Use WebP, crop it to the side the camera sees, and keep a slide under 1.5 MB. Pack several grey maps into one file, one above the other.
+- **Use real data where it exists.** NASA's maps of the Earth and Moon are free to use. Only use pictures you have the right to share, and credit them in the README.
+- **Light decides whether it looks real.** One strong, low Sun, dark shadows and a little coloured light from the sky beat many lamps. In a shader, calculate in linear colour and apply a film curve at the end.
+- **Work out once what never changes.** The desert renders its slopes and shadows into a texture during setup, so each frame only reads it.
+- **Fade fine detail with distance.** Use `fwidth()` to blend out ripples and grain before they are smaller than a pixel, or they flicker.
 
 ## Colour and type
 
