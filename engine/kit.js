@@ -119,6 +119,9 @@
   // dx/dy in screen pixels
   const nudgePx = (el, dx, dy) => { const [x, y] = getT(el), k = K(); place(el, x + dx / k, y + dy / k); };
   const hidden = el => el.style.visibility === 'hidden';
+  // the editor's own labels: the keys written as Ctrl are ⌘ on a Mac
+  const MAC = /Mac/.test(navigator.platform);
+  const keys = text => MAC ? text.replace(/Ctrl[+ ]/g, '⌘') : text;
   const visibleItems = () => [...(slidesNow()[cur()]?.querySelectorAll('[data-kit]') || [])].filter(el => !hidden(el));
   // what was clicked; a drawing laid over the whole slide does not hide the words under it
   const itemAt = e => {
@@ -163,7 +166,7 @@
     <button data-act="edit" title="Edit (E)" aria-label="Edit">${icon(I.edit)}</button>
     <button data-act="export" title="Export HTML · one file, works offline" aria-label="Export HTML">${icon(I.export)}</button>
     <button data-act="full" title="Full screen (F)" aria-label="Full screen">${icon(I.present)}</button>`;
-  const key = k => `<kbd>${k}</kbd>`;
+  const key = k => `<kbd>${keys(k)}</kbd>`;
   const side = document.createElement('aside');
   side.className = 'kit-side';
   side.innerHTML = `
@@ -362,7 +365,7 @@
     for (const el of sel) el.classList.contains('kit-text') ? el.remove() : (el.style.visibility = 'hidden');
     select([]);
     commit();
-    toast(`Deleted ${n} ${n === 1 ? 'item' : 'items'}. Ctrl+Z brings it back.`);
+    toast(keys(`Deleted ${n} ${n === 1 ? 'item' : 'items'}. Ctrl+Z brings it back.`));
   };
 
   // ---------- text editing ----------
@@ -644,7 +647,7 @@
     ov.innerHTML = `
       <div class="kit-ov-head">
         <h2>Slides</h2><span>${slidesNow().length} slides</span>
-        <p>${edit ? 'Drag to reorder · Ctrl+D duplicates · Delete removes · Enter opens' : 'Click a slide to jump to it'}</p>
+        <p>${edit ? keys('Drag to reorder · Ctrl+D duplicates · Delete removes · Enter opens') : 'Click a slide to jump to it'}</p>
         ${edit ? '<button data-ov="reset">Reset all edits</button>' : ''}
         <button data-ov="close">Close <kbd>Esc</kbd></button>
       </div>
@@ -729,7 +732,7 @@
     if (slidesNow().length === 1) return toast('A deck needs at least one slide');
     keepActive(() => { slidesNow()[k].remove(); return k; });
     focusTile(k, root);
-    toast('Slide deleted. Ctrl+Z brings it back.');
+    toast(keys('Slide deleted. Ctrl+Z brings it back.'));
   };
   const resetAll = () => {
     if (last === orig) return toast('No edits to reset');
@@ -739,7 +742,7 @@
     load(orig, cur());
     persist();
     build();
-    toast('All edits reset. Ctrl+Z brings them back.');
+    toast(keys('All edits reset. Ctrl+Z brings them back.'));
   };
 
   let dragFrom = null;
