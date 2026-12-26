@@ -16,12 +16,6 @@ export function startProfile({ make, api, user, keep, finish, play, root }) {
   const why = e => e instanceof TypeError ? 'The server cannot be reached.' : e.message;
   const problem = p('', 'error');
   problem.setAttribute('role', 'alert');
-  const pick = make('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
-    const [file] = pick.files;
-    pick.value = '';
-    if (!file) return;
-    try { place(await open(file)); } catch { portrait(); problem.textContent = 'That picture cannot be opened. Try a JPEG or PNG.'; }
-  } });
   const send = async (path, body, said) => {
     const id = user()?.id, me = await (await api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
     if (user()?.id !== id) return; // signed out while it was on its way
@@ -55,22 +49,41 @@ export function startProfile({ make, api, user, keep, finish, play, root }) {
     root.replaceChildren(who, ...(later ? [] : [make('div', { className: 'row' }, button('Change username', rename))]), note, problem);
   }
 
-  const back = () => { draw(); root.querySelector('.edit')?.focus(); };
-  // what you have now, and what to do with it
+  // ---------- the picture has a window of its own: what you have now, then placing a new one ----------
   function portrait() {
-    const me = user().me, all = [];
-    const choose = button(me.picture ? 'Change picture' : 'Choose a picture', () => pick.click(), 'main');
-    all.push(choose);
-    if (me.picture) all.push(button('Remove', async () => {
+    const box = make('dialog', { className: 'photo' }), wrong = p('', 'error'), me = user().me;
+    let busy = false;
+    wrong.setAttribute('role', 'alert');
+    const pick = make('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+      const [file] = pick.files;
+      pick.value = '';
+      wrong.textContent = '';
+      if (!file) return;
+      try { place(await open(file), fill, save); } catch { wrong.textContent = 'That picture cannot be opened. Try a JPEG or PNG.'; }
+    } });
+    const fill = (title, view, ...buttons) => {
+      wrong.textContent = '';
+      box.replaceChildren(make('h2', { id: 'photo-title', textContent: title }), view, wrong, make('div', { className: 'row' }, ...buttons, button('Cancel', () => box.close())), pick);
+    };
+    const save = async picture => {
+      const all = [...box.querySelectorAll('button')];
+      busy = true;
       all.forEach(b => { b.disabled = true; });
-      try { await send('/me/picture', { picture: '' }); }
-      catch (x) { problem.textContent = why(x); all.forEach(b => { b.disabled = false; }); }
-    }));
-    all.push(button('Cancel', back));
-    problem.textContent = '';
-    const view = make('div', { className: 'place', onkeydown: e => { if (e.key === 'Escape') back(); } }, face(me), p(me.picture ? 'Do you want to change your picture?' : 'Do you want to add a picture?'), make('div', { className: 'row' }, ...all), problem, pick);
-    root.replaceChildren(view);
-    choose.focus({ preventScroll: true });
+      wrong.textContent = '';
+      try { await send('/me/picture', { picture }); box.close(); }
+      catch (x) { wrong.textContent = why(x); }
+      busy = false;
+      all.forEach(b => { b.disabled = false; });
+    };
+    const choose = button(me.picture ? 'Change picture' : 'Choose a picture', () => pick.click(), 'main');
+    fill(me.picture ? 'Do you want to change your picture?' : 'Do you want to add a picture?', face(me), choose, ...(me.picture ? [button('Remove', () => save(''))] : []));
+    box.setAttribute('aria-labelledby', 'photo-title');
+    box.oncancel = e => { if (busy) e.preventDefault(); };
+    box.onpointerdown = e => { if (e.target === box && !busy) { const b = box.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) box.close(); } };
+    box.onclose = () => { box.remove(); root.querySelector('.edit')?.focus(); };
+    document.body.append(box);
+    box.showModal();
+    choose.focus();
   }
 
   function rename() {
@@ -90,8 +103,8 @@ export function startProfile({ make, api, user, keep, finish, play, root }) {
     input.select();
   }
 
-  // ---------- placing the picture: drag it, zoom it, or use the arrow keys ----------
-  function place(img) {
+  // drag it, zoom it, or use the arrow keys
+  function place(img, fill, save) {
     const fit = VIEW / Math.min(img.naturalWidth, img.naturalHeight), canvas = make('canvas', { width: VIEW * 2, height: VIEW * 2, tabIndex: 0 });
     let zoom = 1, x = 0, y = 0; // how far the middle of the picture is from the middle of the circle
     canvas.setAttribute('role', 'img');
@@ -111,18 +124,13 @@ export function startProfile({ make, api, user, keep, finish, play, root }) {
     canvas.onpointerup = canvas.onlostpointercapture = () => { canvas.onpointermove = null; };
     canvas.onwheel = e => { e.preventDefault(); size.value = Number(size.value) - e.deltaY * .004; size.oninput(); };
     canvas.onkeydown = e => { const step = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key]; if (step) { e.preventDefault(); x += step[0]; y += step[1]; show(); } };
-    const ok = make('button', { type: 'button', className: 'main', textContent: 'Save picture', onclick: async () => {
+    show();
+    fill('Place your picture', make('div', { className: 'place' }, canvas, make('label', {}, 'Zoom', size)), button('Save picture', () => {
       const small = make('canvas', { width: SIDE, height: SIDE });
       paint(small, SIDE);
-      ok.disabled = no.disabled = true;
-      problem.textContent = '';
-      try { await send('/me/picture', { picture: small.toDataURL('image/jpeg', .85) }); }
-      catch (x) { problem.textContent = why(x); ok.disabled = no.disabled = false; }
-    } }), no = button('Cancel', back);
-    show();
-    problem.textContent = '';
-    root.replaceChildren(make('div', { className: 'place' }, canvas, make('label', {}, 'Zoom', size)), problem, make('div', { className: 'row' }, ok, no));
-    canvas.focus({ preventScroll: true });
+      save(small.toDataURL('image/jpeg', .85));
+    }, 'main'));
+    canvas.focus();
   }
 
   const refresh = async quiet => {
@@ -132,7 +140,7 @@ export function startProfile({ make, api, user, keep, finish, play, root }) {
       const me = await (await api('/me')).json();
       if (user()?.id !== id || typeof me.joined !== 'boolean') return;
       keep(me);
-      if (!quiet && !root.querySelector('form, .place')) draw(); // never under somebody's hands
+      if (!quiet && !root.querySelector('form')) draw(); // never under somebody's hands
     } catch { /* an older service, or no connection: what was known stays */ }
   };
   return { draw, refresh };
