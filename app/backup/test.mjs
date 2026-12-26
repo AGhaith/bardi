@@ -18,9 +18,7 @@ const seen = [];
 const server = createServer((req, res) => {
   seen.push([req.url, req.headers.origin, req.headers.cookie]);
   const good = req.headers.cookie === '__Secure-neon-auth.session_token=abc.def%3D';
-  if (req.url === '/db/auth/sign-in/email') { res.setHeader('Set-Cookie', ['x=1; Path=/', '__Secure-neon-auth.session_token=abc.def%3D; HttpOnly']); res.end(JSON.stringify({ user: { id: ANN, email: 'ann@example.com' } })); }
-  else if (req.url === '/db/auth/sign-up/email') res.end(JSON.stringify({ token: null, user: { id: ANN } }));
-  else if (req.url === '/db/auth/sign-in/social') { res.setHeader('Set-Cookie', '__Secure-neon-auth.session_challenge=half%2E; HttpOnly'); res.end(JSON.stringify({ url: 'https://ep-x.neon.tech/go', redirect: false })); }
+  if (req.url === '/db/auth/sign-in/social') { res.setHeader('Set-Cookie', '__Secure-neon-auth.session_challenge=half%2E; HttpOnly'); res.end(JSON.stringify({ url: 'https://ep-x.neon.tech/go', redirect: false })); }
   else if (req.url === '/db/auth/get-session?neon_auth_session_verifier=other' && req.headers.cookie === '__Secure-neon-auth.session_challenge=half%2E') { res.setHeader('Set-Cookie', '__Secure-neon-auth.session_token=abc.def%3D; HttpOnly'); res.end(JSON.stringify({ user: { id: ANN, email: 'ann@example.com' } })); }
   else if (req.url === '/db/auth/get-session' && good) { sign(ANN).then(t => { res.setHeader('set-auth-jwt', t); res.end('{}'); }); }
   else res.end('null');
@@ -50,14 +48,12 @@ const ann = await sign(ANN), bob = await sign(BOB), A = '/file?path=decks/a.html
 const put = (token, rev, body, path = A) => call('PUT', path, { token, body, headers: { 'If-Match': String(rev) } });
 
 // accounts
-assert.deepEqual(await call('POST', '/sign-in', { body: '{"email":"ann@example.com","password":"x"}' }), [200, { session: 'abc.def%3D', email: 'ann@example.com', id: ANN }]);
-assert.equal(seen[0][1], 'https://backup.example');
-assert.deepEqual(await call('POST', '/sign-up', { body: '{"email":"ann@example.com","password":"x"}' }), [200, { confirm: true }]);
 const [, fresh] = await call('POST', '/token', { headers: { 'X-Session': 'abc.def%3D' } });
 assert.deepEqual(await call('GET', '/files', { token: fresh.token }), [200, []]);
 assert.equal((await call('POST', '/token', { headers: { 'X-Session': 'expired' } }))[0], 401);
 assert.equal((await call('POST', '/token', { headers: { 'X-Session': 'a; other=1' } }))[0], 401);
 assert.deepEqual(await call('POST', '/google/start', { body: '{"port":8767}' }), [200, { url: 'https://ep-x.neon.tech/go', challenge: 'half%2E' }]);
+assert.equal(seen.at(-1)[1], 'https://backup.example');
 assert.equal((await call('POST', '/google/start', { body: '{"port":"8767/evil"}' }))[0], 400);
 assert.deepEqual(await call('GET', '/google/done?port=8767&neon_auth_session_verifier=other'), [302, 'http://127.0.0.1:8767/signed-in?verifier=other&error=']);
 assert.equal((await call('GET', '/google/done?port=80@evil.example&neon_auth_session_verifier=other'))[0], 400);
@@ -65,7 +61,8 @@ assert.deepEqual(await call('POST', '/google/finish', { body: '{"challenge":"hal
 for (const bad of ['{"challenge":"wrong","verifier":"other"}', '{"challenge":"half%2E","verifier":"wrong"}']) assert.equal((await call('POST', '/google/finish', { body: bad }))[0], 401);
 for (const bad of ['{}', '{"challenge":"a; b=c","verifier":"other"}']) assert.equal((await call('POST', '/google/finish', { body: bad }))[0], 400);
 tries = 0;
-assert.equal((await call('POST', '/sign-in', { body: '{}' }))[0], 429);
+assert.equal((await call('POST', '/google/start', { body: '{"port":8767}' }))[0], 429);
+for (const path of ['/sign-in', '/sign-up']) assert.equal((await call('POST', path, { body: '{"email":"ann@example.com","password":"x"}' }))[0], 404, 'Google is the only way in');
 
 // only a genuine, current token gets in
 for (const bad of ['', 'junk', await sign(ANN, { key: other.privateKey }), await sign(ANN, { iss: 'https://evil.example' }), await sign(ANN, { aud: 'x' }), await sign(ANN, { role: 'anonymous' }), await sign(ANN, { exp: '-1m' })])

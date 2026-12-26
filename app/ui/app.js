@@ -284,6 +284,5 @@ if (!localStorage.getItem('welcomed')) {
   const behind = [document.querySelector('header'), document.querySelector('main')];
   behind.forEach(el => { el.inert = true; });
   welcome({ make, privacy, google: account.google, turnOn: account.turnOn, play, shown,
-    email: () => { if (showing !== 'backup') show('backup'); $('backup').querySelector('input')?.focus(); },
     done: () => { localStorage.setItem('welcomed', '1'); behind.forEach(el => { el.inert = false; }); play('done'); } });
 }

@@ -26,7 +26,7 @@ const STEPS = [
 ];
 const TIMES = ['dawn', 'day', 'dusk', 'night'];
 
-export function welcome({ make, google, email, turnOn, privacy, play, shown, done }) {
+export function welcome({ make, google, turnOn, privacy, play, shown, done }) {
   const text = make('div', { className: 'words' }), root = make('section', { id: 'welcome', role: 'dialog', ariaModal: 'true' });
   root.setAttribute('aria-labelledby', 'welcome-title');
   const art = make('div', { className: 'art' });
@@ -183,7 +183,7 @@ export function welcome({ make, google, email, turnOn, privacy, play, shown, don
         row('Signed in', 'We keep your name, email and Google picture link. Decks are copied to our server only if you turn backup on. You can delete it all at any time.'),
         row('In the chat', 'Your messages go to the assistant you chose, under its own terms.')),
       make('div', { className: 'stack' }, go, cancel, guest), problem,
-      make('div', { className: 'small' }, button('Use an email instead', () => { google.stop(); close(); email(); }), button('Read the privacy notes', privacy)));
+      make('div', { className: 'small' }, button('Read the privacy notes', privacy)));
   };
   const signedIn = user => paint(4, h('You are signed in'), p(user.email, 'who'), p('Should Bardi keep a copy of your decks? You can then restore them, or open them on another computer. Change this at any time under Account.', 'say-it'),
     make('div', { className: 'row' }, button('Turn backup on', () => { turnOn(); close(); }, 'main big'), button('Not now', () => { play('tap'); close(); })));
