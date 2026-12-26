@@ -48,7 +48,7 @@ export async function arrange({ html, images }, title, taken, has) {
 
 /** The parts of a deck that can do something, for the person who approves it. */
 export function scripts(html) {
-  const doc = new DOMParser().parseFromString(html, 'text/html'), own = new Set(['theme.js', 'kit.js', 'deck.js', 'three.js', 'scene.js']);
+  const doc = new DOMParser().parseFromString(html, 'text/html'), own = new Set(['theme.js', 'kit.js', 'deck.js', 'three.js', 'scene.js'].map(f => '../engine/' + f));
   const out = [...doc.querySelectorAll('script')].filter(s => !own.has(s.getAttribute('src'))).map(s => s.src ? `Loads ${s.getAttribute('src')}` : s.textContent.trim());
   for (const el of doc.querySelectorAll('*')) for (const a of el.attributes) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) out.push(`<${el.localName} ${a.name}="${a.value}">`);
   for (const el of doc.querySelectorAll('iframe, object, embed, base, meta[http-equiv]')) out.push(el.outerHTML.slice(0, 2000));

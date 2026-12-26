@@ -1,7 +1,7 @@
 name: Desktop app
 on:
   pull_request:
-    paths: ['app/**', 'decks/**', '.github/workflows/app.yml']
+    paths: ['app/**', 'decks/**', 'engine/**', 'service/**', 'index.html', '.github/workflows/app.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,13 +30,13 @@ jobs:
             ~/.cargo/registry
             app/target
           key: ${{ matrix.os }}-${{ hashFiles('app/Cargo.lock') }}
-      - run: node ui/agents.test.mjs
-      - run: node ui/sync.test.mjs
-      - run: node ui/pack.test.mjs
-      - run: node ui/code.test.mjs
-      - run: node ui/bundle.test.mjs
+      - run: node tests/agents.test.mjs
+      - run: node tests/sync.test.mjs
+      - run: node tests/pack.test.mjs
+      - run: node tests/code.test.mjs
+      - run: node tests/bundle.test.mjs
       - run: npm ci && npm test
-        working-directory: app/backup
+        working-directory: service
       - run: cargo test --release --locked
       - run: npx --yes @tauri-apps/cli@2.13.1 build --bundles ${{ matrix.bundle }}
       - uses: actions/upload-artifact@v4

@@ -1,6 +1,6 @@
-// node app/ui/agents.test.mjs
+// node app/tests/agents.test.mjs
 import assert from 'node:assert/strict';
-import { blocks, models, reader } from './agents.js';
+import { blocks, models, reader } from '../ui/agents.js';
 
 const play = (agent, ...events) => { const read = reader(agent); return events.flatMap(e => read(typeof e === 'string' ? e : JSON.stringify(e))); };
 

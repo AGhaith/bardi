@@ -244,7 +244,7 @@ mod tests {
     #[test]
     fn backup_stays_inside_the_decks_folder() {
         for ok in ["decks/list.js", "decks/coffee.html", "decks/img/a.PNG"] { assert!(backed_up(ok), "{ok}") }
-        for no in ["decks/kit.js", "index.html", "../x.html", "decks/../x.html", "decks/..\\x.html", "decks/img/../../a.png", "decks/C:x.html", "/decks/a.html", "decks/.a.html"] {
+        for no in ["engine/kit.js", "index.html", "../x.html", "decks/../x.html", "decks/..\\x.html", "decks/img/../../a.png", "decks/C:x.html", "/decks/a.html", "decks/.a.html"] {
             assert!(!backed_up(no), "{no}");
         }
     }
@@ -253,15 +253,16 @@ mod tests {
     fn a_chat_cannot_change_the_app() {
         let base = std::env::temp_dir().join(format!("bardi-mend-{}", std::process::id()));
         let (from, to) = (base.join("from"), base.join("to"));
-        fs::create_dir_all(from.join("decks/fonts")).unwrap();
-        for name in ["index.html", "AGENTS.md", "decks/list.js", "decks/a.html", "decks/kit.js", "decks/theme.css", "decks/fonts/a.woff2"] { fs::write(from.join(name), name).unwrap(); }
+        fs::create_dir_all(from.join("engine/fonts")).unwrap();
+        fs::create_dir_all(from.join("decks")).unwrap();
+        for name in ["index.html", "AGENTS.md", "decks/list.js", "decks/a.html", "engine/kit.js", "engine/theme.css", "engine/fonts/a.woff2"] { fs::write(from.join(name), name).unwrap(); }
         prepare(&from, &to).unwrap();
-        fs::write(to.join("decks/theme.css"), "my own change").unwrap();
+        fs::write(to.join("engine/theme.css"), "my own change").unwrap();
         let own = own_files(&from, &to).unwrap();
         assert!(mend(&to, &own).is_empty());
-        for name in ["decks/kit.js", "decks/a.html", "decks/list.js", "decks/new.html"] { fs::write(to.join(name), "changed").unwrap(); }
+        for name in ["engine/kit.js", "decks/a.html", "decks/list.js", "decks/new.html"] { fs::write(to.join(name), "changed").unwrap(); }
         fs::remove_file(to.join("index.html")).unwrap();
-        fs::remove_dir_all(to.join("decks/fonts")).unwrap();
+        fs::remove_dir_all(to.join("engine/fonts")).unwrap();
         #[cfg(unix)]
         {
             fs::write(base.join("outside"), "outside").unwrap();
@@ -271,9 +272,9 @@ mod tests {
         let mut back = mend(&to, &own);
         back.sort();
         let read = |p: &str| fs::read_to_string(to.join(p)).unwrap();
-        assert_eq!(back, if cfg!(unix) { vec!["AGENTS.md", "decks/fonts/a.woff2", "decks/kit.js", "index.html"] } else { vec!["decks/fonts/a.woff2", "decks/kit.js", "index.html"] });
-        for name in ["index.html", "AGENTS.md", "decks/kit.js", "decks/fonts/a.woff2"] { assert_eq!(read(name), name); }
-        assert_eq!(read("decks/theme.css"), "my own change");
+        assert_eq!(back, if cfg!(unix) { vec!["AGENTS.md", "engine/fonts/a.woff2", "engine/kit.js", "index.html"] } else { vec!["engine/fonts/a.woff2", "engine/kit.js", "index.html"] });
+        for name in ["index.html", "AGENTS.md", "engine/kit.js", "engine/fonts/a.woff2"] { assert_eq!(read(name), name); }
+        assert_eq!(read("engine/theme.css"), "my own change");
         for name in ["decks/a.html", "decks/list.js", "decks/new.html"] { assert_eq!(read(name), "changed"); }
         #[cfg(unix)]
         assert_eq!(fs::read_to_string(base.join("outside")).unwrap(), "outside");
@@ -307,7 +308,7 @@ mod tests {
         put_back(&root, &redo, &files).unwrap();
         assert_eq!(fs::read_to_string(&a).unwrap(), "after");
         assert_eq!(fs::read_to_string(&b).unwrap(), "new deck");
-        for (name, file) in [("../x", "decks/a.html"), ("99", "decks/a.html"), (&point, "decks/kit.js"), (&point, "../a.html")] {
+        for (name, file) in [("../x", "decks/a.html"), ("99", "decks/a.html"), (&point, "engine/kit.js"), (&point, "../a.html")] {
             assert!(put_back(&root, name, &[file.to_string()]).is_err(), "{name} {file}");
         }
         for _ in 0..40 { keep(&root).unwrap(); }
@@ -373,19 +374,20 @@ mod tests {
         let base = std::env::temp_dir().join(format!("bardi-library-{}", std::process::id()));
         let (from, to) = (base.join("from"), base.join("to"));
         fs::create_dir_all(from.join("decks")).unwrap();
-        for (name, body) in [("decks/list.js", "list"), ("decks/a.html", "a"), ("decks/b.html", "b"), ("decks/kit.js", "v1")] {
+        fs::create_dir_all(from.join("engine")).unwrap();
+        for (name, body) in [("decks/list.js", "list"), ("decks/a.html", "a"), ("decks/b.html", "b"), ("engine/kit.js", "v1")] {
             fs::write(from.join(name), body).unwrap();
         }
         prepare(&from, &to).unwrap();
         fs::write(to.join("decks/a.html"), "mine").unwrap();
-        fs::write(to.join("decks/kit.js"), "tweaked").unwrap();
+        fs::write(to.join("engine/kit.js"), "tweaked").unwrap();
         fs::remove_file(to.join("decks/b.html")).unwrap();
-        fs::write(from.join("decks/kit.js"), "v2").unwrap();
+        fs::write(from.join("engine/kit.js"), "v2").unwrap();
         prepare(&from, &to).unwrap();
         let read = |p: &str| fs::read_to_string(to.join(p)).unwrap();
         assert_eq!(read("decks/a.html"), "mine");
-        assert_eq!(read("decks/kit.js"), "v2");
-        assert_eq!(read("replaced-by-update/decks/kit.js"), "tweaked");
+        assert_eq!(read("engine/kit.js"), "v2");
+        assert_eq!(read("replaced-by-update/engine/kit.js"), "tweaked");
         assert!(!to.join("decks/b.html").exists());
         fs::remove_dir_all(base).unwrap();
     }

@@ -1,7 +1,7 @@
 // node code.test.mjs: every module of the drawing outside the eyes and the logo matches the QR code it was made from
 import assert from 'node:assert/strict';
-import { code } from './code.js';
-import qrcode from './qrcode.js';
+import { code } from '../ui/code.js';
+import qrcode from '../ui/qrcode.js';
 const text = 'HTTPS://BARDI-SHARE.BARDI-BACKUP.WORKERS.DEV/K7QM2XR9TB', svg = code(text), qr = qrcode(0, 'H');
 qr.addData(text, 'Alphanumeric');
 qr.make();

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { arrange, freeName, pictures, toBytes, toText } from './bundle.js';
+import { arrange, freeName, pictures, toBytes, toText } from '../ui/bundle.js';
 
 assert.deepEqual(pictures(`<img src="img/a.png"><i style="background:url(img/b%20c.webp)"> 'img/a.png' myimg/x.png ../img/y.png img/z.exe`).map(p => p.path), ['decks/img/a.png', 'decks/img/b c.webp']);
 assert.equal(freeName('It’s only a dot!', new Set()), 'decks/it-s-only-a-dot.html');

@@ -1,6 +1,6 @@
-// node app/ui/pack.test.mjs
+// node app/tests/pack.test.mjs
 import assert from 'node:assert/strict';
-import { mark, pack, unpack } from './pack.js';
+import { mark, pack, unpack } from '../ui/pack.js';
 
 const page = new TextEncoder().encode('<p>Größe</p>\n'.repeat(2000)), small = await pack('decks/a.html', page);
 assert.ok(small.length < page.length / 20);

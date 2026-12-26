@@ -1,8 +1,8 @@
-// Backs decks up through the small service in app/backup. It holds the keys to Neon and Cloudflare R2; the app only has the person's own session.
+// Backs decks up through the small service in service. It holds the keys to Neon and Cloudflare R2; the app only has the person's own session.
 import { mark, pack, unpack } from './pack.js';
 import { copyName, listMissing, plan } from './sync.js';
 
-// The service everyone's app uses. Your own (app/backup/README.md) goes here; without one, the panel asks for an address.
+// The service everyone's app uses. Your own (service/README.md) goes here; without one, the panel asks for an address.
 const SERVICE = 'https://bardi-backup.bardi-backup.workers.dev';
 const LIST = 'decks/list.js';
 
@@ -135,7 +135,7 @@ export function startBackup({ updates, invoke, listen, port, make, privacy, root
     } }, ...kids, problem);
   };
   function draw() {
-    if (!service) return root.replaceChildren(h('Back up your decks'), p('Bardi can keep a copy of your decks on a backup service you own. Set one up with Neon and Cloudflare by following app/backup/README.md, then paste its address here.'),
+    if (!service) return root.replaceChildren(h('Back up your decks'), p('Bardi can keep a copy of your decks on a backup service you own. Set one up with Neon and Cloudflare by following service/README.md, then paste its address here.'),
       form([field('Service address', { name: 'url', type: 'url', placeholder: 'https://bardi-backup.you.workers.dev' }), make('button', { className: 'main', textContent: 'Connect' })], ({ url }) => {
         const { origin, protocol, hostname } = new URL(url);
         if (!(protocol === 'https:' && hostname.endsWith('.workers.dev')) && hostname !== '127.0.0.1') return 'That is not the address of a Cloudflare Worker.';
