@@ -248,3 +248,7 @@
   .type > span { display: block; }
   .cols > *, .vs > *, .steps > *, .terms > * { min-width: 0; } /* let code panels shrink; fitCode() scales their text */
 
+  /* 3D scenes (scene.js): the animation is only their clock, so they pause and replay with the slide */
+  canvas[data-scene] { display: block; max-width: 100%; }
+  .is-active canvas[data-scene] { animation: scene-clock 60s linear infinite; }
+  @keyframes scene-clock { to { outline-color: transparent; } }

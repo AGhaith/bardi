@@ -14,6 +14,8 @@ decks/
   theme.css         Slide theme: colour variables, layout blocks, animations.
   theme.js          Light and dark, for the menu, the editor and the slides.
   kit.js, kit.css   The editor. Every class and variable starts with kit-.
+  scene.js          3D scenes: clock, rendering, thumbnails. Only decks with 3D load it.
+  three.js          three.js in one file. Do not edit.
   fonts/            Self-hosted fonts and their license.
   welcome.html      Demo deck: what the animation can do.
   blocks.html       Reference deck: every common layout block.
@@ -54,6 +56,19 @@ Slides live in `.stage`, a fixed 1920 by 1080 box. `fitStage()` in `deck.js` sca
 **Previews.** Inside a frame, such as the menu, `kit.js` only adds `.kit-embed`, which freezes animations at their final state.
 
 **Back button.** Back always leads to the menu. If a deck was opened some other way, `kit.js` adds one extra history entry, once, to make that true.
+
+## 3D
+
+`scene.js` draws every scene with one WebGL renderer that is never in the page, then copies the picture to the slide's own canvas. That keeps a deck to one graphics context, and thumbnails can copy the canvas. A scene's clock is the `scene-clock` CSS animation in `theme.css`, so pausing and replaying a slide also works for 3D.
+
+`three.js` is a plain script instead of a module, so decks also work when opened as files and in an export. To update it, install `three` in an empty folder, create `entry.js` with the four lines below, and run `npx esbuild entry.js --bundle --minify --format=iife --global-name=THREE --outfile=three.js`. Keep the licence comment on the first line.
+
+```js
+export * from 'three';
+export { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+export { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+```
 
 ## Export
 

@@ -75,6 +75,7 @@ Every slide is exactly 1920 by 1080 pixels and is scaled to fit the screen. Size
 | Code or terminal | `.term` with `.term-bar` (`<i></i><i></i><i></i><span>name</span>`), then `<pre>` |
 | Table | `.table-wrap` around a `table`; give each body `tr` a `style="--i:N"` |
 | Highlighted table row | `tr.hit` lights up while the other rows dim |
+| Real 3D | `canvas` with `data-scene`, see [3D](#3d) |
 | Diagram | `svg.graph`: `path` with `pathLength="1"`, `circle`, `text`, each with `--d` as its delay |
 | Moving dot in a diagram | `<circle class="packet" r="7">` with an `animateMotion` inside |
 | Small label | `.pill` |
@@ -111,6 +112,52 @@ Rules for every animation:
 - Do not use `.slide` in a deck's own selectors for anything thumbnails need. Thumbnails are copies without that class. Add a class of your own to the `section` instead, such as `class="slide tall"`, and use `.tall`.
 - Prefer animating `transform`, `opacity`, `clip-path` and `stroke-dashoffset`; they stay smooth.
 - For reveals or effects, use CSS keyed to `.is-active`. Scripts must not leave attributes, classes or elements on a slide, because the editor saves them into the file.
+
+## 3D
+
+Use real 3D when seeing the thing from more than one side explains it: an object that comes apart, a landscape, a molecule, a building, data with a third dimension. For cards that tilt or layers that slide, CSS `perspective` and `transform` are lighter. One or two 3D slides in a deck is plenty.
+
+three.js is included; do not load it from the internet. Slide 7 of `blocks.html` is a complete example. Put the canvas in the slide, and the scripts after `deck.js`:
+
+```html
+<canvas data-scene="planet" width="1920" height="1080" aria-label="What the scene shows, in a sentence"></canvas>
+```
+
+```html
+<script src="three.js"></script>
+<script src="scene.js"></script>
+<script>
+  scene3d('planet', ({ THREE, scene, camera }) => {
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(2, 64, 48), new THREE.MeshStandardMaterial({ color: '#e0a03c', roughness: .6 }));
+    scene.add(planet);
+    return (t, light) => { planet.rotation.y = t * .2; }; // t: seconds since the slide opened, light: true in the light theme
+  }, { still: 6 });
+</script>
+```
+
+`scene.js` runs the clock, renders only the slide on screen, shares one graphics context, lowers the resolution on slow computers, and adds soft studio light. The background is transparent, so the slide's colours show through. `THREE` also has `RoundedBoxGeometry` and `mergeGeometries`.
+
+**Rules that keep it correct**
+
+- Work out every position from `t` alone. Do not add to the last frame's value, and do not start your own `requestAnimationFrame`, timer or renderer. Replay, thumbnails and Export depend on it.
+- Set `still` to a second when everything has arrived. Thumbnails, edit mode and reduced motion show that moment.
+- Keep words in HTML, over the canvas, never inside the scene. Give `.wrap` `position: relative` so it sits in front of a full-slide canvas.
+- Check the scene in light and dark. Something nearly black or nearly white disappears in one of them.
+
+**Limits that keep it smooth**
+
+| | Aim for | How |
+| --- | --- | --- |
+| Draw calls | under 100 | `InstancedMesh` for anything repeated more than about 20 times, `mergeGeometries` for parts that never move apart |
+| Triangles | under 200,000 | 32 to 64 segments on a sphere that fills the slide, 12 to 16 on a small one |
+| Lights | the built-in light plus one or two | each extra light costs every pixel |
+| Shadows | none, or one light at 1024px | a soft dark ellipse under the object is often enough |
+| Textures | 1024px or smaller | draw them on a canvas, or put files in `decks/img/` |
+
+- Create geometries, materials and vectors once, in the setup. Creating them inside the returned function makes the animation stutter.
+- Move, turn and scale objects instead of rebuilding geometry. To move thousands of points, use a small vertex shader with a time value.
+- Avoid `transmission` (glass) and post-processing effects. Use `transparent` with low `roughness` for glass.
+- Add bevels, varied roughness and a slow camera move. Plain cubes under flat light look unfinished.
 
 ## Colour and type
 

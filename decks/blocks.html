@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="deck-version" content="1">
+<meta name="deck-version" content="2">
 <title>Building blocks</title>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -25,6 +25,10 @@
   .steps.bare div { border: 0; padding: 0; }
   .keys td:first-child { color: var(--accent); }
   .keys td:last-child { font-family: var(--body); font-size: 26px; }
+  .inside canvas { position: absolute; inset: 0; }
+  .inside .wrap { position: relative; }
+  .inside .lead { max-width: 19ch; }
+  .inside h2 { font-size: 104px; }
 </style>
 </head>
 <body>
@@ -141,7 +145,15 @@
   </div>
 </section>
 
-<section class="slide" aria-label="Slide 7: Now make yours">
+<section class="slide inside" aria-label="Slide 7: Real 3D">
+  <canvas data-scene="key" width="1920" height="1080" aria-label="A keyboard key comes apart in mid-air: cap, stem, spring and housing. Then it closes and gets pressed."></canvas>
+  <div class="wrap">
+    <h2 data-a>One key press,<br><span class="hl">four parts</span></h2>
+    <p class="lead" data-a style="--i:3">A real 3D scene, for things that are easier to understand from more than one side.</p>
+  </div>
+</section>
+
+<section class="slide" aria-label="Slide 8: Now make yours">
   <div class="wrap">
     <h2 data-a>Now make yours</h2>
     <ul class="recap">
@@ -153,9 +165,61 @@
 </section>
 
   <div class="brand" aria-hidden="true">Bardi</div>
-  <div class="counter" aria-live="polite"><b id="cur">01</b> / <span id="tot">07</span></div>
+  <div class="counter" aria-live="polite"><b id="cur">01</b> / <span id="tot">08</span></div>
   <div class="progress" id="bar"></div>
 </div>
 <script src="deck.js"></script>
+<script src="three.js"></script>
+<script src="scene.js"></script>
+<script>
+  scene3d('key', ({ THREE, scene, camera }) => {
+    const mat = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: .45, ...more });
+    const add = (geometry, material, parent) => { const m = new THREE.Mesh(geometry, material); parent.add(m); return m; };
+    const key = new THREE.Group(), cap = new THREE.Group(), stem = new THREE.Group(), base = new THREE.Group();
+    key.position.x = 2.1;
+    key.add(cap, stem, base);
+    scene.add(key);
+
+    // cap: a rounded block, narrower at the top
+    const shape = new THREE.RoundedBoxGeometry(2.3, 1.05, 2.3, 5, .2), p = shape.attributes.position;
+    for (let k = 0; k < p.count; k++) { const s = 1 - Math.max(0, p.getY(k) + .5) * .2; p.setXYZ(k, p.getX(k) * s, p.getY(k), p.getZ(k) * s); }
+    shape.computeVertexNormals();
+    add(shape, mat('#e0a03c', { roughness: .5 }), cap);
+
+    // stem: a cross on a slider
+    const red = mat('#c2402a');
+    add(new THREE.BoxGeometry(.62, .5, .16), red, stem).position.y = .5;
+    add(new THREE.BoxGeometry(.16, .5, .62), red, stem).position.y = .5;
+    add(new THREE.RoundedBoxGeometry(1.1, .5, 1.1, 3, .08), red, stem);
+
+    // spring: one tube, squashed with scale instead of being rebuilt
+    const coil = new THREE.CatmullRomCurve3(Array.from({ length: 91 }, (_, k) => new THREE.Vector3(Math.cos(k * .42) * .36, k / 90, Math.sin(k * .42) * .36)));
+    const spring = add(new THREE.TubeGeometry(coil, 260, .045, 8), mat('#d8d6cc', { metalness: 1, roughness: .25 }), key);
+
+    // housing: four walls and a floor
+    const dark = mat('#3a3a36', { roughness: .6 });
+    add(new THREE.RoundedBoxGeometry(2, .18, 2, 3, .06), dark, base).position.y = -.5;
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) add(new THREE.RoundedBoxGeometry(x ? .16 : 2, 1, z ? .16 : 2, 3, .06), dark, base).position.set(x * .92, 0, z * .92);
+
+    const sun = new THREE.DirectionalLight('#fff1d6', 1.9);
+    sun.position.set(4, 7, 5);
+    scene.add(sun);
+
+    const ease = (t, from, to) => { const k = Math.min(1, Math.max(0, (t - from) / (to - from))); return k * k * (3 - 2 * k); };
+    return t => {
+      // apart by second 3, held, together by 9, then one press every 1.6 seconds
+      const apart = ease(t, .6, 3) - ease(t, 7, 9), press = t > 9.4 ? Math.max(0, Math.sin((t - 9.4) * Math.PI / .8)) ** 3 * .28 : 0;
+      cap.position.y = 1.15 + apart * 1.75 - press;
+      stem.position.y = .3 + apart * .95 - press;
+      base.position.y = -.2 - apart * 1.5;
+      const top = stem.position.y - .25, floor = base.position.y - .42 + apart * .55;
+      spring.position.y = floor;
+      spring.scale.y = top - floor - apart * .25;
+      key.rotation.y = .65 + t * .22;
+      camera.position.set(0, 3.4 + Math.sin(t * .3) * .3, 11.5);
+      camera.lookAt(0, .35, 0);
+    };
+  }, { still: 5 });
+</script>
 </body>
 </html>

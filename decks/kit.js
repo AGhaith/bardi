@@ -91,7 +91,7 @@
     last = from.pop();
     load(last, cur());
     persist();
-    if (!ov.hidden) build();
+    build();
   };
   const undo = () => step(past, future, 'undo');
   const redo = () => step(future, past, 'redo');
@@ -559,7 +559,17 @@
       return d;
     });
     stage.append(...decor, c);
+    copyCanvases(s, tile);
     return tile;
+  };
+  // a cloned canvas is empty
+  const copyCanvases = (s, tile) => {
+    const from = s.querySelectorAll('canvas[data-scene]');
+    tile.querySelectorAll('canvas[data-scene]').forEach((c, k) => { if (from[k]) c.getContext('2d').drawImage(from[k], 0, 0); });
+  };
+  window.refreshThumb = s => {
+    const k = slidesNow().indexOf(s);
+    document.querySelectorAll(`.kit-tile[data-i="${k}"]`).forEach(tile => copyCanvases(s, tile));
   };
   const fill = (grid, edit) => {
     const old = [...grid.children], at = cur();
