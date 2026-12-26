@@ -1,0 +1,394 @@
+//! The folder with the user's decks (~/Bardi) and the files they share.
+use crate::{server, Library};
+use std::{fs, io, path::{Path, PathBuf}, time::UNIX_EPOCH};
+use tauri::{Manager, State};
+
+/// Belongs to the user. The app only touches an example deck here, and only while it is still exactly as delivered.
+fn is_users(path: &Path) -> bool {
+    path == Path::new("decks/list.js") || (path.starts_with("decks") && path.extension().is_some_and(|e| e == "html"))
+}
+
+fn walk(dir: &Path, base: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')) { continue }
+        if path.is_dir() { walk(&path, base, out)? } else { out.push(path.strip_prefix(base).unwrap_or(&path).to_path_buf()) }
+    }
+    Ok(())
+}
+
+/// The example decks as the app delivered them, to tell which ones the user changed or deleted.
+const DELIVERED: &str = ".delivered";
+
+/// First start: copy everything. Later: bring the shared files up to date, keeping a copy of any the user changed,
+/// add new example decks, and refresh the ones the user never touched.
+pub fn prepare(from: &Path, to: &Path) -> io::Result<()> {
+    let list = Path::new("decks/list.js");
+    let first = !to.join(list).exists();
+    let mut files = Vec::new();
+    walk(from, from, &mut files)?;
+    let (decks, shared): (Vec<_>, Vec<_>) = files.into_iter().filter(|f| f != list).partition(|f| is_users(f));
+    for file in shared {
+        let (source, target) = (from.join(&file), to.join(&file));
+        if target.exists() {
+            let (new, old) = (fs::read(&source)?, fs::read(&target)?);
+            if new == old { continue }
+            let kept = to.join("replaced-by-update").join(&file);
+            fs::create_dir_all(kept.parent().unwrap_or(to))?;
+            fs::write(kept, old)?;
+        }
+        fs::create_dir_all(target.parent().unwrap_or(to))?;
+        fs::copy(source, target)?;
+    }
+
+    let delivered = to.join(DELIVERED);
+    fs::create_dir_all(delivered.join("decks"))?;
+    fs::create_dir_all(to.join("decks"))?;
+    let mut fresh = Vec::new();
+    for file in decks {
+        let (new, before) = (fs::read(from.join(&file))?, fs::read(delivered.join(&file)).ok());
+        let ours = match fs::read(to.join(&file)) {
+            Ok(now) => now == new || before.is_some_and(|b| b == now),
+            Err(why) if why.kind() == io::ErrorKind::NotFound => first || before.is_none(), // deleted by the user: stays deleted
+            Err(_) => false,
+        };
+        if ours { fresh.push((file, new)) }
+    }
+    // The list goes first: if this stops halfway, the next start still adds the missing decks.
+    let new = fs::read_to_string(from.join(list))?;
+    if first {
+        fs::write(to.join(list), &new)?;
+    } else if let (Ok(now), false) = (fs::read_to_string(to.join(list)), fresh.is_empty()) {
+        let names: Vec<_> = fresh.iter().map(|(f, _)| f.to_string_lossy().replace('\\', "/")).collect();
+        let merged = merge_list(&now, &fs::read_to_string(delivered.join(list)).unwrap_or_default(), &new, &names);
+        if merged != now { server::save(&to.join(list), merged.as_bytes())? }
+    }
+    for (file, new) in fresh {
+        for target in [to.join(&file), delivered.join(&file)] {
+            if fs::read(&target).map_or(true, |now| now != new) { server::save(&target, &new)? }
+        }
+    }
+    fs::write(delivered.join(list), new)
+}
+
+/// The entries of a deck list: (deck file, the entry's text). They are written one property per line.
+fn entries(list: &str) -> Vec<(&str, &str)> {
+    list.split_inclusive("\n  },\n").filter_map(|part| {
+        let text = &part[part.rfind("  {\n    file: '")?..];
+        Some((text.split('\'').nth(1)?, text))
+    }).filter(|(_, text)| text.ends_with("  },\n")).collect()
+}
+
+/// The user's list with the entries of `names` added or brought up to date. An entry the user changed stays as it is.
+fn merge_list(now: &str, before: &str, new: &str, names: &[String]) -> String {
+    let [mut out, before, new] = [now, before, new].map(|s| s.replace("\r\n", "\n"));
+    let (before, new) = (entries(&before), entries(&new));
+    for (i, (file, text)) in new.iter().enumerate().filter(|(_, (file, _))| names.iter().any(|n| n == file)) {
+        if out.contains(&format!("{file}'")) || out.contains(&format!("{file}\"")) {
+            if let Some((_, old)) = before.iter().find(|(f, _)| f == file) { out = out.replacen(old, text, 1) }
+            continue;
+        }
+        // behind the example it follows in the app's own list, or at the top
+        let place = new[..i].iter().rev().find_map(|(_, t)| out.find(t).map(|at| at + t.len()))
+            .or_else(|| out.find("window.DECKS = [\n").map(|at| at + "window.DECKS = [\n".len()));
+        if let Some(at) = place { out.insert_str(at, text) }
+    }
+    if out == now.replace("\r\n", "\n") { now.to_string() } else { out }
+}
+
+/// The app's own files as they are now, so that a chat cannot change them. `from` is the copy inside the app; it only says which files those are.
+pub fn own_files(from: &Path, to: &Path) -> io::Result<Vec<(PathBuf, Vec<u8>)>> {
+    let mut files = Vec::new();
+    walk(from, from, &mut files)?;
+    Ok(files.into_iter().filter(|f| !is_users(f)).filter_map(|f| { let body = fs::read(to.join(&f)).ok()?; Some((f, body)) }).collect())
+}
+
+/// Puts back what changed since `own_files` and returns the names.
+pub fn mend(to: &Path, own: &[(PathBuf, Vec<u8>)]) -> Vec<String> {
+    let changed = |file: &Path, body: &[u8]| fs::symlink_metadata(file).map_or(true, |m| !m.is_file()) || fs::read(file).map_or(true, |now| now != body);
+    own.iter().filter(|(name, body)| {
+        let file = to.join(name);
+        if !changed(&file, body) { return false }
+        if file.is_dir() && !file.is_symlink() { let _ = fs::remove_dir_all(&file); }
+        let _ = fs::create_dir_all(file.parent().unwrap_or(to));
+        server::save(&file, body).is_ok() // a rename, so a link left in its place is replaced and not followed
+    }).map(|(name, _)| name.to_string_lossy().replace('\\', "/")).collect()
+}
+
+/// What a backup covers: decks, the list and pictures. Everything else comes with the app.
+fn backed_up(path: &str) -> bool {
+    let parts: Vec<_> = path.split('/').collect();
+    let plain = |n: &str| !n.is_empty() && !n.starts_with('.') && !n.contains(['\\', ':', '\0']);
+    match parts[..] {
+        ["decks", "list.js"] => true,
+        ["decks", name] => plain(name) && name.ends_with(".html"),
+        ["decks", "img", name] => plain(name) && [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"].iter().any(|e| name.to_lowercase().ends_with(e)),
+        _ => false,
+    }
+}
+
+fn text(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+
+#[tauri::command(async)]
+pub fn list_files(library: State<Library>) -> Result<serde_json::Value, String> {
+    let mut files = Vec::new();
+    walk(&library.0.join("decks"), &library.0, &mut files).map_err(text)?;
+    let mut out = Vec::new();
+    for file in files {
+        let path = file.to_string_lossy().replace('\\', "/");
+        if !backed_up(&path) { continue }
+        let meta = fs::metadata(library.0.join(&file)).map_err(text)?;
+        let time = meta.modified().map_err(text)?.duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+        out.push(serde_json::json!({ "path": path, "stamp": format!("{time:x}-{:x}", meta.len()), "size": meta.len() }));
+    }
+    Ok(out.into())
+}
+
+#[tauri::command(async)]
+pub fn read_file(library: State<Library>, path: String) -> Result<tauri::ipc::Response, String> {
+    if !backed_up(&path) { return Err("Not a deck file".into()) }
+    fs::read(library.0.join(path)).map(tauri::ipc::Response::new).map_err(text)
+}
+
+#[tauri::command(async)]
+pub fn write_file(library: State<Library>, request: tauri::ipc::Request) -> Result<(), String> {
+    let path = request.headers().get("path").and_then(|p| server::decode(p.to_str().ok()?)).ok_or("No path")?;
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err("No content".into()) };
+    if !backed_up(&path) { return Err("Not a deck file".into()) }
+    let file = library.0.join(path);
+    fs::create_dir_all(file.parent().unwrap_or(&library.0)).map_err(text)?;
+    server::save(&file, body).map_err(text)
+}
+
+/// Puts a picture in Downloads under a name that is still free, and returns that name.
+#[tauri::command(async)]
+pub fn save_picture(app: tauri::AppHandle, request: tauri::ipc::Request) -> Result<String, String> {
+    let name = request.headers().get("name").and_then(|p| server::decode(p.to_str().ok()?)).ok_or("No name")?;
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err("No picture".into()) };
+    if !body.starts_with(b"\x89PNG") { return Err("Not a picture".into()) }
+    new_picture(&app.path().download_dir().map_err(text)?, &name, body).map_err(text)
+}
+
+fn new_picture(dir: &Path, name: &str, body: &[u8]) -> io::Result<String> {
+    let plain: String = name.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '-' }).take(80).collect();
+    for n in 1..1000 {
+        let file = if n == 1 { format!("{plain} code.png") } else { format!("{plain} code {n}.png") };
+        match fs::OpenOptions::new().write(true).create_new(true).open(dir.join(&file)) {
+            Ok(mut to) => return io::Write::write_all(&mut to, body).map(|_| file),
+            Err(why) if why.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(why) => return Err(why),
+        }
+    }
+    Err(io::Error::other("Too many codes with that name in Downloads."))
+}
+
+const KEPT: usize = 30;
+
+/// Copies the decks and the list as they are now, so a chat message can be undone. Returns the copy's name.
+fn keep(root: &Path) -> io::Result<String> {
+    let history = root.join(".history");
+    fs::create_dir_all(&history)?;
+    let mut old: Vec<u64> = fs::read_dir(&history)?.flatten().filter_map(|e| e.file_name().to_str()?.parse().ok()).collect();
+    old.sort_unstable();
+    let name = old.last().map_or(1, |n| n + 1);
+    let to = history.join(name.to_string()).join("decks");
+    fs::create_dir_all(&to)?;
+    for entry in fs::read_dir(root.join("decks"))?.flatten() {
+        let file = entry.file_name();
+        if is_users(&Path::new("decks").join(&file)) { fs::copy(entry.path(), to.join(&file))?; }
+    }
+    for n in old.iter().rev().skip(KEPT - 1) { fs::remove_dir_all(history.join(n.to_string()))?; }
+    Ok(name.to_string())
+}
+
+/// Puts files back the way copy `name` has them; one that was not there yet is taken away.
+/// Everything is copied first, so the returned name undoes this too.
+fn put_back(root: &Path, name: &str, files: &[String]) -> io::Result<String> {
+    let from = root.join(".history").join(name);
+    if name.is_empty() || !name.bytes().all(|b| b.is_ascii_digit()) || !from.is_dir() || files.iter().any(|f| !backed_up(f) || !is_users(Path::new(f))) {
+        return Err(io::Error::other("That version is no longer kept."));
+    }
+    let bodies: Vec<_> = files.iter().map(|f| fs::read(from.join(f)).ok()).collect(); // before `keep` clears the oldest
+    let now = keep(root)?;
+    for (file, body) in files.iter().zip(bodies) {
+        let target = root.join(file);
+        match body {
+            Some(body) => server::save(&target, &body)?,
+            None if target.exists() => fs::remove_file(target)?,
+            None => {}
+        }
+    }
+    Ok(now)
+}
+
+#[tauri::command(async)]
+pub fn keep_version(library: State<Library>) -> Result<String, String> { keep(&library.0).map_err(text) }
+
+#[tauri::command(async)]
+pub fn restore_version(library: State<Library>, version: String, files: Vec<String>) -> Result<String, String> {
+    put_back(&library.0, &version, &files).map_err(text)
+}
+
+#[tauri::command]
+pub fn open_folder(library: State<Library>) -> Result<(), String> {
+    let program = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
+    std::process::Command::new(program).arg(&library.0).spawn().map(|_| ()).map_err(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backup_stays_inside_the_decks_folder() {
+        for ok in ["decks/list.js", "decks/coffee.html", "decks/img/a.PNG"] { assert!(backed_up(ok), "{ok}") }
+        for no in ["engine/kit.js", "index.html", "../x.html", "decks/../x.html", "decks/..\\x.html", "decks/img/../../a.png", "decks/C:x.html", "/decks/a.html", "decks/.a.html"] {
+            assert!(!backed_up(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn a_chat_cannot_change_the_app() {
+        let base = std::env::temp_dir().join(format!("bardi-mend-{}", std::process::id()));
+        let (from, to) = (base.join("from"), base.join("to"));
+        fs::create_dir_all(from.join("engine/fonts")).unwrap();
+        fs::create_dir_all(from.join("decks")).unwrap();
+        for name in ["index.html", "AGENTS.md", "decks/list.js", "decks/a.html", "engine/kit.js", "engine/theme.css", "engine/fonts/a.woff2"] { fs::write(from.join(name), name).unwrap(); }
+        prepare(&from, &to).unwrap();
+        fs::write(to.join("engine/theme.css"), "my own change").unwrap();
+        let own = own_files(&from, &to).unwrap();
+        assert!(mend(&to, &own).is_empty());
+        for name in ["engine/kit.js", "decks/a.html", "decks/list.js", "decks/new.html"] { fs::write(to.join(name), "changed").unwrap(); }
+        fs::remove_file(to.join("index.html")).unwrap();
+        fs::remove_dir_all(to.join("engine/fonts")).unwrap();
+        #[cfg(unix)]
+        {
+            fs::write(base.join("outside"), "outside").unwrap();
+            fs::remove_file(to.join("AGENTS.md")).unwrap();
+            std::os::unix::fs::symlink(base.join("outside"), to.join("AGENTS.md")).unwrap();
+        }
+        let mut back = mend(&to, &own);
+        back.sort();
+        let read = |p: &str| fs::read_to_string(to.join(p)).unwrap();
+        assert_eq!(back, if cfg!(unix) { vec!["AGENTS.md", "engine/fonts/a.woff2", "engine/kit.js", "index.html"] } else { vec!["engine/fonts/a.woff2", "engine/kit.js", "index.html"] });
+        for name in ["index.html", "AGENTS.md", "engine/kit.js", "engine/fonts/a.woff2"] { assert_eq!(read(name), name); }
+        assert_eq!(read("engine/theme.css"), "my own change");
+        for name in ["decks/a.html", "decks/list.js", "decks/new.html"] { assert_eq!(read(name), "changed"); }
+        #[cfg(unix)]
+        assert_eq!(fs::read_to_string(base.join("outside")).unwrap(), "outside");
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn a_picture_never_replaces_a_file_or_leaves_the_folder() {
+        let dir = std::env::temp_dir().join(format!("bardi-picture-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        assert_eq!(new_picture(&dir, "my deck", b"a").unwrap(), "my deck code.png");
+        assert_eq!(new_picture(&dir, "my deck", b"b").unwrap(), "my deck code 2.png");
+        assert_eq!(fs::read(dir.join("my deck code.png")).unwrap(), b"a");
+        assert_eq!(new_picture(&dir, "../../x", b"c").unwrap(), "------x code.png");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_message_can_be_undone_and_redone() {
+        let root = std::env::temp_dir().join(format!("bardi-history-{}", std::process::id()));
+        fs::create_dir_all(root.join("decks")).unwrap();
+        let (a, b) = (root.join("decks/a.html"), root.join("decks/b.html"));
+        fs::write(&a, "before").unwrap();
+        let point = keep(&root).unwrap();
+        fs::write(&a, "after").unwrap();
+        fs::write(&b, "new deck").unwrap();
+        let files = ["decks/a.html".to_string(), "decks/b.html".to_string()];
+        let redo = put_back(&root, &point, &files).unwrap();
+        assert_eq!(fs::read_to_string(&a).unwrap(), "before");
+        assert!(!b.exists());
+        put_back(&root, &redo, &files).unwrap();
+        assert_eq!(fs::read_to_string(&a).unwrap(), "after");
+        assert_eq!(fs::read_to_string(&b).unwrap(), "new deck");
+        for (name, file) in [("../x", "decks/a.html"), ("99", "decks/a.html"), (&point, "engine/kit.js"), (&point, "../a.html")] {
+            assert!(put_back(&root, name, &[file.to_string()]).is_err(), "{name} {file}");
+        }
+        for _ in 0..40 { keep(&root).unwrap(); }
+        assert_eq!(fs::read_dir(root.join(".history")).unwrap().count(), KEPT);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn updates_bring_new_and_better_examples() {
+        let base = std::env::temp_dir().join(format!("bardi-examples-{}", std::process::id()));
+        let (from, to) = (base.join("from"), base.join("to"));
+        let entry = |name: &str, about: &str| format!("  {{\n    file: 'decks/{name}.html',\n    about: '{about}',\n  }},\n");
+        let list = |all: &[(&str, &str)]| format!("// decks\nwindow.DECKS = [\n{}];\n", all.iter().map(|(n, a)| entry(n, a)).collect::<String>());
+        let ship = |all: &[(&str, &str)]| {
+            fs::create_dir_all(from.join("decks")).unwrap();
+            fs::write(from.join("decks/list.js"), list(all)).unwrap();
+            for (name, body) in all { fs::write(from.join(format!("decks/{name}.html")), body).unwrap(); }
+            prepare(&from, &to).unwrap();
+        };
+        let read = |p: &str| fs::read_to_string(to.join("decks").join(p)).unwrap();
+        ship(&[("same", "1"), ("edited", "1"), ("gone", "1")]);
+
+        // the user changes one, deletes one, and adds their own
+        fs::write(to.join("decks/edited.html"), "mine").unwrap();
+        fs::remove_file(to.join("decks/gone.html")).unwrap();
+        fs::write(to.join("decks/own.html"), "own").unwrap();
+        fs::write(to.join("decks/list.js"), list(&[("own", "x"), ("same", "1"), ("edited", "1")])).unwrap();
+
+        let second = [("same", "2"), ("new", "2"), ("edited", "2"), ("gone", "2")];
+        for _ in 0..2 { // a second start changes nothing more
+            ship(&second);
+            assert_eq!(["same.html", "new.html", "edited.html", "own.html"].map(read), ["2", "2", "mine", "own"]);
+            assert!(!to.join("decks/gone.html").exists());
+            assert_eq!(read("list.js"), list(&[("own", "x"), ("same", "2"), ("new", "2"), ("edited", "1")]));
+        }
+
+        // a new example the user deletes stays deleted, and their own deck with the name of a later example is safe
+        fs::remove_file(to.join("decks/new.html")).unwrap();
+        fs::write(to.join("decks/list.js"), list(&[("own", "x"), ("same", "2")])).unwrap();
+        ship(&[("same", "3"), ("new", "3"), ("own", "3")]);
+        assert_eq!(["same.html", "own.html"].map(read), ["3", "own"]);
+        assert!(!to.join("decks/new.html").exists());
+        assert_eq!(read("list.js"), list(&[("own", "x"), ("same", "3")]));
+
+        // a list written another way is left alone, apart from a new entry
+        fs::write(to.join("decks/list.js"), "window.DECKS = [\n  { file: \"decks/same.html\" }\n];\n").unwrap();
+        ship(&[("same", "4"), ("later", "4")]);
+        assert_eq!(read("list.js"), format!("window.DECKS = [\n{}  {{ file: \"decks/same.html\" }}\n];\n", entry("later", "4")));
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn the_real_list_can_be_merged() {
+        let list = include_str!("../../decks/list.js").replace("\r\n", "\n");
+        let found = entries(&list);
+        assert_eq!(found.len(), list.matches("file: '").count());
+        let without = list.replace(found[1].1, "");
+        assert_eq!(merge_list(&without, "", &list, &[found[1].0.to_string()]), list);
+    }
+
+    #[test]
+    fn updates_keep_the_users_work() {
+        let base = std::env::temp_dir().join(format!("bardi-library-{}", std::process::id()));
+        let (from, to) = (base.join("from"), base.join("to"));
+        fs::create_dir_all(from.join("decks")).unwrap();
+        fs::create_dir_all(from.join("engine")).unwrap();
+        for (name, body) in [("decks/list.js", "list"), ("decks/a.html", "a"), ("decks/b.html", "b"), ("engine/kit.js", "v1")] {
+            fs::write(from.join(name), body).unwrap();
+        }
+        prepare(&from, &to).unwrap();
+        fs::write(to.join("decks/a.html"), "mine").unwrap();
+        fs::write(to.join("engine/kit.js"), "tweaked").unwrap();
+        fs::remove_file(to.join("decks/b.html")).unwrap();
+        fs::write(from.join("engine/kit.js"), "v2").unwrap();
+        prepare(&from, &to).unwrap();
+        let read = |p: &str| fs::read_to_string(to.join(p)).unwrap();
+        assert_eq!(read("decks/a.html"), "mine");
+        assert_eq!(read("engine/kit.js"), "v2");
+        assert_eq!(read("replaced-by-update/engine/kit.js"), "tweaked");
+        assert!(!to.join("decks/b.html").exists());
+        fs::remove_dir_all(base).unwrap();
+    }
+}

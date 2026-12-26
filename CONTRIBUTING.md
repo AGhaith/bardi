@@ -4,10 +4,10 @@ Thanks for helping. You can write the code yourself or with an agent; either way
 
 ## What we accept
 
-- **Editor and tooling:** `kit.js`, `kit.css`, `deck.js`, `theme.css`, `theme.js`, `serve.py`, the menu, and `AGENTS.md`.
+- **Editor and tooling:** everything in `engine/`, `serve.py`, the menu, `AGENTS.md`, and the skill in `bardi.md`.
 - **Translations.** Neither of these exists yet, so open an issue before starting:
   - Right-to-left decks, so that Arabic slides lay out and animate correctly.
-  - The menu and editor in other languages. Their text is currently written directly in `index.html` and `kit.js`.
+  - The menu and editor in other languages. Their text is currently written directly in `index.html` and `engine/kit.js`.
 - **Example decks** that show something the current ones don't. See [below](#example-decks).
 
 ## Issue first, or straight to a pull request?
@@ -34,7 +34,7 @@ The editor saves into deck files as you test. Run `git status` before you commit
 
 ## Checks
 
-Run `python3 test_serve.py` if you changed `serve.py`. Everything else is checked by hand:
+Run `python3 tests/test_serve.py` if you changed `serve.py`. Everything else is checked by hand:
 
 - [ ] The [slide check](AGENTS.md#check-your-work) reports `ok,0` for every slide in every deck you touched. If you changed a shared file, that means every deck.
 - [ ] It looks right in both light and dark (`D`).

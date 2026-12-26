@@ -8,20 +8,31 @@ This is for people changing Bardi itself. To build a deck, read [AGENTS.md](../A
 index.html          Menu. Reads decks/list.js and shows a live preview of each deck.
 serve.py            Local server. Serves files and saves decks.
 start.bat           Starts serve.py on Windows.
-decks/
+decks/              Only decks: what a person makes.
   list.js           The decks shown in the menu.
+  welcome.html      Demo deck: what the animation can do.
+  dot.html          Demo deck: flat 2D animation, HTML and CSS only.
+  lock.html         Example talk: one 3D object in four situations.
+  blocks.html       Reference deck: every common layout block.
+  img/              Pictures used on slides.
+engine/             What every deck and the menu run on.
   deck.js           Navigation and scaling, for every deck.
   theme.css         Slide theme: colour variables, layout blocks, animations.
   theme.js          Light and dark, for the menu, the editor and the slides.
   kit.js, kit.css   The editor. Every class and variable starts with kit-.
+  present.js        Presenter view, laser, spotlight and pen. kit.js imports it on first use.
+  scene.js          3D scenes: clock, rendering, thumbnails. Only decks with 3D load it.
+  three.js          three.js in one file. Do not edit.
   fonts/            Self-hosted fonts and their license.
-  welcome.html      Demo deck: what the animation can do.
-  blocks.html       Reference deck: every common layout block.
-  *.html            One file per deck.
-docs/               This file, the logo and screenshots.
+  bardi-on-*.svg    The logo, for dark and light backgrounds.
+app/                Desktop app for Mac and Windows.
+service/            Online part of the app: backup, share links and the store.
+tests/              Checks for serve.py. The app and the service keep their own.
+docs/               This file, the privacy page and screenshots.
+bardi.md            The skill that teaches agents to make good decks.
 ```
 
-A change to a shared file affects every deck, so check them all.
+A change in `engine/` affects every deck, so check them all.
 
 ## The stage
 
@@ -47,7 +58,7 @@ Slides live in `.stage`, a fixed 1920 by 1080 box. `fitStage()` in `deck.js` sca
 
 **Drafts.** Each change is also kept in `localStorage` until it is saved to the file through `serve.py`, under a key that includes the deck's `deck-version`. Raising that number discards old drafts, which is why it must change whenever a deck is edited outside the editor.
 
-**What gets saved.** `serialize()` removes what the editor adds: its own `kit-` elements and classes, `is-active`, `is-past`, `data-kit`, `contenteditable`, `data-theme`, and styles set on the page, the background and the progress bar. Anything else a script adds to the page is saved into the deck. If you add something at runtime, remove it there.
+**What gets saved.** `deckText()` starts from the file as it was opened and replaces only the slides that changed, so formatting and comments elsewhere survive and a small edit gives a small diff. `clean()` removes what the editor adds to a slide: `is-active`, `is-past`, `kit-sel`, `data-kit` and `contenteditable`. If the slides in the file do not match the slides on the page, `serialize()` writes the whole page instead, without the editor's own elements. If you add a new temporary class or attribute, remove it in both, or it ends up in people's decks.
 
 **Hidden decoration.** `aria-hidden="true"` elements directly inside `body` or `.stage` are treated as background and copied behind each thumbnail.
 
@@ -55,10 +66,89 @@ Slides live in `.stage`, a fixed 1920 by 1080 box. `fitStage()` in `deck.js` sca
 
 **Back button.** Back always leads to the menu. If a deck was opened some other way, `kit.js` adds one extra history entry, once, to make that true.
 
+## Notes and presenting
+
+A slide's notes are an `<aside class="notes" hidden>` that is its last child. The editor's Notes field writes it, so it shares undo, autosave and drafts with everything else. A save that changes only a note puts it into the author's own text of the slide. Export removes notes.
+
+The presenter window is the deck's address with `?presenter=<tab>`. `kit.js` hands it straight to `present.js`, so it never runs the editor or saves. It shows the current and next slide in two frames of the deck, and talks to the deck's tab over a `BroadcastChannel`: it asks to move, and the tab answers with the slide number and, after edits, the slides. It works on its own if the tab is closed.
+
+Laser, spotlight and pen draw on one canvas added to `body` while a tool is on. Pen strokes are kept in stage pixels.
+
+## 3D
+
+`scene.js` draws every scene with one WebGL renderer that is never in the page, then copies the picture to the slide's own canvas. That keeps a deck to one graphics context, and thumbnails can copy the canvas. A scene's clock is the `scene-clock` CSS animation in `theme.css`, so pausing and replaying a slide also works for 3D.
+
+`three.js` is a plain script instead of a module, so decks also work when opened as files and in an export. To update it, install `three` in an empty folder, create `entry.js` with the four lines below, and run `npx esbuild entry.js --bundle --minify --format=iife --global-name=THREE --outfile=three.js`. Keep the licence comment on the first line.
+
+```js
+export * from 'three';
+export { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+export { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+```
+
 ## Export
 
 `portableHTML()` takes the saved page, embeds styles, fonts and images from the page, removes `kit.js` and `theme.js`, and adds a full-screen key. It needs the server running to read the files.
 
+## Chat
+
+`app/src/chat.md` is what every assistant is told, on top of `AGENTS.md` and the skill `bardi.md`. Claude Code and Codex get it as instructions, Antigravity with the first message. Its limits are also enforced: `chat` in `agents.rs` reads the app's own files before a message and puts back any that changed, so only decks, the list and pictures can change.
+
+## Updates
+
+`app/src/update.rs` asks GitHub for `latest.json` when the app starts and every six hours. The person decides when to download and when to restart. Only a file signed with the release key is installed; the matching public key is `pubkey` in `app/tauri.conf.json`. Every installed app trusts that one key. Lose it and no installed app can update again, so keep a copy somewhere safe.
+
+To release:
+
+1. Raise `version` in `app/tauri.conf.json` and write what changed in `app/NOTES.md`. People read those notes in the app.
+2. Run the **Release** workflow on `main`. It builds, signs and leaves a draft release.
+3. Try the installers, then publish the draft as a normal release. GitHub leaves pre-releases out of "latest", so apps would not see one.
+
+## Deck store
+
+`app/ui/store.js` shows the store and `service/store.js` keeps it. An upload has two files: the page people watch, which runs in the same closed frame as a shared deck, and the deck they download, with its pictures. They are made on the author's computer and could differ, so the keeper sees every piece of code in the download before approving it. A downloaded deck runs next to the person's other decks. `on_navigation` in `main.rs` and the server's policy keep it from sending anything away, but it could still change them.
+
+## Sharing
+
+The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `service/`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep one empty module around the square, or phones stop reading it.
+
 ## The server
 
-`serve.py` listens only on `127.0.0.1`. It writes only to existing `.html` files directly inside `decks/`, and replaces them in one step so a crash cannot leave half a file. It refuses saves whose `Host` header is not the local address, so a website cannot write to your decks by pointing its own domain at your computer. It also refuses saves from a tab whose copy is out of date. Keep all four protections.
+`serve.py` listens only on `127.0.0.1`. It writes only to existing `.html` files directly inside `decks/`, and replaces them in one step so a crash cannot leave half a file. It refuses saves whose `Host` header is not the local address, so a website cannot write to your decks by pointing its own domain at your computer. It also refuses saves from a tab whose copy is out of date. Keep all four protections. The desktop app's server (`app/src/server.rs`) adds a fifth: a policy that stops pages from loading or sending anything outside it.
+
+## The desktop app
+
+`app/` is a [Tauri 2](https://tauri.app) app: a small Rust program that shows the pages in the system's own web view. To run it, install [Rust](https://rustup.rs) and Node, then:
+
+```bash
+cd app
+npx @tauri-apps/cli@2.13.1 dev
+```
+
+`build` instead of `dev` makes the app. The **Desktop app** workflow on GitHub builds it for Mac and Windows. No Apple or Microsoft certificate is used, so both systems warn before opening one. The Mac app is signed ad hoc (`"signingIdentity": "-"`); without that, macOS calls a downloaded copy damaged and will not open it.
+
+The icon has three drawings in `app/icons/source/`: `icon-16.svg` for 16 and 24 pixels, `icon-32.svg` for 32, and `icon.svg` for everything larger. Thin cuts blur at small sizes, so `tauri icon` with one file is not enough: render each drawing at its own sizes, then pack them into `icon.icns` and `icon.ico`.
+
+`Bardi.icon` is the Mac icon for macOS 26 and later, with its own dark and clear versions. `icons/Assets.car` is that icon compiled, and is the file the build uses, because compiling needs Xcode 26. After changing `Bardi.icon`, put it in the `icon` list in `tauri.conf.json` in place of `icons/Assets.car`, build with Xcode 26, copy `Contents/Resources/Assets.car` out of the app, and restore the list.
+
+```
+app/src/main.rs     Starts everything and opens the window.
+app/src/server.rs   serve.py again, in Rust, with the same four protections.
+app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates add new example decks and refresh the ones nobody changed (`.delivered` holds them as delivered). A deck the person edited, deleted or made is never touched.
+app/src/agents.rs   Runs Claude Code, Codex or the Antigravity CLI for the chat.
+app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), welcome.js (first launch; img/ holds the dune pictures behind it), backup.js (account and backup), sync.js, pack.js (makes uploads smaller), sound.js (made in code, no audio files).
+app/tests/          Tests of the window's scripts.
+```
+
+**The deck is in a frame from another origin** (`http://127.0.0.1:8767`), so a script in a deck cannot reach the app. They talk only through `postMessage`, in `theme.js`. Set `BARDI_HOME` to use another folder while testing.
+
+**Chat.** Each message starts the agent's own command line tool once, and later messages continue its session. `agents.rs` gives every agent the same limits: it may read and change files in the library, but not outside it. `agents.js` turns their three output formats into the same few events. To add an agent, add its arguments in `arguments()`, its reader and name in `agents.js`, and a case in `agents.test.mjs`. If someone switches agents in the middle of a chat, the new one is sent what it missed.
+
+**Undo.** Before each message `library.rs` copies the decks to `.history/` in the library and keeps the last 30 copies. Undo puts the changed files back, after making another copy, so it can be undone too.
+
+**Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup. `pack.js` compresses decks and shrinks large pictures in the uploaded copy only. A fingerprint of the original goes with it, so the smaller copy is not taken for a different picture.
+
+**Google sign-in.** The app asks the service to start, keeps a secret half called `challenge`, and opens Google's page in the browser. Google returns through the service to `http://127.0.0.1:<port>/signed-in` with the other half. `server.rs` passes that to the window, and only both halves together give a session. To see the welcome screens again, remove `welcomed` from the app's local storage.
+
+Tests: `cargo test` and `node tests/<name>.test.mjs` for each file there, all in `app/`. `npm test` in `service/` checks the service.
