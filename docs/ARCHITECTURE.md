@@ -19,6 +19,7 @@ decks/
   three.js          three.js in one file. Do not edit.
   fonts/            Self-hosted fonts and their license.
   welcome.html      Demo deck: what the animation can do.
+  dot.html          Demo deck: flat 2D animation, HTML and CSS only.
   blocks.html       Reference deck: every common layout block.
   *.html            One file per deck.
 app/                Desktop app for Mac and Windows.

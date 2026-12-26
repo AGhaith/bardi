@@ -9,6 +9,14 @@ window.DECKS = [
     date: '2026-12-26',
   },
   {
+    file: 'decks/dot.html',
+    title: 'It’s only a dot',
+    session: '2D demo',
+    about: 'How far flat shapes go: one dot bounces, draws a coast, becomes a flock, opens a landscape and sets off a machine. HTML and CSS only.',
+    slides: 8,
+    date: '2026-12-26',
+  },
+  {
     file: 'decks/lock.html',
     title: 'How a lock knows its key',
     session: 'Example talk',
