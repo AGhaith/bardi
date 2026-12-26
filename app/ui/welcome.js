@@ -87,13 +87,15 @@ export function welcome({ make, google, email, turnOn, privacy, play, shown, don
     place();
   };
   const measure = () => { // the fonts decide how wide the words are, and so where each full stop goes
-    wide = svg.querySelector('.name').getComputedTextLength();
+    // counted by hand: the Mac's web view leaves the letter spacing (-.04em) out of getComputedTextLength
+    const pen = document.createElement('canvas').getContext('2d'), long = (words, size) => { pen.font = `700 ${size}px "Bricolage Grotesque"`; return pen.measureText(words).width - words.length * .04 * size; };
+    wide = long('Why cats purr', 52);
     title.querySelector('.name').setAttribute('x', 320 - wide / 2);
     title.querySelector('.pick').setAttribute('x', 304 - wide / 2);
     title.querySelector('.pick').setAttribute('width', wide + 50);
     title.querySelector('.hand').setAttribute('transform', `translate(${326 + wide / 2} 128)`);
     svg.style.setProperty('--stop', `${332 + wide / 2}px`);
-    svg.style.setProperty('--hello', `${96 + svg.querySelector('.hello').getComputedTextLength()}px`);
+    svg.style.setProperty('--hello', `${96 + long('Hello', 118)}px`);
   };
   title.addEventListener('pointerdown', e => {
     if (root.dataset.step !== '2') return;
