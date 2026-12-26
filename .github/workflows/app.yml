@@ -32,6 +32,8 @@ jobs:
           key: ${{ matrix.os }}-${{ hashFiles('app/Cargo.lock') }}
       - run: node ui/agents.test.mjs
       - run: node ui/sync.test.mjs
+      - run: npm ci && npm test
+        working-directory: app/backup
       - run: cargo test --release --locked
       - run: npx --yes @tauri-apps/cli@2.13.1 build --bundles ${{ matrix.bundle }}
       - uses: actions/upload-artifact@v4
