@@ -4,7 +4,7 @@ Thanks for helping. You can write the code yourself or with an agent; either way
 
 ## What we accept
 
-- **Editor and tooling:** `kit.js`, `kit.css`, `deck.js`, `theme.css`, `theme.js`, `serve.py`, the menu, and `AGENTS.md`.
+- **Editor and tooling:** `kit.js`, `kit.css`, `deck.js`, `theme.css`, `theme.js`, `serve.py`, the menu, `AGENTS.md`, and the skill in `bardi.md`.
 - **Translations.** Neither of these exists yet, so open an issue before starting:
   - Right-to-left decks, so that Arabic slides lay out and animate correctly.
   - The menu and editor in other languages. Their text is currently written directly in `index.html` and `kit.js`.

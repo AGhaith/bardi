@@ -4,8 +4,10 @@ You are in a repo of HTML slide decks. Each deck is one file in `decks/`. There 
 
 ## Before you write
 
+Read [bardi.md](bardi.md) as well. It teaches how to plan a deck, what to animate, ready-made animations, and how to work quickly.
+
 1. Make sure you know the audience, the length, and the one thing people should remember. If the request does not say and you cannot reasonably infer it, ask once, briefly.
-2. Read [decks/blocks.html](decks/blocks.html) for the layout blocks, and [decks/welcome.html](decks/welcome.html) for how far animation can go. [decks/lock.html](decks/lock.html) is a whole short talk with one idea per slide and speaker notes. [decks/dot.html](decks/dot.html) shows flat 2D animation with HTML and CSS only: bounces, a line that draws itself, a crowd that forms a shape, moving type, layers that slide, a chain reaction. Copy their patterns.
+2. Read [decks/blocks.html](decks/blocks.html) for the layout blocks. The other decks are long, so read only [the slides you need](bardi.md#read-little-know-a-lot). [decks/welcome.html](decks/welcome.html) shows how far animation can go. [decks/lock.html](decks/lock.html) is a whole short talk with one idea per slide and speaker notes. [decks/dot.html](decks/dot.html) shows flat 2D animation with HTML and CSS only: bounces, a line that draws itself, a crowd that forms a shape, moving type, layers that slide, a chain reaction. Copy their patterns.
 3. After editing a deck, tell the user to reload any open tab of it. That tab refuses to save until it is reloaded. Before you edit, read the file again: the user may have changed it in the editor.
 
 ## Create a deck
@@ -95,7 +97,7 @@ Animation is the main reason people use Bardi. A deck of headings, lists and tab
 - **At most one slide in three may be only text or a table.** For each of the others, ask what the audience should see happen, and draw that.
 - **Give drawings depth:** several layers, light and shadow, small details and secondary movement. One flat shape in the middle of a slide looks unfinished.
 
-`welcome.html` shows the level to aim for. Read how its slides are built, then make something new for your subject instead of copying its scenes. The techniques:
+`welcome.html` shows the level to aim for. Read how the slide closest to your idea is built, then make something new for your subject instead of copying its scenes. The techniques:
 
 | Effect | How |
 | --- | --- |
