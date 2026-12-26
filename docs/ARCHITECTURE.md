@@ -102,6 +102,8 @@ npx @tauri-apps/cli@2.13.1 dev
 
 The icon has three drawings in `app/`: `icon-16.svg` for 16 and 24 pixels, `icon-32.svg` for 32, and `icon.svg` for everything larger. Thin cuts blur at small sizes, so `tauri icon` with one file is not enough: render each drawing at its own sizes, then pack them into `icon.icns` and `icon.ico`.
 
+`Bardi.icon` is the Mac icon for macOS 26 and later, with its own dark and clear versions. `icons/Assets.car` is that icon compiled, and is the file the build uses, because compiling needs Xcode 26. After changing `Bardi.icon`, put it in the `icon` list in `tauri.conf.json` in place of `icons/Assets.car`, build with Xcode 26, copy `Contents/Resources/Assets.car` out of the app, and restore the list.
+
 ```
 app/src/main.rs     Starts everything and opens the window.
 app/src/server.rs   serve.py again, in Rust, with the same four protections.
