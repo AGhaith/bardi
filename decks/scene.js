@@ -29,9 +29,11 @@
   const picture = id => {
     const map = new THREE.Texture(), img = document.getElementById(id);
     map.anisotropy = 8;
-    img.decode().then(() => {
-      map.image = img;
+    map.flipY = false; // turned over while decoding, which happens off the main thread
+    img.decode().then(() => createImageBitmap(img, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(bitmap => {
+      map.image = bitmap;
       map.needsUpdate = true;
+      gl.initTexture(map); // now, not when the thing wearing it first comes into view
       painted = new WeakSet();
       wake();
       later(paintNext);
@@ -51,6 +53,7 @@
         s.camera = new THREE.PerspectiveCamera(35, w / h, .1, 200);
         s.camera.position.set(0, 0, 10);
         s.update = s.build({ THREE, scene: s.scene, camera: s.camera, renderer: gl, picture }) || (() => {});
+        gl.compile(s.scene, s.camera); // also what is hidden at `still`
       }
       s.update(t, root.dataset.theme === 'light');
       gl.setSize(Math.round(w * size), Math.round(h * size), false);
