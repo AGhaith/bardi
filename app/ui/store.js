@@ -1,12 +1,14 @@
 // The deck store: look through decks other people made, add one to your own, or offer one of yours.
 import { arrange, pictures, scripts, toText, withoutNotes } from './bundle.js';
 import { pack, unpack } from './pack.js';
+import { sand } from './sand.js';
 import { listMissing } from './sync.js';
 
 const LIST = 'decks/list.js', text = new TextDecoder(), COVER = `<script>if(location.hash==='#cover')document.documentElement.classList.add('kit-embed')</script>`;
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function startStore({ account, make, root, dot, copy, invoke, play, opened, reference }) {
+  const desert = sand(root.previousElementSibling, root);
   let decks = null, mine = null, owner = null, failed = '', chosen = null, find = '', busy = '';
   const p = (textContent, className = '') => make('p', { textContent, className });
   const button = (textContent, onclick, className = '') => make('button', { textContent, onclick, className, disabled: !!busy });
@@ -96,7 +98,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   const grid = make('ul', { className: 'grid' });
   const fill = () => {
     const words = find.toLowerCase().split(/\s+/).filter(Boolean), shown = decks.filter(d => words.every(w => `${d.title} ${d.about} ${d.author}`.toLowerCase().includes(w)));
-    grid.replaceChildren(...(shown.length ? shown.map(card) : [make('li', { className: 'none' }, p(decks.length ? `No deck matches “${find}”.` : 'No decks yet. Open one of yours, press Share, and put it in the store.'))]));
+    grid.replaceChildren(...(shown.length ? shown.map((d, k) => { const el = card(d); el.style.setProperty('--k', Math.min(k, 12)); return el; }) : [make('li', { className: 'none' }, p(decks.length ? `No deck matches “${find}”.` : 'No decks yet. Open one of yours, press Share, and put it in the store.'))]));
   };
   function draw() {
     if (root.hidden) return;
@@ -106,8 +108,9 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     const head = make('div', { className: 'top' }, make('div', {}, make('h1', { textContent: 'Deck store' }), p('Decks other people made. Add one to yours, or use it as a reference.')));
     if (failed) return root.replaceChildren(head, problem(failed), button('Try again', load, 'again'));
     if (!decks) return root.replaceChildren(head, p('Loading the store', 'wait'));
-    const search = make('input', { type: 'search', placeholder: 'Search', ariaLabel: 'Search the store', value: find, oninput: e => { find = e.target.value; near.disconnect(); fill(); } });
+    const search = make('input', { type: 'search', placeholder: 'Search', ariaLabel: 'Search the store', value: find, oninput: e => { find = e.target.value; near.disconnect(); grid.classList.remove('fresh'); fill(); } });
     if (decks.length) head.append(search);
+    grid.classList.add('fresh');
     fill();
     root.replaceChildren(head, ...(mine?.waiting.length ? [make('h3', { textContent: 'Waiting for your approval' }), make('ul', { className: 'grid' }, ...mine.waiting.map(card)), make('h3', { textContent: 'In the store' })] : []), grid);
   }
@@ -171,8 +174,8 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   loadMine().catch(() => {});
   return {
     offer,
-    show() { root.hidden = false; chosen = null; draw(); load(); },
-    hide() { root.hidden = true; near.disconnect(); root.replaceChildren(); },
+    show() { root.hidden = false; desert(true); chosen = null; draw(); load(); },
+    hide() { root.hidden = true; desert(false); near.disconnect(); root.replaceChildren(); },
     get open() { return !root.hidden; },
   };
 }
