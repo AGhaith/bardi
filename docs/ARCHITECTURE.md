@@ -124,7 +124,7 @@ The file type is declared twice: `fileAssociations` in `app/tauri.conf.json`, an
 
 ## Sharing
 
-The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `service/`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep one empty module around the square, or phones stop reading it.
+The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `service/`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep the rings pale, and two empty modules around the square, or phones have trouble reading it.
 
 ## The server
 

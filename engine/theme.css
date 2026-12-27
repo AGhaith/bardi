@@ -101,7 +101,7 @@
   @keyframes driftB { to { transform: translate(26vw, -12vh) scale(3.2); } }
   @keyframes driftC { to { transform: translate(-14vw, -24vh) scale(4.6); } }
 
-  html { touch-action: pan-y pinch-zoom; } /* a sideways swipe belongs to deck.js */
+  html, .stage, .stage * { touch-action: pan-y pinch-zoom; } /* a sideways swipe belongs to deck.js, also on a slide, which scrolls by itself */
   .stage {
     position: fixed; left: 0; top: 0; width: 1920px; height: 1080px;
     transform-origin: 0 0;
