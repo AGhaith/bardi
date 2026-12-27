@@ -5,7 +5,7 @@ This is for people changing Bardi itself. To build a deck, read [AGENTS.md](../A
 ## Files
 
 ```
-index.html          Menu. Reads decks/list.js and shows a live preview of each deck.
+index.html          Menu. Reads decks/list.js and shows a picture of each deck, or the live deck until engine/picture.js has taken one.
 serve.py            Local server. Serves files and saves decks.
 start.bat           Starts serve.py on Windows.
 decks/              Only decks: what a person makes.
@@ -21,6 +21,7 @@ engine/             What every deck and the menu run on.
   theme.js          Light and dark, for the menu, the editor and the slides.
   kit.js, kit.css   The editor. Every class and variable starts with kit-.
   present.js        Presenter view, laser, spotlight and pen. kit.js imports it on first use.
+  picture.js        Takes a small picture of a deck's first slide for the menu, and keeps it in the browser.
   scene.js          3D scenes: clock, rendering, thumbnails. Only decks with 3D load it.
   three.js          three.js in one file. Do not edit.
   fonts/            Self-hosted fonts and their license.
