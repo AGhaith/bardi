@@ -1,5 +1,4 @@
 // The first launch: three short screens, then sign in or go on as a guest.
-const G = '<svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285f4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.4a10.6 10.6 0 0 1-4.6 7v5.8h7.5c4.4-4 6.8-10 6.8-16.8z"/><path fill="#34a853" d="M24 47c6.2 0 11.4-2 15.3-5.6l-7.5-5.8a14 14 0 0 1-20.8-7.3H3.3v6A23 23 0 0 0 24 47z"/><path fill="#fbbc05" d="M11 28.300a13.800 13.800 0 0 1 0-8.700v-6H3.300a23 23 0 0 0 0 20.700z"/><path fill="#ea4335" d="M24 10.200c3.400 0 6.400 1.200 8.800 3.400l6.600-6.600A23 23 0 0 0 3.300 13.600l7.700 6A13.700 13.700 0 0 1 24 10.200z"/></svg>';
 
 // One flat picture that tells one story: ask for a deck, get it, fix it by hand, keep it. The dot is every full stop.
 // Behind it one desert goes from dawn to night: img/*.webp are stills of the dunes in decks/welcome.html, one per screen.
@@ -163,19 +162,17 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask 
     at = 3;
     const problem = p('', 'error');
     problem.setAttribute('role', 'alert');
-    const go = make('button', { className: 'google', onclick: async () => {
+    const go = make('button', { className: 'google', textContent: 'Continue with Google', onclick: async () => {
       problem.textContent = '';
       go.disabled = true;
-      go.lastChild.textContent = 'Waiting for your browser';
+      go.textContent = 'Waiting for your browser';
       cancel.hidden = false;
       try { signedIn(await google(question)); }
       catch (why) { if (root.dataset.step === '5') return enter(); if (why) problem.textContent = why.message || String(why); }
       go.disabled = false;
-      go.lastChild.textContent = 'Continue with Google';
+      go.textContent = 'Continue with Google';
       cancel.hidden = true;
     } });
-    go.innerHTML = G;
-    go.append(make('span', { textContent: 'Continue with Google' }));
     const cancel = make('button', { textContent: 'Cancel', hidden: true, onclick: () => google.stop() });
     const guest = button('Continue as a guest', () => { google.stop(); play('tap'); close(); }, 'guest');
     const row = (name, ...words) => make('div', {}, make('dt', { textContent: name }), make('dd', {}, ...words));

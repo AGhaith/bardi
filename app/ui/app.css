@@ -192,7 +192,7 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 
 .google { height: 42px; background: #fff; color: #1f1f1f; border: 1px solid #747775; font-weight: 600; }
 .google:hover { background: #f2f2f0; color: #1f1f1f; }
-.google .g { width: 18px; height: 18px; stroke: none; }
+.google::before { content: ''; width: 18px; height: 18px; background: url(img/google.svg) center / contain no-repeat; }
 .link { justify-self: start; align-self: start; height: auto; min-height: 28px; padding: 0; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .link:hover { background: none; text-decoration-color: currentColor; }
 .danger { background: var(--warn); color: var(--bg); font-weight: 600; }
