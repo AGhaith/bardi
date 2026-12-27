@@ -151,6 +151,7 @@
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
     text: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+    bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
     dot: '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
@@ -204,6 +205,10 @@
     <button class="kit-row" data-act="text">${icon(I.text)}<span>Text box</span>${key('T')}</button>
     <h4>Selection</h4>
     <p class="kit-sel-info">Nothing selected</p>
+    <div class="kit-style" role="group" aria-label="Text style">
+      <button class="kit-row" data-act="bold" title="${keys('Bold (Ctrl+B)')}" aria-pressed="false" disabled>${icon(I.bold)}<span>Bold</span></button>
+      ${[['fg', 'Text colour'], ['muted', 'Quiet colour'], ['accent', 'Accent colour']].map(([c, name]) => `<button data-color="${c}" title="${name}" aria-label="${name}" aria-pressed="false" disabled></button>`).join('')}
+    </div>
     <button class="kit-row" data-act="dup" disabled>${icon(I.copy)}<span>Duplicate</span>${key('Ctrl D')}</button>
     <button class="kit-row" data-act="delete" disabled>${icon(I.trash)}<span>Delete</span>${key('Del')}</button>
     <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
@@ -287,10 +292,38 @@
     if (!add) { sel.forEach(el => el.classList.remove('kit-sel')); sel.clear(); }
     for (const el of els) { sel.add(el); el.classList.add('kit-sel'); }
     needsSel.forEach(b => { b.disabled = !sel.size; });
+    drawStyle();
     selInfo.textContent = sel.size ? `${sel.size} ${sel.size === 1 ? 'item' : 'items'} selected` : 'Nothing selected';
     positionBox();
     report();
   };
+  // bold and the deck's own three text colours, so a deck keeps its look when the look or theme changes
+  const texts = () => [...new Set([...sel].flatMap(el => [el, ...el.querySelectorAll('[data-kit]')]))].filter(el => el.innerText?.trim() && (!el.querySelector('[data-kit]') || [...el.childNodes].some(n => n.nodeType === 3 && n.data.trim())));
+  const isBold = el => getComputedStyle(el).fontWeight >= 600, hue = b => getComputedStyle(b).color; // a swatch wears its own colour
+  function drawStyle() {
+    const els = texts(), bold = side.querySelector('[data-act="bold"]');
+    bold.disabled = !els.length;
+    bold.setAttribute('aria-pressed', els.length > 0 && els.every(isBold));
+    side.querySelectorAll('[data-color]').forEach(b => {
+      b.disabled = !els.length;
+      b.setAttribute('aria-pressed', els.length > 0 && els.every(el => getComputedStyle(el).color === hue(b)));
+    });
+  }
+  // the item's own style wins when it already looks as asked, so nothing is written that is not needed
+  const style = (name, value, fits) => {
+    const els = texts();
+    if (!els.length) return;
+    for (const el of els) {
+      el.style[name] = '';
+      if (!fits(el)) el.style[name] = value;
+      if (!el.getAttribute('style')) el.removeAttribute('style');
+    }
+    commit();
+    positionBox();
+    drawStyle();
+  };
+  const toggleBold = () => { const on = !texts().every(isBold); style('fontWeight', on ? 700 : 400, el => isBold(el) === on); };
+  const paint = b => style('color', `var(--${b.dataset.color})`, el => getComputedStyle(el).color === hue(b));
   // the desktop app shows this above a message and sends it along (app/ui/app.js)
   const looking = () => ({ slide: cur() + 1, picked: [...sel].slice(0, 6).map(el => ({ tag: el.localName, words: (el.innerText || el.textContent || el.getAttribute('aria-label') || el.alt || '').trim().slice(0, 200) })) });
   const report = () => { if (parent !== window && !frameElement) parent.postMessage(looking(), '*'); };
@@ -961,6 +994,7 @@
     if (e.target.isContentEditable || e.target === field) {
       if (e.key === 'Escape') { e.target.blur(); e.preventDefault(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && typing) { e.preventDefault(); toggleBold(); }
       e.stopImmediatePropagation();
       return;
     }
@@ -979,6 +1013,7 @@
     if (mod && key === 's') return done(), save();
     if (mod && key === 'z' && extra?.active() === 'pen') return done(), extra.undo();
     if (edit && mod && (key === 'z' || key === 'y')) return done(), (key === 'y' || e.shiftKey ? redo : undo)();
+    if (edit && mod && key === 'b') return done(), toggleBold();
     if (edit && mod && key === 'd' && !strip.contains(document.activeElement)) return done(), duplicate();
     // a focused thumbnail in the strip: keys act on that slide
     const st = document.activeElement?.closest?.('.kit-strip .kit-tile');
@@ -1027,6 +1062,8 @@
     else if (a === 'redo') redo();
     else if (a === 'text') { closeOverview(); addText(); }
     else if (a === 'add') { closeOverview(); addSlide(); }
+    else if (a === 'bold') toggleBold();
+    else if (b.dataset.color) paint(b);
     else if (a === 'dup') duplicate();
     else if (a === 'delete') remove();
     else if (a === 'save') save();

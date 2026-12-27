@@ -137,6 +137,12 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 .kit-looks [data-look-name="blueprint"] { --a: #0b2a5b; --b: #ffd95e; }
 .kit-looks [data-look-name="glacier"] { --a: #0b1a1f; --b: #7fe3e8; }
 .kit-looks [data-look-name="fig"] { --a: #24101f; --b: #ff9d78; }
+.kit-style { display: flex; align-items: center; gap: 6px; padding-right: 8px; }
+.kit-side .kit-style .kit-row { flex: 1; width: auto; }
+.kit-side .kit-style [aria-pressed="true"] svg { color: var(--kit-accent); }
+.kit-side .kit-style [data-color] { flex: none; width: 24px; min-height: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid var(--kit-line); background: currentColor; transition: transform .15s var(--kit-ease); }
+.kit-style [data-color="fg"] { color: var(--fg) !important; } .kit-style [data-color="muted"] { color: var(--muted) !important; } .kit-style [data-color="accent"] { color: var(--accent) !important; }
+.kit-side .kit-style [data-color][aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kit-solid), 0 0 0 4px var(--kit-accent); }
 .kit-side .kit-row svg { color: var(--kit-muted); }
 .kit-side button:disabled { opacity: .35; cursor: default; }
 .kit-sel-info { margin: 0 10px 4px; font: 400 .78rem/1.3 var(--kit-font); color: var(--kit-muted); max-width: none; }
@@ -146,8 +152,8 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 .kit-bar .is-on, .kit-side .kit-seg .is-on { background: var(--kit-fill); color: var(--kit-ink); }
 @media (hover: hover) and (pointer: fine) {
   .kit-bar button:not(.is-on):hover, .kit-bar a:hover,
-  .kit-side a:hover, .kit-side button:not(.is-on, :disabled, .kit-save, [data-look-name]):hover { background: var(--kit-hover); color: var(--kit-fg); }
-  .kit-side .kit-looks button:hover { border-color: var(--kit-fg); }
+  .kit-side a:hover, .kit-side button:not(.is-on, :disabled, .kit-save, [data-look-name], [data-color]):hover { background: var(--kit-hover); color: var(--kit-fg); }
+  .kit-side :is(.kit-looks button, [data-color]:enabled):hover { border-color: var(--kit-fg); }
   .kit-side .kit-save:hover { background: #f3d08f; }
 }
 
