@@ -4,9 +4,10 @@
 //
 // Edit mode: click to select (Shift adds), drag on empty space to box-select, drag to move (snaps to
 // alignment and equal spacing, Ctrl = free), corner handles scale, side handles set width,
-// double-click edits text, T adds a text box, Ctrl+D duplicates, Delete removes, Ctrl+Z / Ctrl+Shift+Z.
+// double-click edits text, T adds a text box, Ctrl+D duplicates, Delete removes, Ctrl+Z / Ctrl+Shift+Z,
+// Ctrl+C / Ctrl+X / Ctrl+V also between slides and decks.
 // D switches between light and dark. Notes for each slide are typed under it; S opens the presenter view.
-// While presenting: L laser pointer, H spotlight, I pen (ink). present.js has all four.
+// While presenting: L laser pointer, H spotlight, I pen (ink), B black screen. present.js has all five.
 // O opens the slide overview: click to jump; in edit mode drag to reorder, duplicate or delete slides.
 (() => {
   // thumbnail inside the menu: no tools, and the slide shows finished instead of mid-animation
@@ -298,6 +299,7 @@
     document.querySelectorAll('.kit-bar [data-mode], .kit-side [data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === m));
     if (m === 'present') { stopTyping(); select([]); field.blur(); }
     else extra?.leave();
+    extra?.send(); // the presenter window shows whether the deck is presenting
     syncNote();
     build();
     wake();
@@ -369,15 +371,82 @@
     commit();
     select(copies);
   };
-  const remove = () => {
+  const remove = word => {
     if (!sel.size) return;
     const n = sel.size;
     // flowing items stay in place, invisible, so nothing else jumps; free text boxes really go
     for (const el of sel) el.classList.contains('kit-text') ? el.remove() : (el.style.visibility = 'hidden');
     select([]);
     commit();
-    toast(keys(`Deleted ${n} ${n === 1 ? 'item' : 'items'}. Ctrl+Z brings it back.`));
+    toast(keys(`${word || 'Deleted'} ${n} ${n === 1 ? 'item' : 'items'}. Ctrl+Z brings it back.`));
   };
+
+  // ---------- copy, cut, paste ----------
+  // The clipboard gets the words only. The items stay in this browser, so a website cannot put markup into a deck.
+  const CLIP = 'bardi-clip', wordy = el => !el.querySelector('svg, canvas, img, video, table, div, ul, ol');
+  const editing = e => mode === 'edit' && ov.hidden && !typing && e.target !== field;
+  const free = (el, stage) => { // the same words in a text box: same size and weight anywhere, with the colours and fonts of the deck they land in
+    if (el.classList.contains('kit-text')) return clean(el.cloneNode(true)).outerHTML;
+    const t = document.createElement('p'), cs = getComputedStyle(el), k = K(), q = el.getBoundingClientRect(), at = stage.getBoundingClientRect();
+    const probe = document.createElement('i'), size = parseFloat(el.style.scale) || 1;
+    stage.append(probe);
+    const same = (name, tokens) => {
+      const hit = tokens.find(v => { probe.style[name] = `var(${v})`; return cs.getPropertyValue(v) && getComputedStyle(probe)[name] === cs[name]; });
+      return hit ? `var(${hit})` : cs[name];
+    };
+    const color = same('color', ['--fg', '--muted', '--accent']), fontFamily = same('fontFamily', cs.fontWeight > 600 ? ['--display', '--body', '--mono'] : ['--body', '--display', '--mono']);
+    probe.remove();
+    t.className = 'kit-text';
+    t.innerHTML = clean(el.cloneNode(true)).innerHTML;
+    for (const name of ['fontSize', 'fontWeight', 'fontStretch', 'fontStyle', 'letterSpacing', 'lineHeight', 'textAlign', 'textTransform']) t.style[name] = cs[name];
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = new Set([...range.getClientRects()].map(r => Math.round(r.bottom / 8))).size; // one line stays one line in a wider font
+    const wide = lines < 2 ? 'max-content' : Math.ceil(q.width / k / size) + 1 + 'px';
+    Object.assign(t.style, { color, fontFamily, left: Math.round((q.left - at.left) / k) + 'px', top: Math.round((q.top - at.top) / k) + 'px', width: wide, maxWidth: 'none', scale: el.style.scale });
+    return t.outerHTML;
+  };
+  const copy = e => {
+    if (!editing(e) || !sel.size) return false;
+    const els = outermost([...sel]).filter(wordy);
+    if (!els.length) return toast('Only text can be copied. To repeat a drawing, duplicate it or its slide.', 4000), false;
+    const stage = document.querySelector('.stage'), text = els.map(el => el.innerText.trim()).join('\n') || ' ';
+    try { localStorage.setItem(CLIP, JSON.stringify({ text, items: els.map(el => free(el, stage)) })); } catch { /* the words still travel */ }
+    e.clipboardData.setData('text/plain', text);
+    e.preventDefault();
+    return els.length === outermost([...sel]).length || (select(els), true);
+  };
+  document.addEventListener('copy', e => { if (copy(e)) toast(`Copied ${sel.size} ${sel.size === 1 ? 'item' : 'items'}`); });
+  document.addEventListener('cut', e => { if (copy(e)) remove('Cut'); });
+  document.addEventListener('paste', e => {
+    if (!editing(e)) return;
+    const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+    if (!text.trim()) return;
+    e.preventDefault();
+    let clip = null;
+    try { clip = JSON.parse(localStorage.getItem(CLIP)); } catch { /* words from somewhere else */ }
+    const slide = slidesNow()[cur()], tpl = document.createElement('template');
+    if (clip?.text.trim() === text.trim()) tpl.innerHTML = clip.items.join('');
+    else {
+      const t = document.createElement('p');
+      t.className = 'kit-text';
+      t.textContent = text.trim();
+      Object.assign(t.style, { left: '480px', top: '400px', width: '960px', maxWidth: 'none', whiteSpace: 'pre-line' });
+      tpl.content.append(t);
+    }
+    const fresh = [...tpl.content.children], taken = new Set([...slide.querySelectorAll('[data-kit]')].filter(el => !hidden(el)).map(el => { const q = el.getBoundingClientRect(); return `${Math.round(q.left)},${Math.round(q.top)}`; }));
+    const note = noteOf(slide);
+    fresh.forEach(el => { el.removeAttribute('id'); el.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); if (note) note.before(el); else slide.append(el); });
+    // never exactly on top of what is there
+    const busy = () => fresh.some(el => { const q = el.getBoundingClientRect(); return [0, 1, -1].some(a => [0, 1, -1].some(b => taken.has(`${Math.round(q.left) + a},${Math.round(q.top) + b}`))); });
+    for (let n = 0; n < 40 && busy(); n++) fresh.forEach(el => { const [x, y] = getT(el); place(el, x + 24, y + 24); });
+    mark();
+    commit();
+    select(fresh);
+  });
+  // Safari's engine offers these commands without a text selection only when asked to
+  for (const name of ['beforecopy', 'beforecut']) document.addEventListener(name, e => { if (editing(e) && sel.size) e.preventDefault(); });
+  document.addEventListener('beforepaste', e => { if (editing(e)) e.preventDefault(); });
 
   // ---------- text editing ----------
   const startTyping = (el, selectAll) => {
@@ -706,6 +775,7 @@
     deckShow?.(n);
     const at = cur();
     if (at !== from) { commit(); extra?.clear(); }
+    if (extra?.active() === 'black') extra.leave(); // the next slide is there to be seen
     syncNote();
     extra?.send();
     document.querySelectorAll('.kit-strip .kit-tile, .kit-overview .kit-tile').forEach(t => t.classList.toggle('is-current', Number(t.dataset.i) === at));
@@ -1202,13 +1272,13 @@
   }
 
   // ---------- presenting tools: present.js loads the first time one is needed ----------
-  const TOOLS = { l: ['laser', 'Laser pointer'], h: ['spot', 'Spotlight. Scroll to resize'], i: ['pen', 'Pen'] };
+  const TOOLS = { l: ['laser', 'Laser pointer'], h: ['spot', 'Spotlight. Scroll to resize'], i: ['pen', 'Pen'], b: ['black'], '.': ['black'] };
   let id = Math.random().toString(36).slice(2, 8); // names this tab to its presenter window, across reloads
   try { id = sessionStorage.getItem('bardi-tab') || id; sessionStorage.setItem('bardi-tab', id); } catch {}
   let dirty = false;
   const state = () => ({ i: cur(), html: (dirty ||= last !== orig) ? last : null });
   let loading = null;
-  const withExtra = fn => (loading ||= import('./present.js').then(m => (extra = m.setup({ id, state, go }))))
+  const withExtra = fn => (loading ||= import('./present.js').then(m => (extra = m.setup({ id, state, go, presenting: () => mode === 'present' }))))
     .then(fn)
     .catch(err => {
       loading = null;
@@ -1219,7 +1289,7 @@
     withExtra(x => x.open() || toast('Pop-up blocked. Allow pop-ups for this page, then press S again.', 7000));
   }
   function useTool(name, label) {
-    withExtra(x => { if (mode === 'present' && x.toggle(name)) toast(`${label}. Esc to stop.`); });
+    withExtra(x => { if (mode === 'present' && x.toggle(name) && label) toast(`${label}. Esc to stop.`); });
   }
   // a presenter window that is already open finds this tab again after a reload
   const greet = ({ data, source }) => {

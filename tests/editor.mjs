@@ -85,7 +85,33 @@ try {
   await page.keyboard.press('Escape');
   assert.ok(await saved(' again and on</h'));
 
+  const key = process.platform === 'darwin' ? 'Meta' : 'Control', boxes = page.locator('.slide.is-active .kit-text');
+  await title.click();
+  await page.keyboard.press(key + '+c');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press(key + '+v');
+  assert.match(await boxes.last().innerText(), / again and on$/, 'text can be copied to another slide');
+  await page.keyboard.press(key + '+x');
+  assert.equal(await boxes.count(), 0, 'cut takes it away');
+  await page.evaluate(() => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Pasted <img src=x>');
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  assert.equal(await boxes.last().innerHTML(), 'Pasted &lt;img src=x&gt;', 'words from elsewhere never become markup');
+  assert.ok(await saved('Pasted &lt;img'));
+
   assert.doesNotMatch(await file(), /contenteditable|kit-sel|data-kit=/, 'nothing of the editor is in the file');
+  await page.keyboard.press('p');
+  await page.waitForFunction(() => document.fullscreenElement);
+  const black = () => page.locator('.kit-fx[data-tool="black"]').count();
+  await page.keyboard.press('b');
+  await page.locator('.kit-fx').waitFor();
+  assert.equal(await black(), 1, 'B makes the screen black');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await black(), 0, 'the next slide brings the deck back');
+
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
 } finally {

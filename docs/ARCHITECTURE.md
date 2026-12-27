@@ -73,7 +73,7 @@ A slide's notes are an `<aside class="notes" hidden>` that is its last child. Th
 
 The presenter window is the deck's address with `?presenter=<tab>`. `kit.js` hands it straight to `present.js`, so it never runs the editor or saves. It shows the current and next slide in two frames of the deck, and talks to the deck's tab over a `BroadcastChannel`: it asks to move, and the tab answers with the slide number and, after edits, the slides. It works on its own if the tab is closed.
 
-Laser, spotlight and pen draw on one canvas added to `body` while a tool is on. Pen strokes are kept in stage pixels.
+Laser, spotlight, pen and the black screen draw on one canvas added to `body` while a tool is on. Pen strokes are kept in stage pixels.
 
 ## 3D
 
