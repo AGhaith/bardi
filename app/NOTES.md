@@ -1,1 +1,26 @@
-- The Google logo is now on every "Continue with Google" button.
+### Your decks
+
+- **New deck.** Type a title and get five slides to fill in, or let the chat write it.
+- **Rename, duplicate or delete** a deck with the three dots on its card. A deleted deck is kept in the folder "deleted".
+- **Find a deck.** With seven decks or more, the menu has a search field. Press `/` to jump to it.
+- **Arabic and other scripts** work in decks, the menu, the chat and the store, from right to left where needed.
+
+### Editing and presenting
+
+- **Copy, cut and paste** text between slides and decks.
+- **Videos and sounds** play when their slide opens and stop when it closes. They travel in shared links, `.bardi` files and the store. The backup does not hold them yet.
+- **Black screen** with `B` while you present, also from a remote.
+- **Undo a pen stroke** with Ctrl or Cmd and Z.
+- Words are saved while you type, and a click no longer moves things.
+
+### Chat
+
+- It knows what you selected on the slide, so you can say "make this bigger".
+- **Undo changes** no longer touches decks you made or renamed since, and works for an answer you stopped.
+
+### Fixed
+
+- Some pictures were missing from `.bardi` files and store decks. If you sent one with 1.0.1, save or send it again.
+- Deleting a shared deck now asks about its link and its place in the store.
+- An update no longer overwrites the copy it kept of a file you changed.
+- The app's panels work better with a keyboard and a screen reader.
