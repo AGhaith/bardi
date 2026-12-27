@@ -28,7 +28,7 @@ engine/             What every deck and the menu run on.
   bardi-on-*.svg    The logo, for dark and light backgrounds.
 app/                Desktop app for Mac and Windows.
 service/            Online part of the app: backup, share links and the store.
-tests/              Checks for serve.py. The app and the service keep their own.
+tests/              Checks for serve.py, the slides and the editor. The app and the service keep their own.
 docs/               This file, the privacy page and screenshots.
 bardi.md            The skill that teaches agents to make good decks.
 ```
@@ -110,7 +110,7 @@ To release:
 
 ## Deck store
 
-`app/ui/store.js` shows the store and `service/store.js` keeps it. An upload has two files: the page people watch, which runs in the same closed frame as a shared deck, and the deck they download, with its pictures. They are made on the author's computer and could differ, so the keeper sees every piece of code in the download before approving it. A downloaded deck runs next to the person's other decks. `on_navigation` in `main.rs` and the server's policy keep it from sending anything away, but it could still change them.
+`app/ui/store.js` shows the store and `service/store.js` keeps it. An upload has two files: the page people watch, which runs in the same closed frame as a shared deck, and the deck they download, with its pictures. They are made on the author's computer and could differ, so the keeper sees every piece of code in the download before approving it. The author's decks that are waiting or were declined are listed at the top of the store, so they can be withdrawn even without the deck's file. A downloaded deck runs next to the person's other decks. `on_navigation` in `main.rs` and the server's policy keep it from sending anything away, but it could still change them.
 
 `app/ui/sand.js` draws the desert behind it with one small WebGL shader. It stops when the store closes, and stands still for people who ask for less motion. Words sit straight on it, so keep its colours within the contrast rule in both themes.
 
@@ -148,7 +148,7 @@ The icon has three drawings in `app/icons/source/`: `icon-16.svg` for 16 and 24 
 ```
 app/src/main.rs     Starts everything and opens the window.
 app/src/server.rs   serve.py again, in Rust, with the same four protections.
-app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates add new example decks and refresh the ones nobody changed (`.delivered` holds them as delivered). A deck the person edited, deleted or made is never touched.
+app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates add new example decks and refresh the ones nobody changed (`.delivered` holds them as delivered). A deck the person edited, deleted or made is never touched. Any other file they changed, such as one in `engine/`, is replaced, and their version is kept in `replaced-by-update/`.
 app/src/agents.rs   Runs Claude Code, Codex or the Antigravity CLI for the chat.
 app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), welcome.js (first launch; img/ holds the dune pictures behind it), backup.js (account and backup), profile.js (picture and username in Account), join.js (the questions after a first sign-in), date.js (the date field; use it wherever a date is asked), sync.js, pack.js (makes uploads smaller), sound.js (made in code, no audio files).
 app/tests/          Tests of the window's scripts.
@@ -158,11 +158,11 @@ app/tests/          Tests of the window's scripts.
 
 **Chat.** Each message starts the agent's own command line tool once, and later messages continue its session. `agents.rs` gives every agent the same limits: it may read and change files in the library, but not outside it. `agents.js` turns their three output formats into the same few events. To add an agent, add its arguments in `arguments()`, its reader and name in `agents.js`, and a case in `agents.test.mjs`. If someone switches agents in the middle of a chat, the new one is sent what it missed.
 
-**Undo.** Before each message `library.rs` copies the decks to `.history/` in the library and keeps the last 30 copies. Undo puts the changed files back, after making another copy, so it can be undone too.
+**Undo.** Before each message `library.rs` copies the decks to `.history/` in the library and keeps the last 30 copies. A deck that did not change shares one file with the copy before. Undo puts the changed files back, after making another copy, so it can be undone too. In `decks/list.js` it puts back only the entries that answer changed, because the person may have made or renamed decks since.
 
-**New, rename, duplicate, delete.** The menu page (`index.html`) only says which deck was clicked. The questions and the changes to files are in the app’s own page (`app/ui/manage.js`), so a deck’s code cannot do any of it, and the app listens only while the menu is open. `list.js` in `app/ui/` changes one entry of `decks/list.js` as text and never runs the file. `starter.js` holds the slides of a new deck.
+**New, rename, duplicate, delete.** The menu page (`index.html`) only says which deck was clicked. The questions and the changes to files are in the app’s own page (`app/ui/manage.js`), so a deck’s code cannot do any of it, and the app listens only while the menu is open. `list.js` in `app/ui/` changes one entry of `decks/list.js` as text and never runs the file. `starter.js` holds the slides of a new deck. `listAll` adds an entry for any deck file without one, when the app starts and after each answer. The app keeps the text of the last list the menu could read. If `list.js` gets a mistake, a button in the menu puts that text back. Links, store entries and backups go by file name, so a new deck never takes the name of a deleted one (`taken_names` in `library.rs`).
 
-**Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup. `pack.js` compresses decks and shrinks large pictures in the uploaded copy only. A fingerprint of the original goes with it, so the smaller copy is not taken for a different picture.
+**Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup. Videos, sounds and AVIF pictures are not backed up yet, because the service refuses them, and Account says how many are left out. `pack.js` compresses decks and shrinks large pictures in the uploaded copy only. A fingerprint of the original goes with it, so the smaller copy is not taken for a different picture.
 
 **Google sign-in.** The app asks the service to start, keeps a secret half called `challenge`, and opens Google's page in the browser. Google returns through the service to `http://127.0.0.1:<port>/signed-in` with the other half. `server.rs` passes that to the window, and only both halves together give a session. To see the welcome screens again, remove `welcomed` from the app's local storage.
 

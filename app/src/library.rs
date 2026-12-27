@@ -228,6 +228,7 @@ fn new_file(dir: &Path, name: &str, after: &str, end: &str, body: &[u8]) -> io::
 const KEPT: usize = 30;
 
 /// Copies the decks and the list as they are now, so a chat message can be undone. Returns the copy's name.
+/// A deck that is the same as in the copy before shares that file, so 30 copies of many decks stay small on Windows too.
 fn keep(root: &Path) -> io::Result<String> {
     let history = root.join(".history");
     fs::create_dir_all(&history)?;
@@ -235,10 +236,15 @@ fn keep(root: &Path) -> io::Result<String> {
     old.sort_unstable();
     let name = old.last().map_or(1, |n| n + 1);
     let to = history.join(name.to_string()).join("decks");
+    let last = old.last().map(|n| history.join(n.to_string()).join("decks"));
     fs::create_dir_all(&to)?;
     for entry in fs::read_dir(root.join("decks"))?.flatten() {
         let file = entry.file_name();
-        if is_users(&Path::new("decks").join(&file)) { fs::copy(entry.path(), to.join(&file))?; }
+        if !is_users(&Path::new("decks").join(&file)) { continue }
+        let (now, target) = (fs::read(entry.path())?, to.join(&file));
+        let before = last.as_ref().map(|dir| dir.join(&file)).filter(|b| fs::read(b).is_ok_and(|b| b == now));
+        if before.is_some_and(|b| fs::hard_link(b, &target).is_ok()) { continue } // some disks have no links
+        fs::write(target, now)?;
     }
     for n in old.iter().rev().skip(KEPT - 1) { fs::remove_dir_all(history.join(n.to_string()))?; }
     Ok(name.to_string())
@@ -474,5 +480,31 @@ mod tests {
         assert_eq!(read("replaced-by-update/engine/kit.js"), "tweaked");
         assert!(!to.join("decks/b.html").exists());
         fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn copies_share_what_did_not_change() {
+        let root = std::env::temp_dir().join(format!("bardi-share-{}", std::process::id()));
+        fs::create_dir_all(root.join("decks")).unwrap();
+        let write = |name: &str, text: &str| fs::write(root.join("decks").join(name), text).unwrap();
+        let kept = |n: &str, name: &str| root.join(".history").join(n).join("decks").join(name);
+        write("same.html", "one");
+        write("other.html", "one");
+        let first = keep(&root).unwrap();
+        write("other.html", "two"); // written in place, as an agent does
+        let second = keep(&root).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let file = |path: PathBuf| fs::metadata(path).unwrap().ino();
+            assert_eq!(file(kept(&first, "same.html")), file(kept(&second, "same.html")));
+            assert_ne!(file(kept(&second, "same.html")), file(root.join("decks/same.html")), "never the deck itself");
+        }
+        write("same.html", "three");
+        assert_eq!((fs::read(kept(&first, "same.html")).unwrap(), fs::read(kept(&first, "other.html")).unwrap(), fs::read(kept(&second, "other.html")).unwrap()), (b"one".to_vec(), b"one".to_vec(), b"two".to_vec()));
+        put_back(&root, &first, &["decks/same.html".into(), "decks/other.html".into()]).unwrap();
+        write("same.html", "four");
+        assert_eq!(fs::read(kept(&second, "same.html")).unwrap(), b"one", "a deck that came back is a file of its own");
+        fs::remove_dir_all(&root).unwrap();
     }
 }
