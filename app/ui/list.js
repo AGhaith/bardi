@@ -1,6 +1,8 @@
 // Changes one entry of decks/list.js and leaves the rest of the text as it is. People and agents write that file by hand,
 // so it is read as text: running it would run whatever is in it.
-import { entry } from './sync.js';
+import { entry, listMissing } from './sync.js';
+
+const LIST = 'decks/list.js';
 
 /** Where a deck's entry is: { from, to, title: [from, to] of the quoted title }. Null if the deck is not in the list. */
 export function find(list, path) {
@@ -44,3 +46,17 @@ const top = (list, text) => {
 };
 export const putBack = (list, text) => top(list, /,\s*$/.test(text) ? text : `${text.trimEnd()},\n`);
 export const putFirst = (list, deck) => top(list, entry(deck));
+
+/** Gives every deck that the menu would not show an entry, for example one an agent wrote but never listed. Says whether there were any. */
+export async function listAll(invoke) {
+  const text = new TextDecoder(), read = async path => text.decode(new Uint8Array(await invoke('read_file', { path })));
+  const [files, list] = await Promise.all([invoke('list_files'), read(LIST)]);
+  const decks = await Promise.all(files.filter(f => f.path.endsWith('.html') && !list.includes(f.path)).map(async f => {
+    const page = new DOMParser().parseFromString(await read(f.path), 'text/html');
+    return { path: f.path, title: page.title || f.path.slice(6, -5), slides: page.querySelectorAll('.stage > section').length, date: new Date().toISOString().slice(0, 10) };
+  }));
+  const next = listMissing(list, decks);
+  if (next === list) return false;
+  await invoke('write_file', new TextEncoder().encode(next), { headers: { path: encodeURIComponent(LIST) } });
+  return true;
+}

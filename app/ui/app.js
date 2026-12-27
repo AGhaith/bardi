@@ -1,5 +1,6 @@
 import { AGENTS, blocks, models, picked, reader, where } from './agents.js';
 import { startBackup } from './backup.js';
+import { listAll } from './list.js';
 import { startOpened } from './opened.js';
 import { startShare } from './share.js';
 import { startManage } from './manage.js';
@@ -44,6 +45,7 @@ addEventListener('message', e => {
   about();
   document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
 });
+await listAll(invoke).catch(() => {}); // the menu itself says when the list cannot be read
 deck.src = home;
 const shown = new Promise(done => deck.addEventListener('load', () => done(invoke('show_window')), { once: true }));
 $('home').onclick = () => { shop(false); deck.src = home; };
@@ -302,6 +304,7 @@ async function ask(message) {
     mended = await pass(chat.turns.slice(0, -1));
   }
   if (mended?.length) { turn.mended = true; say('reload'); }
+  const found = await listAll(invoke).catch(() => false); // it may have stopped before the new deck was in the menu
   await compare();
   if (turn.files.length) {
     turn.version = version;
@@ -320,7 +323,7 @@ async function ask(message) {
   chat.turns.push(turn);
   if (session) chat.sessions[agent] = { id: session, seen: chat.turns.length };
   remember();
-  if (at.path === '/' && turn.files.length) say('reload');
+  if (at.path === '/' && (turn.files.length || found)) say('reload');
   busy = false;
   document.body.classList.remove('busy');
   Object.assign(send, { title: 'Send' }).setAttribute('aria-label', 'Send');

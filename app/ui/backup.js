@@ -2,7 +2,8 @@
 import { join } from './join.js';
 import { startProfile } from './profile.js';
 import { mark, pack, unpack } from './pack.js';
-import { copyName, listMissing, plan } from './sync.js';
+import { listAll } from './list.js';
+import { copyName, plan } from './sync.js';
 
 // The service everyone's app uses. Your own (service/README.md) goes here; without one, the panel asks for an address.
 const SERVICE = 'https://bardi-backup.bardi-backup.workers.dev';
@@ -114,15 +115,8 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
       keep(memory, known);
     }
     if (pulled) {
-      const now = await invoke('list_files'), text = new TextDecoder();
-      for (const f of now) if (known[f.path] && !known[f.path].stamp) known[f.path].stamp = f.stamp;
-      const list = text.decode(await read(LIST));
-      const decks = await Promise.all(now.filter(f => f.path.endsWith('.html') && !list.includes(f.path)).map(async f => {
-        const page = new DOMParser().parseFromString(text.decode(await read(f.path)), 'text/html');
-        return { path: f.path, title: page.title || f.path.slice(6, -5), slides: page.querySelectorAll('.stage > section').length, date: new Date().toISOString().slice(0, 10) };
-      }));
-      const next = listMissing(list, decks);
-      if (next !== list) await write(LIST, new TextEncoder().encode(next));
+      for (const f of await invoke('list_files')) if (known[f.path] && !known[f.path].stamp) known[f.path].stamp = f.stamp;
+      await listAll(invoke);
       keep(memory, known);
       onPulled();
     }
