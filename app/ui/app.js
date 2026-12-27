@@ -1,4 +1,4 @@
-import { AGENTS, blocks, models, picked, plain, reader, where } from './agents.js';
+import { AGENTS, STILL, blocks, models, picked, plain, reader, where } from './agents.js';
 import { startBackup } from './backup.js';
 import { dropChat, keepChat, nameFor, newest, readChats, startList } from './chats.js';
 import { entryOf, listAll, swap, titleIn } from './list.js';
@@ -328,8 +328,10 @@ addEventListener('focus', async () => { // back from installing one; drawn again
   if ($('notice').hidden || states[use.agent] !== 'missing') return;
   const before = JSON.stringify(states);
   await Promise.all(Object.keys(AGENTS).map(check));
-  if (JSON.stringify(states) !== before) ready();
+  if (JSON.stringify(states) !== before) { fetched = false; ready(); }
+  else if (fetched) $('notice').querySelector('p').textContent = STILL; // the buttons stay as they are
 });
+let fetched = false; // went to download one
 async function ready() {
   const agent = use.agent, { name, maker, app, get } = AGENTS[agent], state = await check(agent);
   if (agent !== use.agent) return false; // switched while we were asking
@@ -338,7 +340,7 @@ async function ready() {
     if (decided) return ready(); // picked while we were asking
     if (other) { use.agent = other; label(); return ready(); }
     notice('The chat needs an assistant on this computer: Claude Code, Codex or the Antigravity CLI. None is installed yet. You can make a deck by hand without one.', ['New deck', () => manage.heard({ manage: 'new' })], ['Choose an assistant', () => pick.click()]);
-  } else if (state === 'missing') notice(`${name === app ? name : `${name} answers through ${app}, which`} is not installed on this computer. Install it from ${get}, then come back here.`, [`Get ${app}`, () => invoke('open_page', { url: `https://${get}` })], ['Check again', ready]);
+  } else if (state === 'missing') notice(`${name === app ? name : `${name} answers through ${app}, which`} is not installed on this computer. Install it from ${get}, then come back here.`, [`Get ${app}`, () => { fetched = true; invoke('open_page', { url: `https://${get}` }); }], ['Check again', ready]);
   else if (state === 'signed-out') notice(`Sign in to ${app} to start. Your browser opens ${maker}’s own page, and Bardi never sees your password.`, ['Sign in', async e => {
     e.target.disabled = true;
     e.target.textContent = 'Waiting for your browser';
@@ -523,6 +525,7 @@ const share = startShare({ account, make, root: $('share'), copy, invoke, play, 
 if (!localStorage.getItem('welcomed')) {
   const helpers = {
     all: AGENTS,
+    still: STILL,
     look: () => Promise.all(Object.keys(AGENTS).map(id => check(id).catch(() => { states[id] = 'missing'; }))).then(() => ({ ...states })),
     choose: id => { decided = true; use.agent = id; remember(); label(); },
     get: page => invoke('open_page', { url: `https://${page}` }),

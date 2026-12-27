@@ -152,13 +152,14 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask,
     make('div', { className: 'row' }, button('Turn backup on', () => { turnOn(); assistant(); }, 'main big'), button('Not now', () => { play('tap'); assistant(); })));
 
   // ---------- who answers in the chat ----------
-  let states = null, scan = null, picked = '';
+  let states = null, scan = null, picked = '', went = false; // went: to download one
   const look = () => scan = helpers.look().then(found => { states = found; });
   const again = async () => { // back from installing or signing in to one
     if (root.dataset.step !== '6' || !states) return;
     const before = JSON.stringify(states);
     await look();
-    if (JSON.stringify(states) !== before) assistant();
+    if (JSON.stringify(states) !== before) { went = false; assistant(); }
+    else if (went) text.querySelector('.page:last-child .still').textContent = helpers.still;
   };
   const assistant = async () => {
     if (!states) {
@@ -170,7 +171,7 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask,
     if (here.length && !here.some(([id]) => id === picked)) helpers.choose(picked = (here.find(([id]) => states[id] === 'ready') || here[0])[0]);
     const card = ([id, { name, maker, app, plan, get }]) => {
       const missing = states[id] === 'missing', words = make('span', {}, make('b', { textContent: name }), make('small', { textContent: missing ? `Works with your ${plan}` : app === name ? maker : `${app}, ${maker}` }));
-      if (missing) return make('div', {}, words, make('button', { type: 'button', textContent: 'Download', ariaLabel: `Download ${app}`, onclick: () => { play('tap'); helpers.get(get); } }));
+      if (missing) return make('div', {}, words, make('button', { type: 'button', textContent: 'Download', ariaLabel: `Download ${app}`, onclick: () => { play('tap'); went = true; helpers.get(get); } }));
       const state = make('em', { textContent: states[id] === 'ready' ? 'Signed in' : 'Sign in from the chat' });
       return some ? make('label', {}, make('input', { type: 'radio', name: 'helper', checked: id === picked, onchange: () => { play('tap'); helpers.choose(picked = id); } }), words, state) : make('div', { className: 'only' }, words, state);
     };
@@ -180,7 +181,9 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask,
     const [title, words] = !here.length ? ['No assistant here yet', 'Do you pay for Claude, ChatGPT or Google AI? Download its assistant, and the chat can use your plan. You can also make decks by hand.']
       : some ? ['Who should answer you?', `You can change this at any time in the chat.${more}`]
       : [`${helpers.all[picked].name} will answer you`, `It is the only assistant on this computer. You can change this at any time in the chat.${more}`];
-    paint(6, h(title), say(words), list, make('div', { className: 'row' }, button(here.length ? 'Start' : 'Start without one', close, 'main big')));
+    const still = p('', 'still');
+    still.setAttribute('role', 'status');
+    paint(6, h(title), say(words), list, still, make('div', { className: 'row' }, button(here.length ? 'Start' : 'Start without one', close, 'main big')));
   };
   if (ask) { at = 3; root.className = 'calm'; root.dataset.step = 5; } else { look(); addEventListener('focus', again); }
   show(shown).finally(() => { measure(); if (ask) question(...ask); else page(0); });

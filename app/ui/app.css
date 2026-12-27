@@ -311,6 +311,7 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 .helpers label:has(input) { cursor: pointer; } .helpers label:has(input):hover { background: rgb(255 236 208 / .08); } .helpers label:has(:checked) { border-color: var(--accent); background: rgb(235 190 112 / .12); } .helpers label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .helpers input { appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 50%; border: 2px solid var(--muted); outline: 0; transition: border-color .2s ease, border-width .2s var(--ease); } .helpers input:checked { border: 6px solid var(--accent); }
 .helpers:has(input) > div { padding-left: 52px; } .helpers .only { border-color: var(--accent); background: rgb(235 190 112 / .12); }
+#welcome .page > .still { max-width: 460px; animation: appear .3s; font-size: 14px; color: var(--muted); } .still:empty { display: none; }
 #welcome .helpers button { height: 36px; padding: 0 16px; border: 1px solid var(--muted); border-radius: 18px; font-weight: 600; }
 #welcome .join { display: grid; gap: 16px; width: min(100%, 460px); padding: 0; color-scheme: dark; }
 .join label { display: block; margin-bottom: 6px; font-weight: 600; } #welcome .join p { margin-top: 6px; font-size: 14px; color: var(--muted); } #welcome .join .error { margin: 0; color: var(--warn); }
