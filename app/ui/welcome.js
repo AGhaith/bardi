@@ -3,7 +3,7 @@ import { desert } from './desert.js';
 
 // One flat picture that tells one story: ask for a deck, get it, fix it by hand, keep it. The dot is every full stop.
 // Behind it one desert goes from dawn to night: img/*.webp are stills of the dunes in decks/welcome.html, one per screen.
-const CAT = '<path class="tail" d="M404 300c58 0 62-62 30-72"/><path class="fur" d="M262 316c-6-62 22-104 66-104s86 40 86 104z"/><path class="fur" d="M264 214l-6-62 34 22a62 62 0 0 1 44 0l34-22-6 62a50 46 0 0 1-100 0z"/><path class="line" d="M288 216q8 8 16 0M324 216q8 8 16 0M308 232q6 6 12 0"/>';
+export const CAT = '<path class="tail" d="M404 300c58 0 62-62 30-72"/><path class="fur" d="M262 316c-6-62 22-104 66-104s86 40 86 104z"/><path class="fur" d="M264 214l-6-62 34 22a62 62 0 0 1 44 0l34-22-6 62a50 46 0 0 1-100 0z"/><path class="line" d="M288 216q8 8 16 0M324 216q8 8 16 0M308 232q6 6 12 0"/>';
 const PICTURE = `<svg viewBox="0 0 640 520">
   <rect class="paper" x="30" y="50" width="580" height="363" rx="20"/>
   <g class="scene s0" aria-hidden="true"><text class="hello" x="72" y="180">Hello</text>

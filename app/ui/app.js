@@ -10,6 +10,7 @@ import { mute, muted, play } from './sound.js';
 import { startStore } from './store.js';
 import { startUpdate } from './update.js';
 import { newDeck } from './newdeck.js';
+import { waiting } from './waiting.js';
 import { welcome } from './welcome.js';
 
 const { invoke, Channel } = window.__TAURI__.core, { listen } = window.__TAURI__.event;
@@ -385,10 +386,9 @@ async function ask(message, given = []) {
   play('send');
   add(you({ text: message, given }));
   log.scrollTop = log.scrollHeight;
-  const el = answer(turn), body = el.querySelector('.body'), wait = make('div', { className: 'wait' }, make('i'), make('span', { textContent: 'Thinking' }), make('time'));
-  el.append(wait);
+  const el = answer(turn), body = el.querySelector('.body'), wait = waiting(make);
+  el.append(wait.el);
   add(own.live = el);
-  const start = Date.now(), clock = setInterval(() => { const s = Math.round((Date.now() - start) / 1000); if (s > 4) wait.lastChild.textContent = s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; }, 1000);
   const parts = new Map(), named = new Set();
   const version = await invoke('keep_version').catch(() => null), first = await stamps(), listed = await readList().catch(() => '');
   let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
@@ -408,8 +408,8 @@ async function ask(message, given = []) {
   const hear = line => {
     for (const e of read(line)) {
       if (e.session) session = e.session;
-      if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); wait.children[1].textContent = 'Writing'; if (!queued) { queued = true; requestAnimationFrame(paint); } }
-      if (e.doing) wait.children[1].textContent = e.doing;
+      if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); wait.say('Writing'); if (!queued) { queued = true; requestAnimationFrame(paint); } }
+      if (e.doing) wait.say(e.doing);
       if (e.used?.length) { e.used.forEach(f => named.add(f)); compare(); }
       if (e.failed) turn.failed = e.failed;
     }
@@ -445,9 +445,8 @@ async function ask(message, given = []) {
       turn.menu = Object.fromEntries(turn.files.filter(f => entryOf(list, f) !== entryOf(listed, f)).map(f => [f, entryOf(listed, f)]));
     }
   }
-  clearInterval(clock);
   paint();
-  wait.remove();
+  wait.end();
   if (stopped) { turn.stopped = true; delete turn.failed; }
   else if (!turn.text && !turn.failed) turn.failed = `${name} stopped without an answer.`;
   play(turn.stopped ? 'stop' : turn.failed ? 'fail' : 'done');
