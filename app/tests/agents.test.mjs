@@ -1,6 +1,6 @@
 // node app/tests/agents.test.mjs
 import assert from 'node:assert/strict';
-import { blocks, models, picked, reader, where } from '../ui/agents.js';
+import { blocks, models, picked, reader, where, plain } from '../ui/agents.js';
 
 const play = (agent, ...events) => { const read = reader(agent); return events.flatMap(e => read(typeof e === 'string' ? e : JSON.stringify(e))); };
 
@@ -47,4 +47,12 @@ assert.equal(nasty.split('\n').length, 3);
 assert.equal(nasty.match(/[\]"]/g).join(''), '"' + '"]');
 assert.ok(nasty.length < 260);
 assert.deepEqual(picked('x'), []);
+
+// no connection: Claude Code tries ten times, which takes minutes
+const retry = (attempt, error_status) => ({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, retry_delay_ms: 579, error_status, error: 'unknown' });
+assert.deepEqual(play('claude', retry(1, null), retry(2, null), retry(3, 529), { type: 'stream_event', event: { type: 'message_start' } }),
+  [{ doing: 'Claude cannot be reached. Trying again' }, { doing: 'Claude is busy. Trying again' }, { doing: 'Thinking' }]);
+for (const [agent, why, words] of [['claude', 'API Error: Unable to connect to API (ECONNREFUSED)', /^Claude cannot be reached/], ['codex', 'Error: Not logged in. Run `codex login` or set CODEX_API_KEY.', /^Codex could not sign you in/],
+  ['agy', 'authentication failed or timed out', /^Antigravity CLI could not sign you in/], ['claude', 'API Error: 529 {"type":"error","error":{"type":"overloaded_error"}}', /overloaded right now/]]) assert.match(plain(agent, why), words);
+for (const why of ['You’ve hit your limit · resets 3pm', 'Claude stopped without an answer.', 'The last message is still being answered.']) assert.equal(plain('claude', why), why);
 console.log('agents ok');

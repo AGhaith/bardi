@@ -1,4 +1,4 @@
-import { AGENTS, blocks, models, picked, reader, where } from './agents.js';
+import { AGENTS, blocks, models, picked, plain, reader, where } from './agents.js';
 import { startBackup } from './backup.js';
 import { entryOf, listAll, swap } from './list.js';
 import { startOpened } from './opened.js';
@@ -84,6 +84,13 @@ $('backup-tab').onclick = () => { play('tap'); show('backup'); };
 $('share-tab').onclick = () => { play('tap'); show('share'); if (showing) share.show(at.path.slice(1)); };
 
 $('update-tab').onclick = () => { play('tap'); show('update'); };
+// Escape goes one step back: out of the panel, from a store deck to the store, from the store to the decks. A form keeps its own Escape.
+addEventListener('keydown', e => {
+  const on = e.target, inPanel = panel.contains(on);
+  if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]') || on.closest?.('form:not(#ask)') || on.type === 'search' && on.value) return;
+  if (showing && !panel.inert && (inPanel || !store.open && !file.open)) { const tab = $(`${showing}-tab`); show(showing); tab.focus(); }
+  else if (store.open && !store.back()) { shop(false); $('store-tab').focus(); }
+});
 
 // ---------- pages that draw themselves again ----------
 // the pressed button is gone after that: the keyboard goes on from its successor, or from the page itself, and a screen reader hears what is going on
@@ -104,6 +111,7 @@ for (const id of ['share', 'backup', 'update', 'store', 'opened']) {
 // ---------- chat ----------
 const log = $('log'), text = $('text'), send = $('send');
 // one conversation, whoever answers: `sessions` holds each agent's own thread and how many turns it has seen
+let decided = !!localStorage.getItem('chat'); // until then the chat takes an assistant that is installed
 let chat = { agent: 'claude', model: {}, turns: [], sessions: {} }, busy = false;
 try { chat = { ...chat, ...JSON.parse(localStorage.getItem('chat')) }; } catch { /* start fresh */ }
 const remember = () => { try { localStorage.setItem('chat', JSON.stringify({ ...chat, turns: chat.turns.slice(-100) })); } catch { /* full: the chat still works */ } };
@@ -156,7 +164,7 @@ const undoRow = turn => {
 const finish = (el, turn) => {
   if (turn.files?.length) el.append(make('div', { className: 'files' }, ...turn.files.map(fileRow)), ...(turn.version ? [undoRow(turn)] : []));
   if (turn.mended) el.append(make('p', { className: 'quiet', textContent: 'A change to Bardi itself was undone. Chat can only change your decks.' }));
-  if (turn.failed) el.append(make('p', { className: 'error', textContent: turn.failed }));
+  if (turn.failed) el.append(make('p', { className: 'error', textContent: plain(turn.who, turn.failed), title: turn.failed }));
   if (turn.stopped) el.append(make('p', { className: 'quiet', textContent: 'Stopped.' }));
 };
 const draw = () => {
@@ -182,7 +190,7 @@ const label = () => {
 const option = (on, props, ...kids) => { const el = make('button', { type: 'button', tabIndex: on ? 0 : -1, ...props }, ...kids); return el; };
 const drawMenu = () => {
   $('agents').replaceChildren(...Object.entries(AGENTS).map(([id, a]) => {
-    const on = id === chat.agent, el = option(on, { onclick: () => { play('tap'); chat.agent = id; remember(); label(); drawMenu(); $('agents').querySelector('[aria-checked="true"]').focus(); ready(); loadModels(); } },
+    const on = id === chat.agent, el = option(on, { onclick: e => { play('tap'); decided = true; chat.agent = id; remember(); label(); drawMenu(); $('agents').querySelector('[aria-checked="true"]').focus(); ready(); loadModels(); if (e.detail && ['missing', 'signed-out'].includes(states[id])) closeMenu(); } }, // the notice under the menu says what to do; arrow keys keep going
       make('b', { textContent: a.name }), make('small', { textContent: { missing: 'Not installed', 'signed-out': 'Not signed in' }[states[id]] || a.maker }));
     el.setAttribute('role', 'radio');
     el.setAttribute('aria-checked', on);
@@ -228,23 +236,34 @@ addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.targ
 addEventListener('blur', () => { if (!menu.hidden && document.activeElement === deck) closeMenu(false); }); // a click in the deck
 
 const check = async agent => (states[agent] = await invoke('agent_status', { agent }));
-const notice = (words, action, act) => {
+const notice = (words, ...actions) => {
   $('notice').hidden = !words;
   if (!words) return;
   $('notice').querySelector('p').textContent = words;
-  Object.assign($('notice').querySelector('button'), { textContent: action, onclick: act, disabled: false });
+  $('notice').lastElementChild.replaceChildren(...actions.map(([textContent, onclick], k) => make('button', { textContent, onclick, className: k ? 'again' : 'main' })));
 };
+addEventListener('focus', async () => { // back from installing one; drawn again only if something changed, or a click on the way in is lost
+  if ($('notice').hidden || states[chat.agent] !== 'missing') return;
+  const before = JSON.stringify(states);
+  await Promise.all(Object.keys(AGENTS).map(check));
+  if (JSON.stringify(states) !== before) ready();
+});
 async function ready() {
   const agent = chat.agent, { name, maker, app, get } = AGENTS[agent], state = await check(agent);
   if (agent !== chat.agent) return false; // switched while we were asking
-  if (state === 'missing') notice(`${name} answers through ${app}, which is not installed on this computer. Install it from ${get}, then check again.`, 'Check again', ready);
-  else if (state === 'signed-out') notice(`Sign in to ${app} to start. Your browser opens ${maker}’s own page, and Bardi never sees your password.`, 'Sign in', async e => {
+  if (state === 'missing' && !decided) {
+    const ids = Object.keys(AGENTS), all = await Promise.all(ids.map(check)), other = ids.find((_, k) => all[k] === 'ready') || ids.find((_, k) => all[k] === 'signed-out');
+    if (decided) return ready(); // picked while we were asking
+    if (other) { chat.agent = other; label(); return ready(); }
+    notice('The chat needs an assistant on this computer: Claude Code, Codex or the Antigravity CLI. None is installed yet. You can make a deck by hand without one.', ['New deck', () => manage.heard({ manage: 'new' })], ['Choose an assistant', () => pick.click()]);
+  } else if (state === 'missing') notice(`${name === app ? name : `${name} answers through ${app}, which`} is not installed on this computer. Install it from ${get}, then come back here.`, [`Get ${app}`, () => invoke('open_page', { url: `https://${get}` })], ['Check again', ready]);
+  else if (state === 'signed-out') notice(`Sign in to ${app} to start. Your browser opens ${maker}’s own page, and Bardi never sees your password.`, ['Sign in', async e => {
     e.target.disabled = true;
     e.target.textContent = 'Waiting for your browser';
     const problem = await invoke('agent_login', { agent }).then(() => '', String);
     if (await ready()) loadModels();
     else if (problem && agent === chat.agent) $('notice').querySelector('p').textContent = `${problem} Try again, or run “${agent} ${agent === 'claude' ? 'auth login' : 'login'}” in a terminal.`;
-  });
+  }]);
   else notice('');
   return state === 'ready';
 }
@@ -330,11 +349,12 @@ async function ask(message) {
   play(turn.stopped ? 'stop' : turn.failed ? 'fail' : 'done');
   const stay = pinned();
   finish(el, turn);
-  if (turn.failed && !turn.files.length) el.append(make('button', { className: 'again', textContent: 'Try again', onclick: () => { if (busy) return; chat.turns.splice(-2); draw(); submit(message); } }));
+  if (turn.failed && !turn.files.length) el.append(make('button', { className: 'again', textContent: 'Try again', onclick: () => { if (busy) return; chat.turns.splice(-2); draw(); text.value = message; grow(); submit(message); } })); // the message waits in its box if the agent is not ready
   if (stay) log.scrollTop = log.scrollHeight;
   chat.turns.push(turn);
   if (session) chat.sessions[agent] = { id: session, seen: chat.turns.length };
   remember();
+  if (turn.failed) ready(); // signed out meanwhile: the way back appears
   if (at.path === '/' && (turn.files.length || found)) say('reload');
   busy = false;
   document.body.classList.remove('busy');
@@ -346,7 +366,7 @@ const submit = async message => { if (message && await ready() && !busy) { text.
 text.addEventListener('input', grow);
 text.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) $('ask').requestSubmit(); }
-  if (e.key === 'Escape' && busy) { stopped = true; invoke('chat_stop'); }
+  if (e.key === 'Escape' && busy) { e.preventDefault(); stopped = true; invoke('chat_stop'); }
 });
 $('ask').addEventListener('submit', e => {
   e.preventDefault();

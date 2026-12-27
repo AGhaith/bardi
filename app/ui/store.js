@@ -242,5 +242,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     show() { root.hidden = false; desert(true); chosen = null; list = []; draw(); load(); },
     hide() { root.hidden = true; desert(false); near.disconnect(); setTimeout(() => { if (root.hidden) { list = []; root.replaceChildren(); } }, 300); },
     get open() { return !root.hidden; },
+    /** One step back, if there is one inside the store; also true while it is working. */
+    back() { const inside = !!(chosen || busy); if (chosen && !busy) back(); return inside; },
   };
 }

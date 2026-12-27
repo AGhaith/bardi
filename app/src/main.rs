@@ -137,12 +137,13 @@ fn decks_cannot_leave_for_a_website() {
     for no in ["https://example.com/?all=decks", "http://127.0.0.1:4001/", "https://bardi-share.bardi-backup.workers.dev.evil.example/", "file:///etc/passwd", "http://localhost:4000/"] { assert!(!ask(no), "{no}"); }
 }
 
-/// The browser may be sent to a sign-in page, the privacy notes or a new report, and nowhere else.
+/// The browser may be sent to a sign-in page, the privacy notes, a new report or an assistant's own page, and nowhere else.
 fn may_open(url: &tauri::Url) -> bool {
     let host = url.host_str().unwrap_or("");
     url.scheme() == "https" && url.username().is_empty() && url.port().is_none()
         && (host == "accounts.google.com" || host.ends_with(".neon.tech") || url.as_str() == "https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md"
-            || host == "github.com" && url.path() == "/AGhaith/bardi/issues/new")
+            || host == "github.com" && url.path() == "/AGhaith/bardi/issues/new"
+            || ["https://claude.com/claude-code", "https://developers.openai.com/codex", "https://antigravity.google/"].contains(&url.as_str()))
 }
 
 #[tauri::command]
@@ -161,7 +162,10 @@ fn only_sign_in_and_privacy_pages_open_in_the_browser() {
     assert!(ask("https://ep-a.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/sign-in/social/init?x=1"));
     assert!(ask("https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md"));
     assert!(ask("https://github.com/AGhaith/bardi/issues/new?title=x"));
-    for no in ["http://accounts.google.com/", "https://accounts.google.com.evil.example/", "https://evilneon.tech/", "https://a@accounts.google.com/", "https://github.com/other", "file:///etc/passwd"] {
+    for get in ["https://claude.com/claude-code", "https://developers.openai.com/codex", "https://antigravity.google"] { // AGENTS in ui/agents.js
+        assert!(ask(get), "{get}");
+    }
+    for no in ["http://accounts.google.com/", "https://accounts.google.com.evil.example/", "https://evilneon.tech/", "https://a@accounts.google.com/", "https://github.com/other", "https://claude.com/other", "file:///etc/passwd"] {
         assert!(!ask(no), "{no}");
     }
 }

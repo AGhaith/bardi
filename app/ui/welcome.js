@@ -21,7 +21,7 @@ const PICTURE = `<svg viewBox="0 0 640 520">
 </svg>`;
 const STEPS = [
   ['Welcome to Bardi', 'Make slides that move. They open on your computer, with or without the internet.'],
-  ['Say what you want', 'Describe your talk in the chat. Bardi works with the assistant you already use: Claude, Codex or Antigravity.'],
+  ['Say what you want', 'Describe your talk in the chat. Bardi works with the assistant you already use: Claude, Codex or Antigravity. You can also make decks by hand, without one.'],
   ['Change it by hand', 'Everything on a slide can be moved, resized and rewritten. Try it: drag the title to the middle.'],
 ];
 const TIMES = ['dawn', 'day', 'dusk', 'night'];
