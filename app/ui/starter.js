@@ -82,7 +82,7 @@ export const starter = title => `<!doctype html>
       <li style="--v:27"><span>Third</span><i></i><b>27</b></li>
       <li style="--v:12"><span>Fourth</span><i></i><b>12</b></li>
     </ul>
-    <p class="source">Example data. Ask your assistant to put in yours.</p>
+    <p class="source">Example data. Double-click a number to put in yours.</p>
   </div>
 </section>
 
