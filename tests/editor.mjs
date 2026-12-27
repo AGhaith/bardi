@@ -156,6 +156,15 @@ try {
   const labels = await page.evaluate(() => [...document.querySelectorAll('.slide')].map(s => s.getAttribute('aria-label')));
   assert.ok(labels.every((l, k) => l.startsWith(`Slide ${k + 1}: `)), 'the slide numbers a screen reader says follow the order');
 
+  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?bars#10`);
+  await page.waitForTimeout(400); // the stage finds its size
+  const chart = page.locator('.slide.is-active .bars').first(), style = (el, name) => el.evaluate((e, n) => e.style.getPropertyValue(n).trim(), name);
+  await chart.locator('b').nth(2).dblclick();
+  await page.keyboard.type('6,000 m');
+  assert.equal(await style(chart.locator('li').nth(2), '--v'), '6000', 'a typed number moves its bar');
+  assert.equal(await style(chart, '--max'), '6000', 'and the longest bar sets the scale');
+  await page.keyboard.press('Escape');
+
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
 } finally {

@@ -71,6 +71,7 @@ A deck opens in edit mode. Click to select, drag to move, double-click to change
 | `Esc` | Put the laser, spotlight or pen away, then leave full screen |
 | `N` | Add a slide after this one |
 | `T` | Add a text box |
+| Double-click | Change words. A new number in a bar chart moves its bar |
 | `A` | Replay the slide's animations |
 | `Ctrl+C` `Ctrl+X` `Ctrl+V` | Copy, cut and paste text, also between slides and decks or from another app |
 | `Ctrl+Z` | Undo |

@@ -465,7 +465,7 @@
   // ---------- text editing ----------
   const startTyping = (el, selectAll) => {
     stopTyping();
-    typing = { el, html: el.innerHTML };
+    typing = { el, html: el.innerHTML, chart: chartOf(el) };
     el.setAttribute('contenteditable', 'plaintext-only');
     el.focus();
     if (selectAll) getSelection().selectAllChildren(el);
@@ -484,8 +484,32 @@
     const el = itemAt(e);
     if (!el) return;
     select([el]);
-    startTyping(el);
+    const row = el.closest('.bars li'), cell = row && (e.target.closest('.bars b, .bars span') || row.querySelector('b'));
+    startTyping(cell || el, cell?.localName === 'b');
+    if (cell?.localName === 'b') return;
+    // the cursor goes where the click was
+    const at = document.caretPositionFromPoint?.(e.clientX, e.clientY), range = at ? new Range() : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+    if (at) range.setStart(at.offsetNode, at.offset);
+    if (range && typing.el.contains(range.startContainer)) getSelection().setBaseAndExtent(range.startContainer, range.startOffset, range.startContainer, range.startOffset);
   });
+  // a number typed into a bar chart moves its bar
+  const amount = words => { // "1,200 km" is 1200 and "1,5" is 1.5
+    const n = words.replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) & 15).replace('٫', '.').match(/\d[\d.,٬\s]*/)?.[0];
+    return n ? parseFloat(n.replace(/[,٬\s](?=\d{3}(?!\d))/g, '').replace(',', '.')) : NaN;
+  };
+  const chartOf = cell => {
+    const row = cell.closest('.bars li'), chart = row?.parentElement, rows = row ? [...chart.children] : [], v = el => parseFloat(el.style.getPropertyValue('--v'));
+    if (cell.localName !== 'b' || !rows.length || !(v(row) >= 0)) return;
+    const was = amount(cell.textContent), scale = was && v(row) ? v(row) / was : 1, most = Math.max(...rows.map(v)), max = parseFloat(chart.style.getPropertyValue('--max'));
+    return () => {
+      const now = amount(cell.textContent);
+      if (!(now >= 0)) return;
+      row.style.setProperty('--v', +(now * (Math.abs(scale - 1) < .05 ? 1 : scale)).toFixed(4)); // "3.0" on a bar of 3.03 is only rounded; "1.2M" on 1200000 is a scale
+      const top = Math.max(...rows.map(v)) || 1;
+      if (max > 0) chart.style.setProperty('--max', max > most ? Math.max(max, top) : top); // room the author left above the bars stays
+    };
+  };
+  document.addEventListener('input', () => typing?.chart?.());
   document.addEventListener('focusout', e => { if (typing && e.target === typing.el) stopTyping(); });
 
   const track = (onMove, onUp) => {
