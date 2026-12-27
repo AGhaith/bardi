@@ -1,6 +1,6 @@
 import { AGENTS, blocks, models, picked, reader, where } from './agents.js';
 import { startBackup } from './backup.js';
-import { listAll } from './list.js';
+import { entryOf, listAll, swap } from './list.js';
 import { startOpened } from './opened.js';
 import { startShare } from './share.js';
 import { startManage } from './manage.js';
@@ -128,13 +128,20 @@ const answer = turn => {
   write(body, turn.text);
   return make('div', { className: 'answer' }, make('div', { className: 'by', textContent: 'Bardi', title: `With ${AGENTS[turn.who]?.name || turn.who}` }), body);
 };
+const LIST = 'decks/list.js', readList = async () => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path: LIST })));
 const undoRow = turn => {
   const row = make('div', { className: 'undo' });
   const fill = () => row.replaceChildren(...(turn.undone ? [make('span', { textContent: 'Changes undone.' })] : []), make('button', { textContent: turn.undone ? 'Bring them back' : 'Undo changes', onclick: async e => {
     if (busy) return;
     e.target.disabled = true;
     try {
-      turn.version = await invoke('restore_version', { version: turn.version, files: [...turn.files, ...(turn.listed ? ['decks/list.js'] : [])] });
+      // the menu may have changed since: then only the entries this answer changed go back. Answers saved by 1.0.1 have no `menu`
+      const list = await readList(), whole = turn.listed && (!turn.menu || turn.list === (await stamps()).get(LIST)), paths = Object.keys(turn.menu || {});
+      const next = whole ? list : paths.reduce((text, path) => swap(text, path, turn.menu[path]), list);
+      turn.version = await invoke('restore_version', { version: turn.version, files: [...turn.files, ...(whole ? [LIST] : [])] });
+      if (next !== list) await invoke('write_file', new TextEncoder().encode(next), { headers: { path: encodeURIComponent(LIST) } });
+      await listAll(invoke);
+      if (turn.menu) { turn.menu = Object.fromEntries(paths.map(path => [path, entryOf(list, path)])); if (whole) turn.list = (await stamps()).get(LIST); }
       turn.undone = !turn.undone;
       play(turn.undone ? 'stop' : 'change', 3);
       remember();
@@ -263,7 +270,7 @@ async function ask(message) {
   add(el);
   const start = Date.now(), clock = setInterval(() => { const s = Math.round((Date.now() - start) / 1000); if (s > 4) wait.lastChild.textContent = s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; }, 1000);
   const parts = new Map(), named = new Set();
-  const version = await invoke('keep_version').catch(() => null), first = await stamps();
+  const version = await invoke('keep_version').catch(() => null), first = await stamps(), listed = await readList().catch(() => '');
   let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
   const paint = () => { queued = false; const stay = pinned(); write(body, turn.text = [...parts.values()].join('\n\n')); if (stay) log.scrollTop = log.scrollHeight; };
   // an agent names a deck when it reads one too, so only a changed file counts
@@ -308,7 +315,12 @@ async function ask(message) {
   await compare();
   if (turn.files.length) {
     turn.version = version;
-    turn.listed = before.get('decks/list.js') !== first.get('decks/list.js'); // a new deck also changed the menu
+    turn.listed = before.get(LIST) !== first.get(LIST); // a new deck also changed the menu
+    if (turn.listed) {
+      const list = await readList().catch(() => listed);
+      turn.list = before.get(LIST);
+      turn.menu = Object.fromEntries(turn.files.filter(f => entryOf(list, f) !== entryOf(listed, f)).map(f => [f, entryOf(listed, f)]));
+    }
   }
   clearInterval(clock);
   paint();

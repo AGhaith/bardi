@@ -45,6 +45,14 @@ const top = (list, text) => {
   return list.slice(0, k) + (at[0].endsWith('\n') ? '' : '\n') + text + list.slice(k);
 };
 export const putBack = (list, text) => top(list, /,\s*$/.test(text) ? text : `${text.trimEnd()},\n`);
+/** The text of a deck's entry, or '' without one. */
+export const entryOf = (list, path) => { const at = find(list, path); return at ? list.slice(at.from, at.to) : ''; };
+/** Puts `text` where the deck's entry is; '' takes the entry out. */
+export function swap(list, path, text) {
+  const at = find(list, path);
+  if (!at) return text ? putBack(list, `  ${text}`) : list;
+  return text ? list.slice(0, at.from) + text + list.slice(at.to) : takeOut(list, path).list;
+}
 export const putFirst = (list, deck) => top(list, entry(deck));
 
 /** Gives every deck that the menu would not show an entry, for example one an agent wrote but never listed. Says whether there were any. */

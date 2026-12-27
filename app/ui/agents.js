@@ -2,7 +2,7 @@
 //   { session }          the id to continue this chat with
 //   { text, key, full }  part of an answer; `full` replaces what `key` had so far
 //   { doing }            what to show while waiting
-//   { used: [paths] }    a step finished that named these decks
+//   { used: [paths] }    a step that names these decks started or finished; one that is stopped never finishes
 //   { failed }           why it stopped
 
 export const AGENTS = {
@@ -31,7 +31,7 @@ const claude = () => {
       if (type === 'content_block_start' && start?.type === 'text') block++;
       if (type === 'content_block_delta' && delta?.type === 'text_delta') out.push({ text: delta.text, key: block });
     } else if (e.type === 'assistant') {
-      for (const part of e.message.content) if (part.type === 'tool_use') { open.set(part.id, decksIn(part.input)); out.push({ doing: doing(part.name, part.input) }); }
+      for (const part of e.message.content) if (part.type === 'tool_use') { open.set(part.id, decksIn(part.input)); out.push({ used: decksIn(part.input) }, { doing: doing(part.name, part.input) }); }
     } else if (e.type === 'user' && Array.isArray(e.message?.content)) {
       for (const part of e.message.content) if (open.has(part.tool_use_id)) out.push({ used: open.get(part.tool_use_id) }, { doing: 'Thinking' });
     } else if (e.type === 'result' && e.is_error) out.push({ failed: e.result || e.errors?.[0] || 'Claude could not finish.' });
@@ -46,7 +46,7 @@ const codex = () => e => {
   const { id, type, text } = e.item;
   if (type === 'agent_message') return text ? [{ text, key: id, full: true }] : [];
   if (type === 'reasoning' || type === 'todo_list' || type === 'error') return [{ doing: 'Thinking' }];
-  return e.type === 'item.completed' ? [{ used: decksIn(e.item) }, { doing: 'Thinking' }] : [{ doing: doing(type, e.item) }];
+  return e.type === 'item.completed' ? [{ used: decksIn(e.item) }, { doing: 'Thinking' }] : [{ used: decksIn(e.item) }, { doing: doing(type, e.item) }];
 };
 
 const agy = () => e => {
@@ -56,7 +56,7 @@ const agy = () => e => {
   if (!step) return [];
   if (step.step_type === 'agent_response') return step.text_delta ? [{ text: step.text_delta, key: step.step_index }] : [];
   if (step.step_type !== 'tool') return [];
-  return step.state === 'DONE' ? [{ used: decksIn(step.tool_info) }, { doing: 'Thinking' }] : [{ doing: doing(step.tool_name || '', step.tool_info) }];
+  return step.state === 'DONE' ? [{ used: decksIn(step.tool_info) }, { doing: 'Thinking' }] : [{ used: decksIn(step.tool_info) }, { doing: doing(step.tool_name || '', step.tool_info) }];
 };
 
 export const reader = agent => {

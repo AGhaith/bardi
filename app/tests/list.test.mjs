@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { find, putBack, putFirst, retitle, takeOut } from '../ui/list.js';
+import { entryOf, find, putBack, putFirst, retitle, swap, takeOut } from '../ui/list.js';
 
 const run = text => new Function('window', `${text}; return window.DECKS;`)({});
 const real = await readFile(new URL('../../decks/list.js', import.meta.url), 'utf8');
@@ -27,4 +27,13 @@ assert.equal(find(odd, 'decks/c.html'), null);
 assert.equal(takeOut(odd, 'decks/c.html').list, odd);
 assert.throws(() => retitle(odd, 'decks/c.html', 'x'), /nothing was changed/);
 assert.throws(() => putFirst('window.', { path: 'decks/a.html', title: 'A' }), /mistake/);
+
+// an answer in the chat is undone, and brought back, after the list changed
+const made = putFirst(real, { path: 'decks/tea.html', title: 'Tea', slides: 5, date: '2026-12-27' }), tea = entryOf(made, 'decks/tea.html'), later = retitle(putFirst(made, { path: 'decks/a.html', title: 'A', slides: 1, date: '2026-12-27' }), 'decks/dot.html', 'Mine');
+const undone = swap(later, 'decks/tea.html', '');
+assert.deepEqual(names(undone), ['decks/a.html', ...names(real)]);
+assert.equal(run(undone).find(d => d.file === 'decks/dot.html').title, 'Mine');
+assert.deepEqual(run(swap(undone, 'decks/tea.html', tea))[0], run(made)[0]);
+assert.equal(swap(later, 'decks/dot.html', entryOf(real, 'decks/dot.html')), later.replace('"Mine"', real.slice(...find(real, 'decks/dot.html').title)));
+assert.equal(swap(real, 'decks/none.html', ''), real);
 console.log('list ok');
