@@ -1,6 +1,6 @@
 ### Your decks
 
-- **New deck.** Give it a title, pick a look, and fill in five slides or let the chat write it.
+- **New deck.** Give it a title, pick a look, and fill in five slides or let the chat write it. The chat then opens next to your first slide, and its model menu shows versions and what each model is for.
 - **Rename, duplicate or delete** a deck with the three dots on its card. A deleted deck is kept in the folder "deleted".
 - **Find a deck.** With seven decks or more, the menu has a search field. Press `/` to jump to it.
 - **Show my decks again.** If a mistake in the list hides your decks, one click brings them back.
