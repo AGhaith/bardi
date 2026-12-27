@@ -100,6 +100,7 @@ input, textarea { transition: border-color .15s, box-shadow .15s; }
 .hello h2 { color: var(--fg); font-size: 22px; line-height: 1.15; letter-spacing: -.02em; }
 .hello button { height: auto; min-height: 34px; padding: 7px 12px; white-space: normal; text-align: left; border: 1px solid var(--line); color: var(--fg); }
 
+#notice .row { display: flex; flex-wrap: wrap; gap: 8px; }
 #notice { margin: 0 14px 10px; padding: 14px; background: var(--surface); border-radius: 12px; display: grid; gap: 12px; justify-items: start; }
 form { padding: 0 14px 14px; }
 #ask { position: relative; margin: 0 14px 14px; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); transition: border-color .15s; }

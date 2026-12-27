@@ -111,6 +111,7 @@ for (const id of ['share', 'backup', 'update', 'store', 'opened']) {
 // ---------- chat ----------
 const log = $('log'), text = $('text'), send = $('send');
 // one conversation, whoever answers: `sessions` holds each agent's own thread and how many turns it has seen
+let decided = !!localStorage.getItem('chat'); // until then the chat takes an assistant that is installed
 let chat = { agent: 'claude', model: {}, turns: [], sessions: {} }, busy = false;
 try { chat = { ...chat, ...JSON.parse(localStorage.getItem('chat')) }; } catch { /* start fresh */ }
 const remember = () => { try { localStorage.setItem('chat', JSON.stringify({ ...chat, turns: chat.turns.slice(-100) })); } catch { /* full: the chat still works */ } };
@@ -189,7 +190,7 @@ const label = () => {
 const option = (on, props, ...kids) => { const el = make('button', { type: 'button', tabIndex: on ? 0 : -1, ...props }, ...kids); return el; };
 const drawMenu = () => {
   $('agents').replaceChildren(...Object.entries(AGENTS).map(([id, a]) => {
-    const on = id === chat.agent, el = option(on, { onclick: () => { play('tap'); chat.agent = id; remember(); label(); drawMenu(); $('agents').querySelector('[aria-checked="true"]').focus(); ready(); loadModels(); } },
+    const on = id === chat.agent, el = option(on, { onclick: e => { play('tap'); decided = true; chat.agent = id; remember(); label(); drawMenu(); $('agents').querySelector('[aria-checked="true"]').focus(); ready(); loadModels(); if (e.detail && ['missing', 'signed-out'].includes(states[id])) closeMenu(); } }, // the notice under the menu says what to do; arrow keys keep going
       make('b', { textContent: a.name }), make('small', { textContent: { missing: 'Not installed', 'signed-out': 'Not signed in' }[states[id]] || a.maker }));
     el.setAttribute('role', 'radio');
     el.setAttribute('aria-checked', on);
@@ -235,23 +236,34 @@ addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.targ
 addEventListener('blur', () => { if (!menu.hidden && document.activeElement === deck) closeMenu(false); }); // a click in the deck
 
 const check = async agent => (states[agent] = await invoke('agent_status', { agent }));
-const notice = (words, action, act) => {
+const notice = (words, ...actions) => {
   $('notice').hidden = !words;
   if (!words) return;
   $('notice').querySelector('p').textContent = words;
-  Object.assign($('notice').querySelector('button'), { textContent: action, onclick: act, disabled: false });
+  $('notice').lastElementChild.replaceChildren(...actions.map(([textContent, onclick], k) => make('button', { textContent, onclick, className: k ? 'again' : 'main' })));
 };
+addEventListener('focus', async () => { // back from installing one; drawn again only if something changed, or a click on the way in is lost
+  if ($('notice').hidden || states[chat.agent] !== 'missing') return;
+  const before = JSON.stringify(states);
+  await Promise.all(Object.keys(AGENTS).map(check));
+  if (JSON.stringify(states) !== before) ready();
+});
 async function ready() {
   const agent = chat.agent, { name, maker, app, get } = AGENTS[agent], state = await check(agent);
   if (agent !== chat.agent) return false; // switched while we were asking
-  if (state === 'missing') notice(`${name} answers through ${app}, which is not installed on this computer. Install it from ${get}, then check again.`, 'Check again', ready);
-  else if (state === 'signed-out') notice(`Sign in to ${app} to start. Your browser opens ${maker}’s own page, and Bardi never sees your password.`, 'Sign in', async e => {
+  if (state === 'missing' && !decided) {
+    const ids = Object.keys(AGENTS), all = await Promise.all(ids.map(check)), other = ids.find((_, k) => all[k] === 'ready') || ids.find((_, k) => all[k] === 'signed-out');
+    if (decided) return ready(); // picked while we were asking
+    if (other) { chat.agent = other; label(); return ready(); }
+    notice('The chat needs an assistant on this computer: Claude Code, Codex or the Antigravity CLI. None is installed yet. You can make a deck by hand without one.', ['New deck', () => manage.heard({ manage: 'new' })], ['Choose an assistant', () => pick.click()]);
+  } else if (state === 'missing') notice(`${name === app ? name : `${name} answers through ${app}, which`} is not installed on this computer. Install it from ${get}, then come back here.`, [`Get ${app}`, () => invoke('open_page', { url: `https://${get}` })], ['Check again', ready]);
+  else if (state === 'signed-out') notice(`Sign in to ${app} to start. Your browser opens ${maker}’s own page, and Bardi never sees your password.`, ['Sign in', async e => {
     e.target.disabled = true;
     e.target.textContent = 'Waiting for your browser';
     const problem = await invoke('agent_login', { agent }).then(() => '', String);
     if (await ready()) loadModels();
     else if (problem && agent === chat.agent) $('notice').querySelector('p').textContent = `${problem} Try again, or run “${agent} ${agent === 'claude' ? 'auth login' : 'login'}” in a terminal.`;
-  });
+  }]);
   else notice('');
   return state === 'ready';
 }
