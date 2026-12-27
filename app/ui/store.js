@@ -29,9 +29,11 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     mine = null;
   };
   const load = async () => {
+    const said = () => JSON.stringify([decks, mine, failed]), before = said();
     failed = '';
     try { [decks] = await Promise.all([account.open('/store').then(r => r.json()), loadMine(true).catch(() => {})]); }
     catch (why) { failed = plain(why); }
+    if (decks && said() === before) return; // nothing new, so nothing on the page moves
     stale = true;
     draw();
   };

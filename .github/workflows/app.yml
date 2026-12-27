@@ -38,6 +38,7 @@ jobs:
       - run: node tests/list.test.mjs
       - run: node tests/opened.test.mjs
       - run: node tests/starter.test.mjs
+      - run: node tests/style.test.mjs
       - run: npm ci && npm test
         working-directory: service
       - run: cargo test --release --locked
