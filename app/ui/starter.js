@@ -1,11 +1,15 @@
 // The deck behind "New deck": five slides that already look and move well, with words to replace.
 const safe = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const STARTER_SLIDES = 5;
-const RTL = /^\P{L}*[\u0590-\u08ff\ufb1d-\ufefc]/u; // the first letter decides, as it does in a browser
+export const RTL = /^\P{L}*[\u0590-\u08ff\ufb1d-\ufefc]/u; // the first letter decides, as it does in a browser
 // shortcut: every title in Arabic letters counts as Arabic, so Persian and Urdu decks need their own `lang`
 const language = title => RTL.test(title) ? `lang="${/^\P{L}*[\u0590-\u05ff]/u.test(title) ? 'he' : 'ar'}" dir="rtl"` : 'lang="en"';
-export const starter = title => `<!doctype html>
-<html ${language(title)}>
+export const LAND = `<path class="far" d="M0 260C300 120 560 90 860 210S1500 330 2040 130V620H0Z"/>
+    <path class="mid" d="M0 420C360 420 620 220 1010 300S1640 470 2040 330V620H0Z"/>
+    <path class="near" d="M0 520C420 380 760 560 1180 480S1760 440 2040 540V620H0Z"/>`;
+export const size = title => title.length > 60 ? 84 : title.length > 32 ? 112 : 160;
+export const starter = (title, look = '') => `<!doctype html>
+<html ${language(title)}${look && ` data-look="${look}"`}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,7 +33,7 @@ export const starter = title => `<!doctype html>
   .is-active .land .near { animation-delay: .24s; }
   @keyframes settle { from { transform: translateY(160px); opacity: 0; } }
   .open .wrap { position: absolute; left: 170px; top: 130px; width: 1400px; }
-  .open h1 { font-size: ${title.length > 60 ? 84 : title.length > 32 ? 112 : 160}px; }
+  .open h1 { font-size: ${size(title)}px; }
   .open h2 { font-size: 160px; }
   .open .lead { margin-top: 36px; }
   .say h2 { font-size: 132px; max-width: 1240px; }${RTL.test(title) ? '\n  .wrap :is(h2, h3, p) { unicode-bidi: plaintext; text-align: right; } /* the English words to replace keep their full stops in place */' : ''}
@@ -42,9 +46,7 @@ export const starter = title => `<!doctype html>
 <section class="slide open" aria-label="Slide 1: Opening">
   <i class="sun" data-morph="sun" style="inset-inline-end: 210px; bottom: 230px; width: 380px; height: 380px" aria-hidden="true"></i>
   <svg class="land" viewBox="0 0 2040 620" preserveAspectRatio="none" aria-hidden="true">
-    <path class="far" d="M0 260C300 120 560 90 860 210S1500 330 2040 130V620H0Z"/>
-    <path class="mid" d="M0 420C360 420 620 220 1010 300S1640 470 2040 330V620H0Z"/>
-    <path class="near" d="M0 520C420 380 760 560 1180 480S1760 440 2040 540V620H0Z"/>
+    ${LAND}
   </svg>
   <div class="wrap">
     <h1 data-a>${safe(title)}</h1>

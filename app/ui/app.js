@@ -7,6 +7,7 @@ import { startManage } from './manage.js';
 import { mute, muted, play } from './sound.js';
 import { startStore } from './store.js';
 import { startUpdate } from './update.js';
+import { newDeck } from './newdeck.js';
 import { welcome } from './welcome.js';
 
 const { invoke, Channel } = window.__TAURI__.core, { listen } = window.__TAURI__.event;
@@ -380,10 +381,10 @@ const privacy = () => invoke('open_page', { url: 'https://github.com/AGhaith/bar
 const update = startUpdate({ make, root: $('update'), tab: $('update-tab'), write, invoke, Channel, isBusy: () => busy, play });
 const updates = () => { play('tap'); show('update'); update.look(); };
 // the desert covers the app; nothing behind it can be reached until it is gone
-const cover = (props, done = () => {}) => {
+const cover = (props, done = () => {}, page = welcome) => {
   const behind = [document.querySelector('header'), document.querySelector('main')], was = document.activeElement;
   behind.forEach(el => { el.inert = true; });
-  return welcome({ make, privacy, play, shown, ...props, done: () => { behind.forEach(el => { el.inert = false; }); if (was?.isConnected) was.focus(); done(); } });
+  return page({ make, privacy, play, shown, ...props, done: () => { behind.forEach(el => { el.inert = false; }); if (was?.isConnected) was.focus(); done(); } });
 };
 const account = startBackup({ show: (...ask) => cover({ ask }), play, updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
 
@@ -412,7 +413,7 @@ const online = [ // where a deck can still be after it is deleted here
   { stays: 'its share link keeps working', has: path => share.linked(path), end: path => share.unshare(path) },
   { stays: 'it stays in the deck store', has: path => store.offered(path), end: path => store.withdraw(path) },
 ];
-const manage = startManage({ make, invoke, play, openDeck, frame: deck, online, refresh: () => say('reload'), askChat: title => setTimeout(() => { const words = `Make a deck about ${title}`; suggest(words, words.length, words.length); }) });
+const manage = startManage({ make, invoke, play, openDeck, frame: deck, online, refresh: () => say('reload'), newPage: props => cover(props, undefined, newDeck), askChat: words => setTimeout(() => suggest(words, words.length, words.length)) });
 store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck,
   reference: path => {
     openDeck(path);
