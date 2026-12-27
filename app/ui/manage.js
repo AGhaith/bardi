@@ -6,7 +6,7 @@ import { starter, STARTER_SLIDES } from './starter.js';
 
 const LIST = 'decks/list.js', DECK = /^decks\/[^/\\]+\.html$/;
 
-export function startManage({ make, invoke, play, openDeck, refresh, askChat, frame }) {
+export function startManage({ make, invoke, play, openDeck, refresh, askChat, frame, linked, unshare }) {
   const text = new TextDecoder(), bytes = s => new TextEncoder().encode(s);
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, body) => invoke('write_file', body, { headers: { path: encodeURIComponent(path) } });
@@ -73,7 +73,14 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
     toast(`Copied as “${name}”.`);
   };
 
-  const remove = ({ file, title }) => ask({ title: `Delete “${title}”?`, words: 'It leaves your decks. The file is kept in the folder “deleted”, next to your decks folder.', yes: 'Delete deck', danger: true, act: async () => {
+  const remove = async ({ file, title, shared }) => {
+    // an answer that takes long, or never comes, does not hold up the question
+    const link = await Promise.race([shared, new Promise(done => setTimeout(done, 800))]);
+    const away = () => takeAway(file, title);
+    ask({ title: `Delete “${title}”?`, words: `It leaves your decks. The file is kept in the folder “deleted”, next to your decks folder.${link ? ' Its share link keeps working unless you delete it too.' : ''}`, yes: 'Delete deck', danger: true, act: away,
+      other: link && { words: 'Delete deck and link', act: async () => { await unshare(file); await away(); } } }); // the link first: if that fails, nothing has changed
+  };
+  const takeAway = async (file, title) => {
     const body = await read(file).catch(() => null); // the file may be gone already, and only its card is left
     let gone = '';
     if (body) await invoke('delete_deck', { path: file });
@@ -85,7 +92,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
       if (gone) await list(now => putBack(now, gone));
       refresh();
     }]);
-  } });
+  };
 
   // ---------- one line at the bottom, for a moment ----------
   let line = null, clock = 0;
@@ -138,7 +145,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
       if (!at) return toast('This deck’s entry in decks/list.js could not be read.');
       let title = file.slice(6, -5);
       if (at.title) { const raw = now.slice(...at.title); title = raw.slice(1, -1).replace(/\\u([\da-f]{4})|\\(.)/gi, (_, hex, c) => hex ? String.fromCharCode(parseInt(hex, 16)) : c === 'n' ? ' ' : c); }
-      open({ file, title }, x, y);
+      open({ file, title, shared: linked(file).catch(() => false) }, x, y);
     },
   };
 }

@@ -29,10 +29,11 @@ export function startShare({ account, make, root, copy, invoke, play, offer, fil
     links = [...links.filter(l => l.path !== path), link];
     play('done');
   });
-  const stop = path => act('Turning the link off', async () => {
+  const unshare = async path => {
     await account.api(route('unshare', path), { method: 'POST' });
-    links = links.filter(l => l.path !== path);
-  });
+    links = links?.filter(l => l.path !== path);
+  };
+  const stop = path => act('Turning the link off', () => unshare(path));
   const savePicture = (svg, name) => act('Saving the code', async () => {
     const image = new Image(), size = 2000, canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
     image.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', `<svg width="${size}" height="${size}" `));
@@ -94,6 +95,15 @@ export function startShare({ account, make, root, copy, invoke, play, offer, fil
     root.replaceChildren(...kids, saving.box);
   }
   return {
+    /** Whether a deck has a link that works. */
+    async linked(path) {
+      const user = account.user();
+      if (!user) return false;
+      if (user.id !== owner) { owner = user.id; links = null; }
+      links ??= await (await account.api('/shares')).json();
+      return links.some(l => l.path === path);
+    },
+    unshare,
     /** Shows the panel for a deck. Called when it opens and when another deck comes on screen. */
     show(path) {
       if (path !== deck) { failed = note = ''; deck = path; }

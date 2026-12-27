@@ -373,7 +373,7 @@ const suggest = (words, from, to) => {
   text.focus();
   text.setSelectionRange(from, to);
 };
-const manage = startManage({ make, invoke, play, openDeck, frame: deck, refresh: () => say('reload'), askChat: title => setTimeout(() => { const words = `Make a deck about ${title}`; suggest(words, words.length, words.length); }) });
+const manage = startManage({ make, invoke, play, openDeck, frame: deck, linked: path => share.linked(path), unshare: path => share.unshare(path), refresh: () => say('reload'), askChat: title => setTimeout(() => { const words = `Make a deck about ${title}`; suggest(words, words.length, words.length); }) });
 store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck,
   reference: path => {
     openDeck(path);
