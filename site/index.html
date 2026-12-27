@@ -18,10 +18,10 @@
 @font-face { font-family: "JetBrains Mono"; src: url(media/jetbrains-mono-latin-400.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Archivo"; src: url(media/archivo-latin.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 @font-face { font-family: "Newsreader"; src: url(media/newsreader-latin.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
-:root { color-scheme: dark; interpolate-size: allow-keywords; --bg: #151513; --raised: #1e1e1b; --line: #3a3a35; --fg: #fdfcf9; --muted: #b9b8af; --sand: #ebbe70; --ink: #191917; --r: 14px; --ease: cubic-bezier(.16, 1, .3, 1); --both: cubic-bezier(.77, 0, .175, 1); --spring: cubic-bezier(.34, 1.4, .64, 1); --pad: clamp(20px, 5vw, 72px); --gap: clamp(104px, 14vw, 208px); }
+:root { color-scheme: dark; interpolate-size: allow-keywords; --bg: #151513; --raised: #1e1e1b; --line: #3a3a35; --fg: #fdfcf9; --muted: #b9b8af; --sand: #ebbe70; --ink: #191917; --r: 14px; --ease: cubic-bezier(.16, 1, .3, 1); --both: cubic-bezier(.77, 0, .175, 1); --spring: cubic-bezier(.34, 1.4, .64, 1); --pad: clamp(20px, 5vw, 72px); }
 @supports (transition-timing-function: linear(0, 1)) { :root { --spring: linear(0, .32 10%, .74 20%, 1.02 32%, 1.075 40%, 1.04 52%, .995 68%, 1); } }
 * { box-sizing: border-box; margin: 0; }
-html { scroll-behavior: smooth; scroll-padding-top: 96px; }
+html { scroll-behavior: smooth; }
 body { background: var(--bg); color: var(--fg); font: 400 18px/1.55 "Bricolage Grotesque", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
 img, video { display: block; width: 100%; height: auto; }
 a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--sand); }
@@ -35,7 +35,7 @@ p { max-width: 56ch; text-wrap: pretty; }
 .soft { color: var(--muted); font-size: clamp(18px, 1.5vw, 21px); }
 h2 + .soft { margin-top: 24px; }
 .wrap { max-width: 1440px; margin-inline: auto; padding-inline: var(--pad); }
-main > section { margin-top: var(--gap); }
+main > section { min-height: 100svh; padding-block: 96px 40px; }
 [hidden] { display: none !important; }
 
 .button { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 28px; border-radius: 99px; border: 1px solid transparent; font-weight: 620; text-decoration: none; white-space: nowrap; transition: transform .2s var(--ease), background-color .2s, border-color .2s; }
@@ -64,7 +64,7 @@ h1 { font-size: clamp(60px, 9vw, 152px); max-width: 5.6em; }
 .still { position: absolute; inset: 0 0 auto; height: 100svh; object-fit: cover; object-position: 62% 50%; }
 .wall { --w: min(30vw, 620px); --g: clamp(10px, 1.3vw, 20px); display: grid; grid-template-columns: repeat(3, var(--w)); gap: var(--g); justify-content: center; padding-block: 40px; }
 .tile { border-radius: var(--r); overflow: hidden; background: var(--raised); aspect-ratio: 16 / 9; } .tile video { height: 100%; object-fit: cover; }
-.after-wall { padding-top: 24px; }
+.after-wall { padding-top: 24px; text-align: center; } .after-wall :is(h2, p) { max-width: none; margin-inline: auto; } .after-wall h2 { font-size: clamp(34px, 5vw, 72px); } .after-wall .soft { margin-top: 14px; }
 
 .asks { display: grid; justify-items: start; gap: 4px; margin: clamp(36px, 4.5vw, 64px) 0 28px; }
 .asks button { position: relative; text-align: left; padding: 8px 0; font: 400 clamp(17px, 2.3vw, 32px)/1.4 "JetBrains Mono", ui-monospace, monospace; color: #8f8e85; transition: color .3s; }
@@ -114,7 +114,30 @@ footer { position: absolute; z-index: 1; inset: auto 0 0; background: linear-gra
   .show, .ask { grid-template-columns: 1fr; } .app img { width: 190%; max-width: none; } .last .button { flex: 1 1 auto; } .tools p { flex-basis: 100%; }
 }
 
+/* until the opening is ready: the stripes of the B fill up, one for every fifth that has loaded */
+.load { display: none; } .js .load { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; background: var(--bg); touch-action: none; transition: opacity .7s var(--ease), visibility .7s; animation: give-up 1ms 14s forwards; } html:not(.loading) .load { opacity: 0; visibility: hidden; pointer-events: none; } @keyframes give-up { to { visibility: hidden; } }
+.load svg { width: 92px; overflow: visible; transition: transform .7s var(--ease); } html:not(.loading) .load svg { transform: scale(1.12); }
+.load path { fill: #34342f; transition: fill .5s; } .load .full { fill: var(--sand); }
+
+/* every section is one step and fits one screen; phones step with the browser's own snapping */
+@media (min-width: 821px) and (min-height: 600px) {
+  main > section { display: grid; align-content: center; } main > section > * { min-width: 0; }
+  #ask, #edit { gap: clamp(28px, 4vw, 64px); } #ask .asks { margin-bottom: 0; } .try { margin-top: 0; }
+  @media (min-aspect-ratio: 5/4) {
+    #ask { grid-template-columns: 5fr 8fr; align-items: center; } #edit { grid-template-columns: 8fr 4fr; align-items: center; } #edit .words { order: 1; }
+    :is(#ask, #edit) h2 { font-size: clamp(38px, 4.6vw, 72px); } .asks button { font-size: clamp(15px, 1.35vw, 20px); padding: 10px 0 10px 1.6em; text-indent: -1.2em; }
+  }
+  .app { text-align: center; justify-items: center; } .app h2 { max-width: none; font-size: clamp(42px, 5.4vw, 80px); } .app .soft { max-width: 72ch; } .app figure { margin-top: 36px; width: min(100%, (100svh - 346px) * 1.672); }
+  .shown h2 { font-size: clamp(42px, 5.4vw, 80px); } .show { margin-top: 36px; max-width: calc((100svh - 390px) * 2.45); } .code { max-width: 340px; }
+  .ask { align-content: start !important; padding-top: max(120px, 17svh) !important; }
+  .last > .wrap { width: 100%; } .last { padding-bottom: clamp(170px, 28svh, 320px); } .last h2 { font-size: clamp(52px, min(9vw, 14svh), 140px); } .last::after { height: min(36vw, 46svh); }
+}
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) { html { scroll-snap-type: y mandatory; } .open::before { content: ''; position: absolute; top: 0; height: 1px; width: 1px; } .open::before, .stop, main > section { scroll-snap-align: start; } }
+.stop { position: absolute; top: 100svh; height: 1px; width: 1px; }
+
 @media (prefers-reduced-motion: no-preference) {
+  .loading .load path:not(.full) { animation: wait 1.4s ease-in-out infinite alternate; } .loading .load path:nth-child(2n) { animation-delay: .25s; } @keyframes wait { to { fill: #4b4a42; } }
+  .loading :is(h1 .rise > i, .say > p, .say > .row) { animation-play-state: paused; }
   .rise { display: inline-block; overflow: clip; overflow-clip-margin: .06em; padding-bottom: .14em; margin-bottom: -.14em; vertical-align: bottom; } .rise > i { display: inline-block; font-style: normal; }
   h1 .rise > i { animation: rise .95s var(--ease) calc(var(--i) * 80ms + 60ms) backwards; } @keyframes rise { from { transform: translateY(105%); } }
   .say > p, .say > .row { animation: up .9s var(--ease) .28s backwards; } .say > .row { animation-delay: .38s; } @keyframes up { from { transform: translateY(28px); opacity: .01; } }
@@ -127,23 +150,25 @@ footer { position: absolute; z-index: 1; inset: auto 0 0; background: linear-gra
 
   @supports (animation-timeline: view()) and (scale: tan(atan2(1px, 1px))) {
     .still { display: none; }
-    .open { height: 230vh; height: 230lvh; }
+    .open { height: 212vh; height: 212lvh; } .stop { top: 112vh; }
+    .after-wall { position: absolute; inset: auto 0 clamp(24px, 4svh, 44px); animation: arrive linear both; animation-timeline: scroll(root); animation-range: 62vh 112vh; } @keyframes arrive { from { opacity: 0; transform: translateY(6vh); } }
     .stage { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: clip; }
     .say { position: absolute; inset: 0 0 auto; margin-inline: auto; height: 100svh; }
-    .wall { --from: max(tan(atan2(103vw, var(--w))), tan(atan2(103lvh, var(--w) * .5625))); position: absolute; inset: 0; align-content: center; padding: 0; animation: back linear both; animation-timeline: scroll(root); animation-range: 0 112vh; }
+    .wall { --from: max(tan(atan2(103vw, var(--w))), tan(atan2(103lvh, var(--w) * .5625))); --w: min(30vw, 620px, (100svh - 72px - var(--b) - 2 * var(--g)) * .5926); --b: 200px; --ty: calc(var(--b) / 2 - 36px); position: absolute; inset: 72px 0 var(--b); align-content: center; padding: 0; animation: back linear both; animation-timeline: scroll(root); animation-range: 0 112vh; }
     @keyframes back { from { transform: translate(var(--tx, 0), var(--ty, 0)) scale(var(--from)); animation-timing-function: cubic-bezier(.3, .1, .3, 1); } }
     .say, .veil { animation: leave linear both; animation-timeline: scroll(root); animation-range: 0 46vh; } @keyframes leave { to { opacity: 0; transform: translateY(-7vh); visibility: hidden; } } .veil { animation-name: clear; } @keyframes clear { to { opacity: 0; } }
-    .grow { animation: grow linear both; animation-timeline: view(); animation-range: entry 0% cover 42%; } @keyframes grow { from { transform: scale(.86); } }
-    .app figure { animation: drift linear both; animation-timeline: view(); animation-range: entry 0% cover 50%; transform-origin: 50% 0; } @keyframes drift { from { transform: perspective(1600px) rotateX(16deg) scale(.94); } }
+    .grow { animation: grow linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; } @keyframes grow { from { transform: scale(.86); } }
+    .app figure { animation: drift linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; transform-origin: 50% 0; } @keyframes drift { from { transform: perspective(1600px) rotateX(16deg) scale(.94); } }
     .last::after { animation: sink linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; } @keyframes sink { from { transform: translateY(16%); } }
   }
 }
-@media (prefers-reduced-motion: no-preference) and (max-width: 820px) { .wall { --tx: -34vw; --ty: -15vh; } }
+@media (prefers-reduced-motion: no-preference) and (max-width: 820px) { .wall { --w: 74vw; --b: 190px; --tx: -34vw; --ty: calc(-15vh + 59px); } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
-<script>document.documentElement.classList.add('js');</script>
+<script>document.documentElement.classList.add('js', 'loading');</script>
 </head>
 <body>
+<div class="load" role="status" aria-label="Loading"><svg viewBox="316 272 405 480" aria-hidden="true"><path d="M316 670.4H710.4A145 145 0 0 1 580 752H316Z"/><path d="M316 570.8H424V652.4H316ZM616 570.8H720.4A145 145 0 0 1 717.7 652.4H616Z"/><path d="M316 471.2H630.8A145 145 0 0 1 714.5 552.8H316Z"/><path d="M316 371.6H424V453.2H316ZM582 371.6H683.9A104 104 0 0 1 649.7 453.2H582Z"/><path d="M316 272H580A104 104 0 0 1 681.6 353.6H316Z"/></svg></div>
 <nav aria-label="Main"><div class="wrap">
   <a href="#top" aria-label="Bardi, top of the page"><img src="media/bardi-on-dark.svg" alt="" width="750" height="241"></a>
   <a class="text extra" href="#questions">Questions</a>
@@ -158,7 +183,7 @@ footer { position: absolute; z-index: 1; inset: auto 0 0; background: linear-gra
     <div class="say wrap">
       <h1>Slides that move.</h1>
       <p>Type one sentence. Your AI assistant builds an animated deck, and you change anything by hand.</p>
-      <div class="row"><a class="button fill computer get" href="https://github.com/AGhaith/bardi/releases/latest">Download free</a><a class="button fill phone" href="#live">Try a slide</a><a class="button edge computer" href="#live">Try a slide</a><button class="button edge phone send" type="button">Send to my computer</button></div>
+      <div class="row"><a class="button fill computer get" href="https://github.com/AGhaith/bardi/releases/latest">Download free</a><a class="button fill phone" href="#edit">Try a slide</a><a class="button edge computer" href="#edit">Try a slide</a><button class="button edge phone send" type="button">Send to my computer</button></div>
     </div>
     <div class="wall">
       <div class="tile"><video muted playsinline loop preload="none" data-poster="media/w-world.webp" data-src="media/w-world.mp4" aria-label="A slide where an orange dot opens into a landscape with windmills and a train."></video></div>
@@ -171,21 +196,21 @@ footer { position: absolute; z-index: 1; inset: auto 0 0; background: linear-gra
       <div class="tile"><video muted playsinline preload="none" data-poster="media/w-dune.webp" data-src="media/w-dune.mp4" aria-label="A slide where blowing sand writes the name Bardi."></video></div>
       <div class="tile"><video muted playsinline preload="none" data-poster="media/w-draw.webp" data-src="media/w-draw.mp4" aria-label="A slide where one line draws a boat, a lighthouse and mountains."></video></div>
     </div>
+    <div class="wrap after-wall"><h2>Every one of these is a slide.</h2><p class="soft">3D models, drawings, whole landscapes. If a browser can draw it, Bardi can put it on a slide.</p></div>
   </div>
+  <i class="stop"></i>
 </header>
 
 <main>
-  <section class="wrap after-wall" style="margin-top: 0"><h2>Every one of these is a slide.</h2><p class="soft in">3D models, drawings, whole landscapes. If a browser can draw it, Bardi can put it on a slide.</p></section>
-
   <section class="wrap" id="ask">
-    <h2>Ask for it in one sentence.</h2><p class="soft in">Your AI assistant builds the slides while you watch. Ask again, and they change.</p>
-    <div class="asks in" role="group" aria-label="Example requests"><button type="button" aria-pressed="true">Show me how tall towers get.</button><button type="button" aria-pressed="false">Don’t describe a solar eclipse. Show one.</button><button type="button" aria-pressed="false">Tell the story of the page as one unbroken line.</button></div>
-    <div class="screen grow"><video class="now" muted playsinline preload="none" data-poster="media/towers.webp" data-src="media/towers.mp4" data-small="media/w-towers.mp4" aria-label="The Great Pyramid, the Cairo Tower, the Eiffel Tower and the 828-metre Burj Khalifa, as day turns to night."></video><video muted playsinline preload="none" data-poster="media/hero.webp" data-src="media/hero.mp4" data-small="media/hero-s.mp4" aria-label="A total solar eclipse over a dark ridge."></video><video muted playsinline preload="none" data-poster="media/story.webp" data-src="media/story.mp4" data-small="media/w-story.mp4" aria-label="One line draws papyrus on the Nile, a printing press and a computer."></video></div>
-    <p class="note">These slides come with Bardi. The time it takes to build them is not shown.</p>
+    <div class="words"><h2>Ask for it in one sentence.</h2><p class="soft in">Your AI assistant builds the slides while you watch. Ask again, and they change.</p>
+    <div class="asks in" role="group" aria-label="Example requests"><button type="button" aria-pressed="true">Show me how tall towers get.</button><button type="button" aria-pressed="false">Don’t describe a solar eclipse. Show one.</button><button type="button" aria-pressed="false">Tell the story of the page as one unbroken line.</button></div></div>
+    <div>    <div class="screen grow"><video class="now" muted playsinline preload="none" data-poster="media/towers.webp" data-src="media/towers.mp4" data-small="media/w-towers.mp4" aria-label="The Great Pyramid, the Cairo Tower, the Eiffel Tower and the 828-metre Burj Khalifa, as day turns to night."></video><video muted playsinline preload="none" data-poster="media/hero.webp" data-src="media/hero.mp4" data-small="media/hero-s.mp4" aria-label="A total solar eclipse over a dark ridge."></video><video muted playsinline preload="none" data-poster="media/story.webp" data-src="media/story.mp4" data-small="media/w-story.mp4" aria-label="One line draws papyrus on the Nile, a printing press and a computer."></video></div>
+    <p class="note">These slides come with Bardi. The time it takes to build them is not shown.</p></div>
   </section>
 
   <section class="wrap" id="edit">
-    <h2>Then make it yours.</h2><p class="soft in">Drag it, resize it, change the words. This slide works like the ones in the app, so try it here.</p>
+    <div class="words"><h2>Then make it yours.</h2><p class="soft in">Drag it, resize it, change the words. This slide works like the ones in the app, so try it here.</p></div>
     <div class="try in">
       <div class="live" id="live">
         <i class="guide v"></i><i class="guide h"></i>
@@ -203,7 +228,7 @@ footer { position: absolute; z-index: 1; inset: auto 0 0; background: linear-gra
     <figure><img src="media/editor-1600.webp" srcset="media/editor-800.webp 800w, media/editor-1600.webp 1600w" sizes="(max-width: 820px) 190vw, min(92vw, 1300px)" width="1600" height="957" loading="lazy" alt="The Bardi editor: tools on the left, the slide in the middle, notes and all slides below."></figure>
   </section>
 
-  <section class="wrap">
+  <section class="wrap shown">
     <h2>Show it anywhere.</h2>
     <div class="show">
       <div class="in"><figure><img src="media/presenter-1600.webp" srcset="media/presenter-800.webp 800w, media/presenter-1600.webp 1600w" sizes="(max-width: 820px) 92vw, 62vw" width="1600" height="1000" loading="lazy" alt="Presenter view: the current slide, the next one, notes and a timer."></figure><h3>On a projector</h3><p>They see the slide. You see your notes, a timer and what comes next.</p></div>
@@ -242,16 +267,26 @@ if (windows) { $('#windows').className = 'button fill computer'; $('#mac').class
 // headings rise word by word; readers still get one sentence
 if (!calm) $$('h1, h2').forEach(h => { const words = h.textContent.trim(); h.setAttribute('aria-label', words); h.innerHTML = words.split(' ').map((w, i) => `<span class="rise" aria-hidden="true" style="--i: ${i}"><i>${w}</i></span>`).join(' '); });
 const come = new IntersectionObserver(all => all.forEach(({ target, isIntersecting }) => { if (isIntersecting) { come.unobserve(target); target.classList.add('seen'); } }), { rootMargin: '0px 0px -6%' });
-$$('.in, h2').forEach(e => come.observe(e));
-new IntersectionObserver(all => $('nav').classList.toggle('on', !all.at(-1).isIntersecting), { rootMargin: '0px 0px 100000px' }).observe(Object.assign($('.open').appendChild(document.createElement('i')), { style: 'position: absolute; top: 118vh; height: 1px; width: 1px' }));
+const wide = matchMedia('(min-width: 821px) and (min-height: 600px)');
+// a section that is one step comes in as a whole, once it is well in view
+const enter = new IntersectionObserver(all => all.forEach(({ target, isIntersecting }) => { if (isIntersecting) { enter.unobserve(target); target.querySelectorAll('.in, h2').forEach(e => e.classList.add('seen')); } }), { rootMargin: '0px 0px -38%' });
+if (wide.matches) $$('main > section').forEach(e => enter.observe(e));
+$$(wide.matches ? '.after-wall :is(.in, h2)' : '.in, h2').forEach(e => come.observe(e));
+new IntersectionObserver(all => $('nav').classList.toggle('on', !all.at(-1).isIntersecting), { rootMargin: '0px 0px 100000px' }).observe(Object.assign($('.open').appendChild(document.createElement('i')), { style: 'position: absolute; top: 70vh; height: 1px; width: 1px' }));
 
 // clips: the still picture loads just before it is needed, the clip plays only while it is on screen
-let paused = calm; const seen = new Set();
+let paused = calm, ready = false; const seen = new Set();
 $('#hero').dataset.src = small ? 'media/hero-s.mp4' : 'media/hero.mp4';
 const play = v => { if (!v.src) v.src = small && v.dataset.small || v.dataset.src; if (!v.ended) v.play().catch(() => {}); };
-const run = v => { const on = seen.has(v) && !paused && (!v.closest('.screen') || v.classList.contains('now')); if (on) play(v); else v.pause(); };
+const run = v => { const on = ready && seen.has(v) && !paused && (!v.closest('.screen') || v.classList.contains('now')); if (on) play(v); else v.pause(); };
 const near = new IntersectionObserver(all => all.forEach(({ target: v, isIntersecting }) => { if (isIntersecting && v.dataset.poster) { near.unobserve(v); v.poster = v.dataset.poster; } }), { rootMargin: '60%' });
 const watch = new IntersectionObserver(all => all.forEach(({ target: v, isIntersecting }) => { seen[isIntersecting ? 'add' : 'delete'](v); run(v); }), { threshold: .25 });
+// the curtain goes up when the letters, the pictures and the clips of the opening are here. Nobody waits longer than ten seconds
+{ const root = document.documentElement, stripes = $$('.load path'), pause = ms => new Promise(done => setTimeout(done, ms)), picture = src => Object.assign(new Image(), { src }).decode().catch(() => {});
+  const clip = v => new Promise(done => { v.oncanplaythrough = v.onerror = done; v.preload = 'auto'; if (!v.src) v.src = v.dataset.src; });
+  const parts = [document.fonts.load('720 20px "Bricolage Grotesque"'), ...$$('.wall video').flatMap(v => [picture(v.dataset.poster || v.poster), phone || calm ? null : clip(v)]), ...$$('main img').map(i => { i.loading = 'eager'; return i.decode().catch(() => {}); })].filter(Boolean);
+  let here = 0; parts.forEach(p => p.catch(() => {}).then(() => { here++; stripes.forEach((s, i) => s.classList.toggle('full', here / parts.length >= (i + 1) / 5)); }));
+  Promise.all([pause(700), Promise.race([Promise.allSettled(parts), pause(10000)])]).then(() => { stripes.forEach(s => s.classList.add('full')); return pause(calm ? 0 : 350); }).then(() => { ready = true; root.classList.remove('loading'); $$('video').forEach(run); }); }
 $$('video').forEach(v => { if (v.dataset.poster) near.observe(v); watch.observe(v); });
 // clips that end on a finished picture play again when somebody points at them
 $$('.tile').forEach(t => t.onpointerenter = () => { const v = t.firstElementChild; if (v.ended && !paused) { v.currentTime = 0; v.play().catch(() => {}); } });
@@ -290,6 +325,22 @@ $('#undo').onclick = () => { hold(null); pieces.forEach((p, i) => { p.style.cssT
 let ghost = []; function stopGhost() { if (!ghost.length) return; ghost.forEach(a => a.cancel()); ghost = []; pieces[2].classList.remove('held'); }
 if (!calm) new IntersectionObserver((all, me) => { if (!all[0].isIntersecting) return; me.disconnect(); if (!$('#undo').hidden) return; const t = { duration: 2600, delay: 500, easing: 'cubic-bezier(.65, 0, .2, 1)' }, w = live.clientWidth / 100, at = (x, y) => `translate(${x * w}px, ${y * w}px)`;
   ghost = [pieces[2].animate([{ transform: 'none' }, { transform: 'none', offset: .22 }, { transform: at(11, -7), offset: .5 }, { transform: at(11, -7), offset: .58 }, { transform: 'none', offset: .84 }, { transform: 'none' }], t), $('.ghost').animate([{ opacity: 0, transform: at(62, 48) }, { opacity: 1, transform: at(36, 23), offset: .2 }, { opacity: 1, transform: at(47, 16), offset: .5 }, { opacity: 1, transform: at(47, 16), offset: .58 }, { opacity: 1, transform: at(36, 23), offset: .84 }, { opacity: 0, transform: at(40, 34) }], t)]; setTimeout(() => ghost.length && pieces[2].classList.add('held'), 1050); ghost[0].onfinish = stopGhost; }, { threshold: .7 }).observe(live);
+
+// one turn of the wheel, one flick or one key goes one step. Touch screens snap by themselves, and people who want less motion scroll as always
+if (!calm) {
+  const fine = matchMedia('(pointer: fine)'), on = () => wide.matches && fine.matches, end = () => document.documentElement.scrollHeight - innerHeight;
+  const stops = () => { const list = [0, $('.stop').getBoundingClientRect().top + scrollY]; for (const e of $$('main > section')) { const b = e.getBoundingClientRect(), top = b.top + scrollY, last = top + b.height - innerHeight; list.push(top); for (let y = top + innerHeight * .8; y < last - 8; y += innerHeight * .8) list.push(y); if (last > top + 8) list.push(last); } return list.map(y => Math.round(Math.min(y, end()))); };
+  let trip = null, lastTime = 0, lastSize = 0;
+  const glide = to => { const from = scrollY, far = Math.abs(to - from), time = far > innerHeight * 1.05 ? 1400 : 1050; if (far < 2) return; const t = trip = { to, done: 0 }; let began; const frame = now => { if (trip !== t) return; began ??= now; t.done = Math.min(1, (now - began) / time); scrollTo({ top: from + (to - from) * (1 - (1 - t.done ** 1.5) ** 3.2), behavior: 'instant' }); if (t.done < 1) requestAnimationFrame(frame); else trip = null; }; requestAnimationFrame(frame); };
+  const step = way => { const here = trip ? trip.to : scrollY, list = stops(), to = way > 0 ? list.find(y => y > here + 4) : list.findLast(y => y < here - 4); if (to != null) glide(to); };
+  addEventListener('wheel', e => { if (document.documentElement.classList.contains('loading')) return e.preventDefault(); if (!on() || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault();
+    // a trackpad keeps sending ever smaller turns after a flick: only a pause, a stronger turn or a wheel that keeps turning counts as new
+    const size = Math.abs(e.deltaY) * (e.deltaMode ? 33 : 1), fresh = e.timeStamp - lastTime > 160 || size > lastSize * 1.6 && size > 12 || !trip && size >= 60 && size >= lastSize; lastTime = e.timeStamp; lastSize = size;
+    if (size && fresh && (!trip || trip.done > .6)) step(Math.sign(e.deltaY)); }, { passive: false });
+  addEventListener('keydown', e => { if (!on() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('.piece') || e.key === ' ' && e.target.closest?.('button, summary, a')) return;
+    const way = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key]; if (way) { e.preventDefault(); if (!trip || trip.done > .6) step(way); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); glide(e.key === 'End' ? end() : 0); } });
+  for (const kind of ['pointerdown', 'touchstart']) addEventListener(kind, () => { trip = null; }, { passive: true }); // a hand on the page wins
+}
 
 // phones cannot install it, so they pass the page on
 $$('.send').forEach(b => b.onclick = async () => { const url = location.origin + location.pathname, old = b.textContent; if (navigator.share) return navigator.share({ title: 'Bardi', url }).catch(() => {}); try { await navigator.clipboard.writeText(url); b.textContent = 'Link copied'; setTimeout(() => b.textContent = old, 2400); } catch { prompt('Copy this link', url); } });
