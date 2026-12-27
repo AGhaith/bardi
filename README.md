@@ -72,6 +72,7 @@ A deck opens in edit mode. Click to select, drag to move, double-click to change
 | `N` | Add a slide after this one |
 | `T` | Add a text box |
 | Double-click | Change words. A new number in a bar chart moves its bar |
+| `Tab` | Select the next text or block on the slide, without a mouse. `Enter` types in it, the arrows move it, `F6` goes to the sidebar and back |
 | `Ctrl+B` | Bold. The sidebar also has the deck's three text colours |
 | `Ctrl+D` `Delete` | Copy or remove what is selected. Bars, bullets and steps close the gap. `Alt`-click picks a whole step |
 | `A` | Replay the slide's animations |

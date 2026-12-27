@@ -99,6 +99,7 @@ function show(n) {
 }
 
 document.addEventListener('keydown', e => {
+  if ([' ', 'Enter'].includes(e.key) && e.target.closest?.('button, a[href], summary')) return; // these press what has the focus
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) show(i + 1);
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) show(i - 1);
   else if (e.key === 'Home') show(0);
