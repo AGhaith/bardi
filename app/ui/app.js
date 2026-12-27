@@ -443,5 +443,11 @@ const share = startShare({ account, make, root: $('share'), copy, invoke, play, 
 
 // ---------- the first launch ----------
 if (!localStorage.getItem('welcomed')) {
-  cover({ google: account.google, turnOn: account.turnOn }, () => { localStorage.setItem('welcomed', '1'); play('done'); });
+  const helpers = {
+    all: AGENTS,
+    look: () => Promise.all(Object.keys(AGENTS).map(id => check(id).catch(() => { states[id] = 'missing'; }))).then(() => ({ ...states })),
+    choose: id => { decided = true; chat.agent = id; remember(); label(); },
+    get: page => invoke('open_page', { url: `https://${page}` }),
+  };
+  cover({ google: account.google, turnOn: account.turnOn, helpers }, () => { localStorage.setItem('welcomed', '1'); play('done'); });
 }
