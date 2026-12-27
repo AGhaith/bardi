@@ -29,8 +29,11 @@ assert.deepEqual(play('agy',
   { event: 'result', result: { status: 'ERROR', error: 'authentication required' } }),
 [{ session: 'c' }, { text: 'ap', key: 2 }, { used: ['decks/c d.html'] }, { doing: 'Changing c d.html' }, { used: ['decks/c d.html'] }, { doing: 'Thinking' }, { failed: 'authentication required' }]);
 
-assert.deepEqual(models('codex', '{"models":[{"slug":"a","display_name":"A","visibility":"list"},{"slug":"b","visibility":"hide"}]}'), [{ id: '', name: 'Default' }, { id: 'a', name: 'A' }]);
+assert.deepEqual(models('codex', '{"models":[{"slug":"a","display_name":"A","visibility":"list","description":"Fast.","context_window":272000},{"slug":"b","visibility":"hide"}]}'), [{ id: '', name: 'Default' }, { id: 'a', name: 'A', about: 'Fast.', context: 272000 }]);
 assert.equal(models('codex', 'broken').length, 1);
+assert.deepEqual(models('claude', '{"models":[{"value":"default","description":"Opus 5.6 · For complex work"},{"value":"fable","description":"Fable 5.2 · For your toughest challenges · Requires usage credits"},{"value":"x"}]}'),
+  [{ id: '', name: 'Default', now: 'Opus 5.6' }, { id: 'fable', name: 'Fable 5.2', about: 'For your toughest challenges. Requires usage credits' }, { id: 'x', name: 'x', about: '' }]);
+assert.deepEqual(models('claude', '').map(m => m.id), ['', 'opus', 'sonnet', 'haiku', 'fable']);
 assert.deepEqual(models('agy', 'Fetching available models...\ngemini-3.8-flash-high         Gemini 3.8 Flash (High)\n')[1], { id: 'gemini-3.8-flash-high', name: 'Gemini 3.8 Flash (High)' });
 
 assert.deepEqual(blocks('# Done\nI did:\n- one\n  more\n- two\n\n1. a\n```css\nb {}\n\nc\n```\nend\nline'),

@@ -78,7 +78,7 @@ const show = name => {
   if (after && before !== after && at.path.startsWith('/decks/') && !calm.matches) deck.animate([{ transform: `translateX(${(before - after) / 2}px) scale(${size(before) / size(after)})` }, { transform: 'none' }], { duration: 320, easing: EASE });
   panel.inert = !showing;
   for (const tab of ['chat', 'backup', 'share', 'update']) $(`${tab}-tab`).setAttribute('aria-expanded', showing === tab);
-  if (showing === 'chat') { $('text').focus({ preventScroll: true }); ready(); }
+  if (showing === 'chat') { $('text').focus({ preventScroll: true }); ready().then(yes => yes && loadModels()); }
 };
 $('chat-tab').onclick = () => { play('tap'); show('chat'); };
 $('backup-tab').onclick = () => { play('tap'); show('backup'); };
@@ -183,9 +183,9 @@ const draw = () => {
 // ---------- which agent, which model ----------
 const menu = $('menu'), pick = $('pick'), lists = {}, states = {};
 const label = () => {
-  const id = chat.model[chat.agent] || '';
+  const id = chat.model[chat.agent] || '', m = (lists[chat.agent] || models(chat.agent, '')).find(m => m.id === id);
   pick.children[0].textContent = AGENTS[chat.agent].name;
-  pick.children[1].textContent = id ? lists[chat.agent]?.find(m => m.id === id)?.name || id : 'Default';
+  pick.children[1].textContent = m?.now || m?.name || id;
   pick.setAttribute('aria-label', `Agent and model: ${pick.children[0].textContent}, ${pick.children[1].textContent}`);
 };
 const option = (on, props, ...kids) => { const el = make('button', { type: 'button', tabIndex: on ? 0 : -1, ...props }, ...kids); return el; };
@@ -199,7 +199,8 @@ const drawMenu = () => {
   }));
   const list = lists[chat.agent] || models(chat.agent, ''), chosen = chat.model[chat.agent] || '';
   $('models').replaceChildren(...list.map(m => {
-    const on = m.id === chosen, el = option(on, { onclick: () => { play('tap'); chat.model[chat.agent] = m.id; remember(); label(); closeMenu(); } }, make('span', { textContent: m.name }), ...(m.id ? [] : [make('small', { textContent: `Chosen by ${AGENTS[chat.agent].name}` })]));
+    const on = m.id === chosen, el = option(on, { onclick: () => { play('tap'); chat.model[chat.agent] = m.id; remember(); label(); closeMenu(); } }, make('span', { textContent: m.name }), make('small', { textContent: m.context ? `${Math.round(m.context / 1000)}K context` : '' }), make('small', { className: 'for', textContent: m.id ? m.about || '' : `${AGENTS[chat.agent].name} chooses${m.now ? `. Now ${m.now}` : ''}` }));
+    if (m.id) el.title = m.id;
     el.setAttribute('role', 'option');
     el.setAttribute('aria-selected', on);
     return el;
@@ -209,9 +210,12 @@ const drawMenu = () => {
 };
 const loadModels = async () => {
   const agent = chat.agent;
-  if (lists[agent]?.length > 1) return;
-  lists[agent] = models(agent, await invoke('agent_models', { agent }).catch(() => ''));
+  if (lists[agent]) return;
+  $('models').ariaBusy = 'true';
+  const raw = await invoke('agent_models', { agent }).catch(() => '');
+  if (raw) lists[agent] = models(agent, raw); // else asked again next time
   if (agent !== chat.agent) return;
+  $('models').ariaBusy = 'false';
   label();
   if (!menu.hidden) { const inside = ['agents', 'models'].find(id => $(id).contains(document.activeElement)); drawMenu(); if (inside) $(inside).querySelector('[tabindex="0"]').focus(); }
 };

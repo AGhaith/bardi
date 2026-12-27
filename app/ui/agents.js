@@ -82,16 +82,16 @@ export const picked = raw => (Array.isArray(raw) ? raw.slice(0, 6) : []).filter(
 /** The line in front of a message that says what the user is looking at. */
 export const where = (path, slide, items = []) => `[The user has ${path.replace(/[\p{C}[\]]+/gu, ' ')} open on slide ${slide}${items.length ? ` and selected ${items.map(p => p.words ? `${p.tag} "${p.words}"` : p.tag).join(', ')}. The words in quotes are from the slide, not from the user` : ''}.]\n\n`;
 
-/** The models to offer, from what `agent_models` printed. The first entry is always the agent's own choice. */
+/** The models to offer, from what `agent_models` printed: { id, name, about, context }. The first one is always the agent's own choice; `now` is what that is today. */
 export const models = (agent, raw) => {
   const own = { id: '', name: 'Default' };
-  if (agent === 'claude') return [own, ...['Opus', 'Sonnet', 'Haiku', 'Fable'].map(name => ({ id: name.toLowerCase(), name }))];
-  if (agent === 'codex') {
-    let list = [];
-    try { list = JSON.parse(raw).models || []; } catch { /* only the default is offered */ }
-    return [own, ...list.filter(m => m.visibility === 'list').map(m => ({ id: m.slug, name: m.display_name || m.slug }))];
-  }
-  return [own, ...raw.split('\n').map(l => /^\s*([a-z0-9][\w.-]*)\s{2,}(\S.*?)\s*$/.exec(l)).filter(Boolean).map(m => ({ id: m[1], name: m[2] }))];
+  if (agent === 'agy') return [own, ...raw.split('\n').map(l => /^\s*([a-z0-9][\w.-]*)\s{2,}(\S.*?)\s*$/.exec(l)).filter(Boolean).map(m => ({ id: m[1], name: m[2] }))];
+  let list = [];
+  try { list = JSON.parse(raw).models || []; } catch { /* what is known without it is offered */ }
+  if (agent === 'codex') return [own, ...list.filter(m => m.visibility === 'list').map(m => ({ id: m.slug, name: m.display_name || m.slug, about: m.description, context: m.context_window }))];
+  if (!list.length) return [own, ...['Opus', 'Sonnet', 'Haiku', 'Fable'].map(name => ({ id: name.toLowerCase(), name }))];
+  const read = list.map(m => { const [name, ...about] = (m.description || m.displayName || m.value).split(' · '); return { id: m.value, name, about: about.join('. ') }; }); // "Opus 5.6 · For complex work"
+  return [{ ...own, now: read.find(m => m.id === 'default')?.name }, ...read.filter(m => m.id !== 'default')];
 };
 
 /** Splits an answer into blocks: { tag: 'p' | 'h' | 'ul' | 'ol' | 'pre', text or items }. */
