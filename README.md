@@ -69,6 +69,7 @@ A deck opens in edit mode. Click to select, drag to move, double-click to change
 | `I` | Pen (ink), while presenting. `Ctrl`/`Cmd` + `Z` takes back the last stroke. Drawings clear when the slide changes |
 | `B` or `.` | Black screen, while presenting. The same key or the next slide brings the deck back |
 | `Esc` | Put the laser, spotlight or pen away, then leave full screen |
+| `N` | Add a slide after this one |
 | `T` | Add a text box |
 | `A` | Replay the slide's animations |
 | `Ctrl+C` `Ctrl+X` `Ctrl+V` | Copy, cut and paste text, also between slides and decks or from another app |

@@ -151,6 +151,7 @@
     check: '<path d="M20 6 9 17l-5-5"/>',
     warn: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
     play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"/>',
+    add: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 9v6M9 12h6"/>',
     slides: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     export: '<path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/>',
     screens: '<rect x="2" y="3" width="14" height="10" rx="2"/><path d="M20 8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-2M6 17h2"/>',
@@ -192,6 +193,7 @@
       <button class="kit-row" data-act="redo">${icon(I.redo)}<span>Redo</span></button>
     </div>
     <h4>Insert</h4>
+    <button class="kit-row" data-act="add">${icon(I.add)}<span>New slide</span>${key('N')}</button>
     <button class="kit-row" data-act="text">${icon(I.text)}<span>Text box</span>${key('T')}</button>
     <h4>Selection</h4>
     <p class="kit-sel-info">Nothing selected</p>
@@ -760,7 +762,7 @@
     if (mode !== 'edit') return;
     const keep = strip.scrollLeft;
     fill(strip, true);
-    strip.scrollLeft = keep;
+    if (strip.scrollLeft !== keep) strip.scrollLeft = keep; // setting it at all would stop a scroll on its way
   };
   // rebuild whatever slide lists are showing
   function build() {
@@ -826,6 +828,18 @@
   const dupSlide = (k, root) => {
     keepActive(() => { const c = clean(slidesNow()[k].cloneNode(true)); slidesNow()[k].after(c); mark(); });
     focusTile(k + 1, root);
+  };
+  const addSlide = () => {
+    stopTyping();
+    const k = cur() + 1, s = document.createElement('section');
+    s.className = 'slide';
+    s.setAttribute('aria-label', `Slide ${k + 1}: New slide`);
+    s.innerHTML = '\n  <div class="wrap">\n    <h2 data-a>New slide</h2>\n    <p class="lead" data-a style="--i:2">Write what it is about.</p>\n  </div>\n';
+    keepActive(() => { slidesNow()[cur()].after(s); mark(); });
+    go(k);
+    const title = s.querySelector('h2');
+    select([title]);
+    startTyping(title, true);
   };
   const delSlide = (k, root) => {
     if (slidesNow().length === 1) return toast('A deck needs at least one slide');
@@ -946,6 +960,7 @@
     else if (e.key === 'Escape' && sel.size) select([]);
     else if (key === 'o') openOverview();
     else if (edit && key === 't') addText();
+    else if (edit && key === 'n' && !mod && !e.altKey) addSlide();
     else if (edit && key === 'a') play();
     else if (key === 'd' && !mod) toggleTheme();
     else if (key === 'm') location.href = '../index.html';
@@ -969,6 +984,7 @@
     else if (a === 'undo') undo();
     else if (a === 'redo') redo();
     else if (a === 'text') { closeOverview(); addText(); }
+    else if (a === 'add') { closeOverview(); addSlide(); }
     else if (a === 'dup') duplicate();
     else if (a === 'delete') remove();
     else if (a === 'save') save();

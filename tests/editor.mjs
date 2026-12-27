@@ -142,6 +142,17 @@ try {
     await page.keyboard.press(key + '+z');
   }
 
+  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?n#11`);
+  await page.locator('.kit-strip .kit-tile').first().waitFor();
+  const count = await page.locator('.slide').count();
+  await page.keyboard.press('End');
+  await page.keyboard.press('n');
+  await page.keyboard.type('Next year');
+  assert.equal(await page.locator('.slide').count(), count + 1, 'N adds one slide, and is a letter while typing');
+  assert.equal(await page.locator('.slide').last().locator('h2').innerText(), 'Next year', 'typing replaces its heading');
+  await page.waitForTimeout(1200);
+  assert.ok(await page.evaluate(() => { const t = document.querySelector('.kit-strip .is-current').getBoundingClientRect(), s = document.querySelector('.kit-strip').getBoundingClientRect(); return t.left >= s.left && t.right <= s.right + 1; }), 'its thumbnail is in view');
+
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
 } finally {
