@@ -1,7 +1,7 @@
 //! Chat runs the user's own Claude Code, Codex or Antigravity CLI, unmodified and signed in by them.
 //! Bardi never sees their credentials.
 use crate::{library, Library};
-use std::{env, io::{BufRead, BufReader, Read, Write}, path::PathBuf, process::{Child, Command, Stdio}, sync::Mutex};
+use std::{env, io::{BufRead, BufReader, Read, Write}, path::{Path, PathBuf}, process::{Child, Command, Stdio}, sync::Mutex};
 use tauri::{ipc::Channel, Manager, State};
 
 /// Who Bardi is, how to work, what is not appropriate and what to leave alone. The limits are also enforced: `chat` puts the app's own files back.
@@ -15,9 +15,43 @@ fn find(name: &str) -> Option<PathBuf> {
     let home = PathBuf::from(env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?);
     let names = if cfg!(windows) { vec![format!("{name}.exe"), format!("{name}.cmd")] } else { vec![name.to_string()] };
     let mut dirs: Vec<PathBuf> = env::var_os("PATH").map(|p| env::split_paths(&p).collect()).unwrap_or_default();
-    dirs.extend([home.join(".local/bin"), home.join(".claude/local"), home.join(".npm-global/bin"), "/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
+    #[cfg(windows)]
+    dirs.extend(path_now());
+    dirs.extend([".local/bin", ".claude/local", ".npm-global/bin", ".volta/bin", ".bun/bin", ".asdf/shims", ".local/share/mise/shims", "Library/pnpm", ".local/share/pnpm"].map(|d| home.join(d)));
+    dirs.extend(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
+    dirs.extend(versions(&home));
     dirs.extend(env::var_os("APPDATA").map(|p| PathBuf::from(p).join("npm")));
     dirs.iter().flat_map(|d| names.iter().map(move |n| d.join(n))).find(|p| p.is_file())
+}
+
+/// nvm and fnm keep one folder of programs for each version of Node. The newest one first.
+fn versions(home: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for (all, bin) in [(".nvm/versions/node", "bin"), (".local/share/fnm/node-versions", "installation/bin"), ("Library/Application Support/fnm/node-versions", "installation/bin")] {
+        found.extend(std::fs::read_dir(home.join(all)).into_iter().flatten().flatten().map(|d| {
+            let number: Vec<u32> = d.file_name().to_string_lossy().trim_start_matches('v').split('.').filter_map(|n| n.parse().ok()).collect();
+            (number, d.path().join(bin))
+        }));
+    }
+    found.sort();
+    found.into_iter().rev().map(|(_, dir)| dir).collect()
+}
+
+/// The PATH as it is now. An installer changes it in the registry, and a program that is already running keeps the old one.
+#[cfg(windows)]
+fn path_now() -> Vec<PathBuf> {
+    use std::os::windows::process::CommandExt;
+    ["HKCU\\Environment", "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment"].iter().flat_map(|key| {
+        let out = Command::new("reg").args(["query", key, "/v", "Path"]).creation_flags(0x0800_0000).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+        env::split_paths(&registry_path(&out, |name| env::var(name).ok())).collect::<Vec<_>>()
+    }).collect()
+}
+
+/// The value in what `reg query` prints, with every %NAME% filled in.
+#[cfg(any(windows, test))]
+fn registry_path(out: &str, var: impl Fn(&str) -> Option<String>) -> String {
+    let Some(value) = out.lines().find_map(|l| l.split_once("REG_EXPAND_SZ").or_else(|| l.split_once("REG_SZ"))).map(|(_, v)| v.trim()) else { return String::new() };
+    value.split('%').enumerate().map(|(k, part)| if k % 2 == 0 { part.into() } else { var(part).unwrap_or_else(|| format!("%{part}%")) }).collect()
 }
 
 fn command(agent: &str, library: &Library) -> Result<Command, String> {
@@ -193,6 +227,28 @@ mod tests {
             run(shell("sleep 20 & wait"), "", &running, |_| {}).unwrap(); // the sleep holds stdout open until it is killed
         });
         assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn node_versions_newest_first() {
+        let home = env::temp_dir().join(format!("bardi-node-{}", std::process::id()));
+        for v in ["v9.1.0", "v22.3.0", "v22.12.1"] { std::fs::create_dir_all(home.join(".nvm/versions/node").join(v).join("bin")).unwrap(); }
+        let found = versions(&home);
+        std::fs::remove_dir_all(&home).unwrap();
+        assert_eq!(found, ["v22.12.1", "v22.3.0", "v9.1.0"].map(|v| home.join(".nvm/versions/node").join(v).join("bin")));
+    }
+
+    #[test]
+    fn the_registry_path_is_filled_in() {
+        let var = |n: &str| (n == "USERPROFILE").then(|| "C:\\Users\\Ann".to_string());
+        assert_eq!(registry_path("\r\nHKEY_CURRENT_USER\\Environment\r\n    Path    REG_EXPAND_SZ    %USERPROFILE%\\bin;C:\\My Tools;%NO%\\x\r\n\r\n", var), "C:\\Users\\Ann\\bin;C:\\My Tools;%NO%\\x");
+        assert_eq!(registry_path("ERROR: not found", var), "");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_tells_the_path() {
+        assert!(path_now().iter().any(|d| d.is_dir()));
     }
 
     #[test]

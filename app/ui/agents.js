@@ -11,6 +11,9 @@ export const AGENTS = {
   agy: { name: 'Antigravity', maker: 'Google', app: 'Antigravity CLI', plan: 'Google account', get: 'antigravity.google' },
 };
 
+/** For someone who installed something and still sees the agent as missing. */
+export const STILL = 'Still not found? The Claude, ChatGPT or Antigravity desktop app is not enough: the chat needs the command line tool, which is a download of its own.';
+
 const decksIn = value => [...new Set([...JSON.stringify(value ?? '').matchAll(/decks(?:\/|\\+)([^\\/"'<>|:*?]+?\.html)/g)].map(m => `decks/${m[1]}`))];
 const doing = (name, value) => {
   const file = decksIn(value)[0]?.slice(6);
