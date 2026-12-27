@@ -37,10 +37,12 @@ addEventListener('message', e => {
   if (e.data?.picked) { at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); return about(); }
   if (typeof e.data?.bardi !== 'string') return;
   const url = new URL(e.data.bardi, origin);
+  const was = at.path.startsWith('/decks/');
   at = { path: decodeURIComponent(url.pathname).replace(/^\/index\.html$/, '/'), slide: parseInt(url.hash.slice(1), 10) || 1, picked: at.path === decodeURIComponent(url.pathname) ? at.picked : [] };
   const inDeck = at.path.startsWith('/decks/');
   title = inDeck ? e.data.title : 'Your decks';
   $('about').hidden = !inDeck;
+  if (was !== inDeck && log.querySelector('.hello')) hello();
   head();
   if (showing === 'share') { if (inDeck) share.show(at.path.slice(1)); else show('share'); }
   about();
@@ -173,12 +175,16 @@ const draw = () => {
   if (chat.turns.length) {
     log.replaceChildren(...chat.turns.map(turn => { if (turn.who === 'you') return you(turn); const el = answer(turn); finish(el, turn); return el; }));
     log.scrollTop = log.scrollHeight;
-  } else log.replaceChildren(make('div', { className: 'hello' },
-    make('h2', { textContent: 'What should your next deck be about?' }),
-    make('p', { textContent: 'Describe it, or open a deck and ask for a change. You see every edit as it happens.' }),
-    ...['Make a 10-slide deck about how coffee is made, for people who have only had instant', 'Make the opening slide fill the whole screen'].map(t =>
-      make('button', { textContent: t, onclick: () => { text.value = t; grow(); text.focus(); } }))));
+  } else hello();
 };
+// an empty chat asks about what is open: all decks, or one
+function hello() {
+  const [ask, how, ...ideas] = at.path.startsWith('/decks/')
+    ? ['What should this deck say?', 'Ask for slides, other words or another look. You see every edit as it happens.', 'Add a slide that compares two things side by side', 'Make the opening slide fill the whole screen']
+    : ['What should your next deck be about?', 'Describe it, or open a deck and ask for a change. You see every edit as it happens.', 'Make a 10-slide deck about how coffee is made, for people who have only had instant', 'Make a 5-slide deck that explains gravity to children'];
+  log.replaceChildren(make('div', { className: 'hello' }, make('h2', { textContent: ask }), make('p', { textContent: how }),
+    ...ideas.map(t => make('button', { textContent: t, onclick: () => { text.value = t; grow(); text.focus(); } }))));
+}
 
 // ---------- which agent, which model ----------
 const menu = $('menu'), pick = $('pick'), lists = {}, states = {};
@@ -417,8 +423,8 @@ const online = [ // where a deck can still be after it is deleted here
   { stays: 'its share link keeps working', has: path => share.linked(path), end: path => share.unshare(path) },
   { stays: 'it stays in the deck store', has: path => store.offered(path), end: path => store.withdraw(path) },
 ];
-const manage = startManage({ make, invoke, play, openDeck, frame: deck, online, refresh: () => say('reload'), newPage: props => cover(props, undefined, newDeck), askChat: words => setTimeout(() => suggest(words, words.length, words.length)) });
-store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck,
+const manage = startManage({ make, invoke, play, openDeck, frame: deck, online, refresh: () => say('reload'), newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => suggest(words, words.length, words.length) });
+store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, own: () => $('home').click(),
   reference: path => {
     openDeck(path);
     suggest(`Make a new deck about YOUR TOPIC. Use ${path} as the reference for its look and animation, and leave that file as it is.`, 22, 32);

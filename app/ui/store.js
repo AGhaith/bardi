@@ -7,7 +7,7 @@ import { listMissing } from './sync.js';
 const LIST = 'decks/list.js', text = new TextDecoder(), COVER = `<script>if(location.hash==='#cover')document.documentElement.classList.add('kit-embed')</script>`;
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export function startStore({ account, make, root, dot, copy, invoke, play, opened, reference }) {
+export function startStore({ account, make, root, dot, copy, invoke, play, opened, reference, own }) {
   const desert = sand(root.previousElementSibling, root);
   let decks = null, mine = null, owner = null, failed = '', chosen = null, find = '', busy = '';
   const p = (textContent, className = '') => make('p', { textContent, className });
@@ -157,7 +157,8 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   const fill = () => {
     const simple = s => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(); // as in the deck menu (index.html)
     const words = simple(find).split(/\s+/).filter(Boolean), shown = decks.filter(d => words.every(w => simple(`${d.title} ${d.about} ${d.author}`).includes(w)));
-    grid.replaceChildren(...(shown.length ? shown.map((d, k) => { const el = card(d); el.style.setProperty('--k', Math.min(k, 12)); return el; }) : [make('li', { className: 'none' }, p(decks.length ? `No deck matches “${find}”.` : 'No decks yet. Open one of yours, press Share, and put it in the store.'))]));
+    grid.replaceChildren(...(shown.length ? shown.map((d, k) => { const el = card(d); el.style.setProperty('--k', Math.min(k, 12)); return el; }) : [decks.length ? make('li', { className: 'none' }, p(`No deck matches “${find}”.`)) : make('li', { className: 'none first' },
+      make('h2', { textContent: 'Be the first' }), p('Open one of your decks, press Share, and put it in the store for others to use.'), make('button', { className: 'main', textContent: 'Choose a deck', onclick: () => { play('tap'); own(); } }))]));
   };
   function draw() {
     if (root.hidden) return;

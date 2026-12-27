@@ -47,10 +47,10 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
 
   // ---------- what can be done ----------
   const create = () => newPage({
-    create: async (title, look) => {
+    create: async (title, look, alone) => {
       const path = freeName(title, await taken());
-      await write(path, bytes(starter(title, look)));
-      await list(now => putFirst(now, { path, title, slides: STARTER_SLIDES, date: today() }));
+      await write(path, bytes(starter(title, look, alone)));
+      await list(now => putFirst(now, { path, title, slides: alone ? 1 : STARTER_SLIDES, date: today() }));
       const there = new Promise(done => { frame.addEventListener('load', done, { once: true }); setTimeout(done, 4000); });
       openDeck(path);
       return { there };

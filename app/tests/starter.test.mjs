@@ -9,6 +9,10 @@ assert.match(dressed, /<html lang="en" data-look="glacier">/);
 assert.match(starter('كيف تُصنع القهوة', 'fig'), /<html lang="ar" dir="rtl" data-look="fig">/);
 assert.equal(plain.match(/<section class="slide/g).length, STARTER_SLIDES);
 
+const first = starter('Rain', 'fig', true); // for the chat to go on from
+assert.equal(first.match(/<section class="slide/g).length, 1);
+assert.ok(first.includes('<h1 data-a>Rain</h1>\n  </div>\n</section>') && first.includes('<span id="tot">01<') && first.includes('data-look="fig"') && first.trimEnd().endsWith('</html>'));
+
 // the page that asks for a look offers the ones the editor has, in the same colours
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 const [page, kit, css, theme] = await Promise.all(['../ui/newdeck.js', '../../engine/kit.js', '../ui/app.css', '../../engine/theme.css'].map(read));

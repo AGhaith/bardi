@@ -3,9 +3,9 @@ import { desert } from './desert.js';
 import { LAND, size, RTL } from './starter.js';
 
 const LOOKS = [['', 'Papyrus'], ['broadsheet', 'Broadsheet'], ['blueprint', 'Blueprint'], ['glacier', 'Glacier'], ['fig', 'Fig']]; // as in engine/kit.js
-const WAYS = [['hand', 'Fill it in yourself', 'You get five slides that already move. Replace the words.'], ['chat', 'Let the chat write it', 'Your title goes to the chat. You can add more before you send it.']];
+const WAYS = [['hand', 'Fill it in yourself', 'You get five slides that already move. Replace the words.'], ['chat', 'Let the chat write it', 'You get the first slide, with the chat open next to it.']];
 
-/** `create` makes the deck and opens it behind this page; `chat` hands over to the assistant. */
+/** `create` makes the deck and opens it behind this page; `chat` opens the chat with a message to send. */
 export function newDeck({ make, play, shown, done, create, chat }) {
   const art = make('div', { className: 'pile', ariaHidden: 'true' }), name = make('b'), words = make('p', { className: 'bubble' });
   for (let k = 4; k >= 0; k--) {
@@ -19,7 +19,7 @@ export function newDeck({ make, play, shown, done, create, chat }) {
   root.classList.add('new-deck');
   let title = '', look = '', way = 'hand', at = 0, busy = false;
 
-  const message = () => `Make a deck about ${title}${look && `. Use the ${look} look`}`;
+  const message = () => `Write the rest of this deck about ${title}`;
   const picture = () => {
     name.textContent = title || 'Your title';
     name.classList.toggle('blank', !title);
@@ -46,28 +46,28 @@ export function newDeck({ make, play, shown, done, create, chat }) {
     wrong.setAttribute('role', 'alert');
     dots.setAttribute('role', 'img');
     dots.setAttribute('aria-label', `Step ${step + 1} of 3`);
-    const yes = make('button', { className: 'main', textContent: step < 2 ? 'Next' : way === 'chat' ? 'Open the chat' : 'Create deck' });
+    const yes = make('button', { className: 'main', textContent: step < 2 ? 'Next' : 'Create deck' });
     let ask, field;
     if (step === 0) {
       field = make('input', { value: title, maxLength: 120, autocomplete: 'off', placeholder: 'How coffee is made', oninput: () => { title = field.value.trim(); wrong.textContent = ''; picture(); } });
       ask = make('label', { className: 'title' }, 'Title', field);
     }
     if (step === 1) ask = options(LOOKS, look, v => { look = v; }, ([v, label]) => { const dot = make('i'); dot.dataset.wear = v; return [dot, make('span', { textContent: label })]; }, 'looks');
-    if (step === 2) ask = options(WAYS, way, v => { way = v; yes.textContent = v === 'chat' ? 'Open the chat' : 'Create deck'; }, ([, label, about]) => [make('span', {}, make('b', { textContent: label }), make('small', { textContent: about }))], 'ways');
+    if (step === 2) ask = options(WAYS, way, v => { way = v; }, ([, label, about]) => [make('span', {}, make('b', { textContent: label }), make('small', { textContent: about }))], 'ways');
     const next = async e => {
       e.preventDefault();
       if (busy) return;
       if (step === 0 && !title) { wrong.textContent = 'Type a title first.'; play('fail'); return field.focus(); }
       if (step < 2) return go(step + 1);
-      if (way === 'chat') { leave(); return chat(message()); }
       busy = true;
       form.inert = true;
       try {
-        const { there } = await create(title, look); // the file is written; from here on nothing can go wrong
+        const { there } = await create(title, look, way === 'chat'); // the file is written; from here on nothing can go wrong
         play('done');
         paint('made', false, h('Here is your deck')); // the night ends and the sun comes up
         root.classList.add('made');
         await Promise.all([there, new Promise(done => setTimeout(done, still ? 0 : 1500))]);
+        if (way === 'chat') chat(message()); // under the page, so the circle closes on the deck with the chat next to it
         leave();
       } catch (why) {
         busy = false;
@@ -77,7 +77,7 @@ export function newDeck({ make, play, shown, done, create, chat }) {
         play('fail');
       }
     };
-    const form = make('form', { onsubmit: next }, ask, wrong, make('div', { className: 'row' }, yes, step ? button('Back', () => go(step - 1)) : button('Cancel', () => { play('tap'); leave(); }), dots));
+    const form = make('form', { onsubmit: next }, ask, ...(step === 1 ? [p('You can change it later, or ask the chat for a look of your own.', 'note')] : []), wrong, make('div', { className: 'row' }, yes, step ? button('Back', () => go(step - 1)) : button('Cancel', () => { play('tap'); leave(); }), dots));
     form.querySelectorAll('.row button:not(.main)').forEach(b => { b.type = 'button'; });
     paint(['title', 'look', 'way'][step], true, h(['What is your deck about?', 'Pick a look', 'Who writes it?'][step]), form);
     (field || form.querySelector('input:checked')).focus({ preventScroll: true });
