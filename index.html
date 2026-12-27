@@ -66,11 +66,12 @@
   .new:hover { background: #f3d08f; }
   .new:active { transform: scale(.97); }
   .grid li { position: relative; }
-  .more { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); cursor: pointer; opacity: 0; transition: opacity .15s, border-color .15s; }
+  .more { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); cursor: pointer; opacity: 0; transform: translateY(-4px) scale(.86); transition: opacity .22s ease-out, transform .28s cubic-bezier(.2, 1.1, .3, 1), border-color .15s; }
   .more svg { width: 18px; height: 18px; fill: currentColor; }
   .more:hover { border-color: var(--accent); }
-  .grid li:is(:hover, :focus-within) .more { opacity: 1; }
-  @media (hover: none) { .more { opacity: 1; } }
+  .grid li:is(:hover, :focus-within) .more { opacity: 1; transform: none; }
+  .grid li .more:active { transform: scale(.92); }
+  @media (hover: none) { .more { opacity: 1; transform: none; } }
   .keys { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 22px; font: 400 .8rem "JetBrains Mono", monospace; color: var(--muted); }
   kbd { font: inherit; color: var(--accent); margin-right: 8px; }
 

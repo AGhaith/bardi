@@ -6,7 +6,7 @@ import { starter, STARTER_SLIDES } from './starter.js';
 
 const LIST = 'decks/list.js', EMPTY = '// Every deck in this folder. The menu (../index.html) reads this list; add an entry per new deck.\nwindow.DECKS = [\n];\n', DECK = /^decks\/[^/\\]+\.html$/;
 
-export function startManage({ make, invoke, play, openDeck, refresh, askChat, frame, online }) {
+export function startManage({ make, invoke, play, openDeck, refresh, askChat, newPage, frame, online }) {
   const text = new TextDecoder(), bytes = s => new TextEncoder().encode(s);
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, body) => invoke('write_file', body, { headers: { path: encodeURIComponent(path) } });
@@ -17,7 +17,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
 
   // ---------- a small window with a question ----------
   function ask({ title, words, field, yes, danger, other, act }) {
-    const box = make('dialog', { className: 'photo asking' }), wrong = make('p', { className: 'error' }), input = field && make('input', { value: field.value || '', required: true, maxLength: 120, autocomplete: 'off', placeholder: field.hint || '' });
+    const box = make('dialog', { className: 'photo asking' }), wrong = make('p', { className: 'error' }), input = field && make('input', { value: field.value, required: true, maxLength: 120, autocomplete: 'off' });
     let busy = false;
     wrong.setAttribute('role', 'alert');
     const work = async (does, sound) => {
@@ -46,14 +46,16 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
   }
 
   // ---------- what can be done ----------
-  const create = () => ask({ title: 'New deck', field: { label: 'Title', hint: 'How coffee is made' }, yes: 'Create deck', words: 'You get five simple slides to fill in. You can change everything on them.',
-    act: async title => {
+  const create = () => newPage({
+    create: async (title, look) => {
       const path = freeName(title, await taken());
-      await write(path, bytes(starter(title)));
+      await write(path, bytes(starter(title, look)));
       await list(now => putFirst(now, { path, title, slides: STARTER_SLIDES, date: today() }));
+      const there = new Promise(done => { frame.addEventListener('load', done, { once: true }); setTimeout(done, 4000); });
       openDeck(path);
+      return { there };
     },
-    other: { words: 'Let chat write it', act: async title => askChat(title) } });
+    chat: askChat });
 
   const rename = ({ file, title }) => ask({ title: 'Rename deck', field: { label: 'Title', value: title }, yes: 'Rename', act: async name => {
     if (name === title) return;
@@ -126,7 +128,15 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
 
   // ---------- the menu of one deck ----------
   let menu = null;
-  const shut = back => { if (!menu) return; menu.remove(); menu = null; if (back) frame.focus(); };
+  const shut = back => {
+    if (!menu) return;
+    const old = menu;
+    menu = null;
+    old.inert = true;
+    old.classList.add('away');
+    setTimeout(() => old.remove(), 180);
+    if (back) frame.focus();
+  };
   function open(deck, x, y) {
     shut();
     const item = (words, act, className) => { const b = button(words, async () => { shut(true); play('tap'); try { await act(deck); } catch (why) { play('fail'); toast(why?.message || String(why)); } }, className); b.setAttribute('role', 'menuitem'); return b; };
@@ -151,7 +161,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
     /** A message from the page with the decks. It can open a window or have a broken list repaired; what it says is checked against the list. */
     async heard({ manage, file, x, y }) {
       if (manage === 'good') return good();
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open], #welcome')) return;
       if (manage === 'repair') return repair().catch(why => { play('fail'); toast(why?.message || String(why)); });
       if (manage === 'new') return create();
       if (manage !== 'deck' || typeof file !== 'string' || !DECK.test(file)) return;
