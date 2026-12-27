@@ -1,6 +1,1 @@
-- The first version of the Bardi desktop app, for Macs with Apple silicon and for Windows.
-- Chat with Claude Code, Codex or Antigravity to make and change decks.
-- Edit every slide by hand, and present with notes, a timer, a pointer and a pen.
-- Share a deck with a link and a round code, or save it as a .bardi file.
-- Find decks other people made in the store, and offer your own.
-- Back up your decks if you want to.
+- The Google logo is now on every "Continue with Google" button.
