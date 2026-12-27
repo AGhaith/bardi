@@ -155,8 +155,9 @@ body:not(.typed, .busy) #send { background: var(--raised); color: var(--muted); 
 
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
-.code { animation: arrive .4s var(--ease); max-width: 300px; width: 100%; margin: 2px auto 4px; }
-.code svg { display: block; width: 100%; height: auto; stroke: none; } /* the icons' outline would make it unreadable */
+.code { animation: arrive .4s var(--ease); max-width: 340px; width: 100%; height: auto; padding: 0; margin: 2px auto 4px; border-radius: 50%; cursor: zoom-in; } .code:hover { background: none; }
+.code-large { margin: auto; width: min(88vw, 88vh); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 50%; background: none; overflow: hidden; outline: 0; cursor: zoom-out; animation: open .24s var(--ease); } .code-large::backdrop { background: rgb(10 10 9 / .82); animation: appear .24s; }
+:is(.code, .code-large) svg { display: block; width: 100%; height: auto; stroke: none; } /* the icons' outline would make it unreadable */
 #share > input { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: -.03em; text-overflow: ellipsis; flex-shrink: 0; }
 
 #update .body { display: grid; gap: 8px; } #update .main { min-height: 38px; }

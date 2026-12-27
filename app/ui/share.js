@@ -44,12 +44,18 @@ export function startShare({ account, make, root, copy, invoke, play, offer, fil
     note = `Saved in Downloads as ${saved}.`;
   });
   let note = '';
+  // across the window, so phones read it from a few steps away
+  const large = (svg, from) => {
+    const box = make('dialog', { className: 'code-large', innerHTML: svg, onclick: () => box.close(), onclose: () => { box.remove(); from.focus(); } });
+    box.setAttribute('aria-label', 'Code that opens the link. Press Escape to close');
+    document.body.append(box);
+    box.showModal();
+  };
 
   const linkCard = link => {
     const field = make('input', { value: link.url.replace('https://', ''), readOnly: true, ariaLabel: 'Link', onfocus: e => e.target.select() });
-    const svg = code(link.url.toUpperCase()), picture = make('div', { className: 'code', innerHTML: svg });
-    picture.setAttribute('role', 'img');
-    picture.setAttribute('aria-label', 'Code that opens the link');
+    const svg = code(link.url.toUpperCase()), picture = make('button', { className: 'code', innerHTML: svg, title: 'Show it large', onclick: () => { play('tap'); large(svg, picture); } });
+    picture.setAttribute('aria-label', 'Code that opens the link. Show it large');
     const copied = button('Copy link', async () => {
       try { await navigator.clipboard.writeText(link.url); } catch { field.value = link.url; field.select(); document.execCommand('copy'); }
       copied.textContent = 'Copied';
