@@ -164,6 +164,17 @@ try {
   assert.equal(await style(chart.locator('li').nth(2), '--v'), '6000', 'a typed number moves its bar');
   assert.equal(await style(chart, '--max'), '6000', 'and the longest bar sets the scale');
   await page.keyboard.press('Escape');
+  await page.keyboard.press('Delete');
+  assert.equal(await chart.locator('li').count(), 3, 'a deleted bar leaves no gap');
+  assert.equal(await style(chart, '--max'), '3.03', 'and the next longest sets the scale');
+
+  await title.click();
+  await page.locator('[data-color="accent"]').click();
+  assert.equal(await title.evaluate(e => e.style.color), 'var(--accent)', 'text takes a colour of the deck');
+  await page.keyboard.press('Control+b');
+  assert.equal(await title.evaluate(e => e.style.fontWeight), '400');
+  await page.keyboard.press('Control+b');
+  assert.equal(await title.evaluate(e => e.style.fontWeight), '', 'bold again is its own weight again');
 
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
