@@ -98,6 +98,7 @@ h1 { font-size: clamp(60px, 9vw, 152px); max-width: 5.6em; }
 
 .ask { display: grid; grid-template-columns: 5fr 7fr; gap: 48px clamp(32px, 6vw, 104px); } .ask h2 { font-size: clamp(38px, 4.4vw, 64px); }
 details { border-top: 1px solid var(--line); } summary { padding: 22px 0; font-size: 22px; font-weight: 620; letter-spacing: -.01em; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 24px; transition: color .2s; } summary::-webkit-details-marker { display: none; }
+section:focus, header:focus { outline: 0; }
 summary::after { content: '+'; color: var(--sand); font-weight: 400; font-size: 28px; line-height: 1; transition: transform .35s var(--ease); } details[open] summary::after { transform: rotate(45deg); } @media (hover: hover) { summary:hover { color: var(--sand); } }
 details p, details ul { color: var(--muted); padding-bottom: 24px; } details ul { padding-left: 1.1em; margin-top: -10px; max-width: 60ch; } details li + li { margin-top: 8px; } details b { color: var(--fg); font-weight: 600; }
 
@@ -122,12 +123,14 @@ footer { position: absolute; z-index: 1; inset: auto 0 0; background: linear-gra
   .show > div + div { grid-template-columns: clamp(116px, 28vw, 230px) 1fr; column-gap: 18px; align-content: center; } .show .code { grid-row: 1 / 3; margin: 0; } .show > div + div h3 { align-self: end; }
   .ask { gap: 22px; align-content: center; } .ask h2 { font-size: clamp(36px, 10.6vw, 64px); } summary { min-height: 54px; padding: 13px 0; font-size: 18px; align-items: center; line-height: 1.25; } details p, details ul { font-size: 16px; line-height: 1.45; padding-bottom: 16px; }
   .last { justify-content: flex-start; padding: max(96px, 13svh) 0 200px; } .last::after { height: 44svh; } .last > .wrap { width: 100%; } .last h2 { font-size: clamp(42px, 12.4vw, 72px); max-width: 8ch; } .last .soft { margin-top: 16px; } .last .row { margin-top: 24px; } .last .button { flex: 1 1 100%; }
+  .last:has(.steps:not([hidden])) { padding: 84px 0 100px; } .last:has(.steps:not([hidden])) .button { flex: 1 1 200px; } .last:has(.steps:not([hidden])) h2 { font-size: clamp(38px, 8vw, 60px); max-width: none; } .steps { margin-top: 24px; max-width: none; }
 }
 
-/* until the opening is ready: the stripes of the B fill up, one for every fifth that has loaded */
-.load { display: none; } .js .load { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; background: var(--bg); touch-action: none; transition: opacity .7s var(--ease), visibility .7s; animation: give-up 1ms 14s forwards; } html:not(.loading) .load { opacity: 0; visibility: hidden; pointer-events: none; } @keyframes give-up { to { visibility: hidden; } }
-.load svg { width: 92px; overflow: visible; transition: transform .7s var(--ease); } html:not(.loading) .load svg { transform: scale(1.12); }
-.load path { fill: #34342f; transition: fill .5s; } .load .full { fill: var(--sand); }
+/* until the opening is ready sand pours into the B. Then the logo parts along its stripes and pulls the curtain open with it */
+.load { display: none; } .js .load { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; overflow: clip; touch-action: none; animation: give-up 1ms 14s forwards; } html:not(.loading) .load { pointer-events: none; } @keyframes give-up { to { visibility: hidden; } }
+.load i { position: absolute; inset: calc(var(--n) * 20%) -2px auto; height: calc(20% + 1px); background: var(--bg); } .load canvas { position: absolute; top: 0; left: 50%; translate: -50%; mask-image: linear-gradient(transparent, #000 45%); }
+.load svg { position: relative; width: 108px; overflow: visible; } .load path { fill: #2b2b27; }
+.load.go path { fill: var(--sand); } .load.go canvas { display: none; }
 
 /* every section is one step and fits one screen; phones step with the browser's own snapping */
 @media (min-width: 821px) and (min-height: 600px) {
@@ -140,13 +143,16 @@ footer { position: absolute; z-index: 1; inset: auto 0 0; background: linear-gra
   .app { text-align: center; justify-items: center; } .app h2 { max-width: none; font-size: clamp(42px, 5.4vw, 80px); } .app .soft { max-width: 72ch; } .app figure { margin-top: 36px; width: min(100%, (100svh - 346px) * 1.672); }
   .shown h2 { font-size: clamp(42px, 5.4vw, 80px); } .show { margin-top: 36px; max-width: calc((100svh - 390px) * 2.45); } .code { max-width: 340px; }
   .ask { align-content: start !important; padding-top: max(120px, 17svh) !important; }
+  /* after the download the steps stand beside the heading, so the screen does not grow */
+  .last > .wrap:has(.steps:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 clamp(28px, 5vw, 80px); } .last > .wrap:has(.steps:not([hidden])) h2 { font-size: clamp(52px, min(7.4vw, 14svh), 120px); } .last > .wrap > :not(.steps, footer) { grid-column: 1; } .last .steps { grid-area: 1 / 2 / span 6; margin: 0; align-self: center; }
   .last > .wrap { width: 100%; } .last { padding-bottom: clamp(170px, 28svh, 320px); } .last h2 { font-size: clamp(52px, min(9vw, 14svh), 140px); } .last::after { height: min(36vw, 46svh); }
 }
 @media (pointer: coarse) and (prefers-reduced-motion: no-preference) { html { scroll-snap-type: y mandatory; } .open::before { content: ''; position: absolute; top: 0; height: 1px; width: 1px; } .open::before, .stop, main > section { scroll-snap-align: start; } }
 .stop { position: absolute; top: 100svh; height: 1px; width: 1px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .loading .load path:not(.full) { animation: wait 1.4s ease-in-out infinite alternate; } .loading .load path:nth-child(2n) { animation-delay: .25s; } @keyframes wait { to { fill: #4b4a42; } }
+  .load.go svg { animation: swell .42s var(--ease); } @keyframes swell { 40% { transform: scale(1.1); } }
+  .load.go :is(i, path) { --way: -1; animation: part .95s var(--both) calc(.24s + var(--n) * 45ms) forwards; } .load.go :is(i, path):nth-child(2n) { --way: 1; } @keyframes part { to { transform: translateX(calc(var(--way) * 101vw)); } } .load.go path { animation-name: part-logo; } @keyframes part-logo { to { transform: translateX(calc(var(--way) * 101vw * 405 / 108)); } }
   .loading :is(h1 .rise > i, .say > p, .say > .row) { animation-play-state: paused; }
   .rise { display: inline-block; overflow: clip; overflow-clip-margin: .06em; padding-bottom: .14em; margin-bottom: -.14em; vertical-align: bottom; } .rise > i { display: inline-block; font-style: normal; }
   h1 .rise > i { animation: rise .95s var(--ease) calc(var(--i) * 80ms + 60ms) backwards; } @keyframes rise { from { transform: translateY(105%); } }
@@ -154,7 +160,9 @@ footer { position: absolute; z-index: 1; inset: auto 0 0; background: linear-gra
   .js .in { opacity: 0; transform: translateY(22px); transition: opacity .5s, transform .75s var(--ease); transition-delay: calc(var(--i, 0) * 70ms); } .js .in.seen { opacity: 1; transform: none; }
   .js h2 .rise > i { transform: translateY(105%); transition: transform .8s var(--ease) calc(var(--i) * 45ms); } .js h2.seen .rise > i { transform: none; }
   .typing-now i { animation: show 1ms linear calc(var(--i) * 34ms) both; } @keyframes show { from { opacity: 0; } }
-  .steps { transition: opacity .4s, transform .6s var(--ease); } @starting-style { .steps { opacity: 0; transform: translateY(24px); } }
+  /* a jump to another part of the page: this screen lifts away and the next one rises, whatever lies between them */
+  nav { view-transition-name: bar; } ::view-transition { background: var(--bg); } ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
+  ::view-transition-old(root) { animation: lift .3s cubic-bezier(.4, 0, .8, .4) both; } ::view-transition-new(root) { animation: settle .8s var(--ease) .27s both; } @keyframes lift { to { opacity: 0; transform: translateY(calc(var(--to, 1) * -5vh)); } } @keyframes settle { from { opacity: 0; transform: translateY(calc(var(--to, 1) * 8vh)); } }
   .swap { animation: up .5s var(--ease); }
   details::details-content { height: 0; overflow: clip; transition: height .4s var(--ease), content-visibility .4s allow-discrete; } details[open]::details-content { height: auto; }
 
@@ -195,7 +203,7 @@ footer { position: absolute; z-index: 1; inset: auto 0 0; background: linear-gra
 <script>document.documentElement.classList.add('js', 'loading');</script>
 </head>
 <body>
-<div class="load" role="status" aria-label="Loading"><svg viewBox="316 272 405 480" aria-hidden="true"><path d="M316 670.4H710.4A145 145 0 0 1 580 752H316Z"/><path d="M316 570.8H424V652.4H316ZM616 570.8H720.4A145 145 0 0 1 717.7 652.4H616Z"/><path d="M316 471.2H630.8A145 145 0 0 1 714.5 552.8H316Z"/><path d="M316 371.6H424V453.2H316ZM582 371.6H683.9A104 104 0 0 1 649.7 453.2H582Z"/><path d="M316 272H580A104 104 0 0 1 681.6 353.6H316Z"/></svg></div>
+<div class="load" role="status" aria-label="Loading"><i style="--n:0"></i><i style="--n:1"></i><i style="--n:2"></i><i style="--n:3"></i><i style="--n:4"></i><svg viewBox="316 272 405 480" aria-hidden="true"><path style="--n:0" d="M316 272H580A104 104 0 0 1 681.6 353.6H316Z"/><path style="--n:1" d="M316 371.6H424V453.2H316ZM582 371.6H683.9A104 104 0 0 1 649.7 453.2H582Z"/><path style="--n:2" d="M316 471.2H630.8A145 145 0 0 1 714.5 552.8H316Z"/><path style="--n:3" d="M316 570.8H424V652.4H316ZM616 570.8H720.4A145 145 0 0 1 717.7 652.4H616Z"/><path style="--n:4" d="M316 670.4H710.4A145 145 0 0 1 580 752H316Z"/></svg></div>
 <nav aria-label="Main"><div class="wrap">
   <a href="#top" aria-label="Bardi, top of the page"><img src="media/bardi-on-dark.svg" alt="" width="750" height="241"></a>
   <a class="text extra" href="#questions">Questions</a>
@@ -309,12 +317,23 @@ const play = v => { if (!v.src) v.src = small && v.dataset.small || v.dataset.sr
 const run = v => { const on = ready && seen.has(v) && !paused && (!v.closest('.screen') || v.classList.contains('now')); if (on) play(v); else v.pause(); };
 const near = new IntersectionObserver(all => all.forEach(({ target: v, isIntersecting }) => { if (isIntersecting && v.dataset.poster) { near.unobserve(v); v.poster = v.dataset.poster; } }), { rootMargin: '60%' });
 const watch = new IntersectionObserver(all => all.forEach(({ target: v, isIntersecting }) => { seen[isIntersecting ? 'add' : 'delete'](v); run(v); }), { threshold: .25 });
-// the curtain goes up when the letters, the pictures and the clips of the opening are here. Nobody waits longer than ten seconds
-{ const root = document.documentElement, stripes = $$('.load path'), pause = ms => new Promise(done => setTimeout(done, ms)), picture = src => Object.assign(new Image(), { src }).decode().catch(() => {});
+// the curtain goes up when the letters, the pictures and the clips of the opening are here. Nobody waits much longer than ten seconds
+{ const root = document.documentElement, load = $('.load'), pause = ms => new Promise(done => setTimeout(done, ms)), picture = src => Object.assign(new Image(), { src }).decode().catch(() => {});
   const clip = v => new Promise(done => { v.oncanplaythrough = v.onerror = done; v.preload = 'auto'; if (!v.src) v.src = v.dataset.src; });
   const parts = [document.fonts.load('720 20px "Bricolage Grotesque"'), ...$$('.wall video').flatMap(v => [picture(v.dataset.poster || v.poster), phone || calm ? null : clip(v)]), ...$$('main img').map(i => { i.loading = 'eager'; return i.decode().catch(() => {}); })].filter(Boolean);
-  let here = 0; parts.forEach(p => p.catch(() => {}).then(() => { here++; stripes.forEach((s, i) => s.classList.toggle('full', here / parts.length >= (i + 1) / 5)); }));
-  Promise.all([pause(700), Promise.race([Promise.allSettled(parts), pause(10000)])]).then(() => { stripes.forEach(s => s.classList.add('full')); return pause(calm ? 0 : 350); }).then(() => { ready = true; root.classList.remove('loading'); $$('video').forEach(run); }); }
+  let here = 0; parts.forEach(p => p.catch(() => {}).then(() => { here++; }));
+  // the sand stands as high as the share that has loaded, and never rises faster than it can pour
+  const pour = new Promise(done => {
+    const k = 108 / 405, W = 200, H = load.clientHeight, sharp = Math.min(devicePixelRatio, 2), top = H / 2 - 64, low = top + 128, left = W / 2 - 54, c = Object.assign(document.createElement('canvas'), { width: W * sharp, height: H * sharp }), g = c.getContext('2d'); c.style.cssText = `width:${W}px;height:${H}px`; load.append(c);
+    const logo = new Path2D(); $$('.load path').forEach(p => logo.addPath(new Path2D(p.getAttribute('d')), new DOMMatrix([k, 0, 0, k, left - 316 * k, top - 272 * k])));
+    const grain = Object.assign(document.createElement('canvas'), { width: 96, height: 96 }), d = grain.getContext('2d'); d.fillStyle = '#ebbe70'; d.fillRect(0, 0, 96, 96); for (let i = 0; i < 900; i++) { d.fillStyle = ['#f7d999', '#d8a654', '#c8913f'][i % 3]; d.fillRect(Math.random() * 96, Math.random() * 96, 1, 1); } const sand = g.createPattern(grain, 'repeat');
+    let level = 0, last = performance.now(), grains = [], full = false; const began = last, line = (x, t) => low + 6 - level * 156 - 13 * Math.exp(-(((x - W / 2) / 26) ** 2)) * (1 - level * .6) + Math.sin(x * .11 + t * 2.4) * 1.3;
+    const frame = now => { const dt = Math.min(.04, (now - last) / 1000), t = now / 1000, goal = now - began > 10000 ? 1 : here / parts.length; last = now; level = Math.min(goal, level + dt * (calm ? 9 : .28 + .75 * (goal - level)));
+      g.setTransform(sharp, 0, 0, sharp, 0, 0); g.clearRect(0, 0, W, H); g.save(); g.clip(logo); g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 3) g.lineTo(x, line(x, t)); g.lineTo(W, H); g.fillStyle = sand; g.fill(); g.restore();
+      if (!calm) { for (let i = 0; i < 7 && level < .97; i++) grains.push({ x: W / 2 + (Math.random() + Math.random() - 1) * 7, y: -Math.random() * 14, vx: 0, vy: 320 + Math.random() * 90, r: .6 + Math.random() * .8, c: Math.random() < .3 ? '#f7d999' : '#ebbe70' });
+        grains = grains.filter(p => { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > line(p.x, t) && p.vy > 0) { if (p.hit || Math.random() < .72) return false; p.hit = true; p.vx = (Math.random() - .5) * 110; p.vy = -50 - Math.random() * 90; } g.fillStyle = p.c; g.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2 + (p.hit ? 0 : 3)); return true; }); }
+      if (level >= 1 && !full) { full = true; done(); } if (!load.classList.contains('go')) requestAnimationFrame(frame); }; requestAnimationFrame(frame); });
+  pour.then(async () => { if (calm) { ready = true; root.classList.remove('loading'); load.remove(); } else { load.classList.add('go'); await pause(520); root.classList.remove('loading'); await pause(500); ready = true; $$('video').forEach(run); await pause(700); load.remove(); } }); }
 $$('video').forEach(v => { if (v.dataset.poster) near.observe(v); watch.observe(v); });
 // clips that end on a finished picture play again when somebody points at them
 $$('.tile').forEach(t => t.onpointerenter = () => { const v = t.firstElementChild; if (v.ended && !paused) { v.currentTime = 0; v.play().catch(() => {}); } });
@@ -376,7 +395,11 @@ $('.address').onclick = async () => { const word = $('.address b'); try { await 
 
 // one click downloads the right file, and what to do next appears in its place
 const files = {}, steps = { mac: ['Open the file and <b>drag Bardi to Applications</b>.', 'Open Bardi. Your Mac shows a warning. <b>Close it.</b>', 'Open System Settings, then <b>Privacy &amp; Security</b>. Scroll down and choose <b>Open Anyway</b>.', 'Ask for your first slide: <b>Show me how tall towers get.</b>'], windows: ['Open the file.', 'If a blue window appears, choose <b>More info</b>, then <b>Run anyway</b>.', 'Ask for your first slide: <b>Show me how tall towers get.</b>'] };
-const next = kind => { if (!files[kind]) return; $('#steps ol').innerHTML = steps[kind].map(s => `<li>${s}</li>`).join(''); $('#again').href = files[kind]; $('#steps').hidden = false; setTimeout(() => { $('#steps').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); $('#steps h3').focus({ preventScroll: true }); }, 60); };
+const next = kind => { if (!files[kind]) return; $('#steps ol').innerHTML = steps[kind].map(s => `<li>${s}</li>`).join(''); $('#again').href = files[kind]; jump($('#download'), () => { $('#steps').hidden = false; }, $('#steps h3'), $('#steps')); };
+const jump = (part, change, focus = part, middle) => { const top = part.getBoundingClientRect().top, go = how => { change?.(); if (part.offsetHeight <= innerHeight + 2) middle = null; (middle || part).scrollIntoView({ behavior: how, block: middle ? 'center' : 'start' }); if (focus === part) part.tabIndex = -1; focus.focus({ preventScroll: true }); };
+  document.documentElement.style.setProperty('--to', Math.abs(top) < 5 ? 0 : Math.sign(top));
+  if (calm || !document.startViewTransition) go(calm ? 'instant' : 'smooth'); else document.startViewTransition(() => go('instant')).finished.catch(() => {}); };
+$$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const part = a.hash.length > 1 && $(a.hash); if (!part || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); history.pushState(null, '', a.hash); jump(part); }));
 $('#mac').onclick = () => next('mac'); $('#windows').onclick = () => next('windows');
 const mine = windows ? 'windows' : mac ? 'mac' : ''; $$('.get').forEach(a => { a.onclick = () => next(mine); if (!mine) a.href = '#download'; else a.closest('.say') && (a.textContent = `Download free for ${windows ? 'Windows' : 'Mac'}`); });
 if (!phone) fetch('https://api.github.com/repos/AGhaith/bardi/releases/latest').then(r => r.ok ? r.json() : null).then(r => { for (const [kind, end] of [['mac', '.dmg'], ['windows', '-setup.exe']]) { const f = r?.assets.find(a => a.name.endsWith(end)); if (!f) continue; files[kind] = f.browser_download_url; $('#' + kind).href = files[kind]; if (kind === mine) { $$('.get').forEach(a => a.href = files[kind]); $('#size').textContent = `The file is ${Math.ceil(f.size / 1e6)} MB. `; } } }).catch(() => {});
