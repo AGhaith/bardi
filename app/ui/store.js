@@ -112,10 +112,10 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     await load();
   });
   // the file may be gone from this computer, and with it the Share panel that can do this
-  const leaving = path => {
-    const box = make('div', { className: 'leave' }), first = make('button', { className: 'link', textContent: 'Take it out of the store', onclick: () => {
+  const leaving = (path, words = 'Take it out of the store', yes = 'Take it out', what = 'Nobody can find or download it after that. Copies people already have stay.') => {
+    const box = make('div', { className: 'leave' }), first = make('button', { className: 'link', textContent: words, onclick: () => {
       const no = button('Keep it', () => { box.replaceChildren(first); first.focus(); }, 'again');
-      box.replaceChildren(p('Nobody can find or download it after that. Copies people already have stay.'), make('div', { className: 'row' }, button('Take it out', act('Taking it out', async () => { await withdraw(path); chosen = null; await load(); }), 'again'), no));
+      box.replaceChildren(p(what), make('div', { className: 'row' }, button(yes, act('Taking it out', async () => { await withdraw(path); chosen = null; await load(); }), 'again'), no));
       no.focus();
     } });
     box.append(first);
@@ -144,6 +144,14 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
       ...(mine?.keeper && !busy ? [keeping(deck)] : [])];
   };
 
+  // Your decks that nobody can see yet. The Share panel says the same, but it needs the deck's file, which may be gone.
+  const unseen = () => {
+    const own = mine?.own.filter(d => !d.live && !mine.waiting.some(w => w.id === d.id)) || []; // the keeper's own are in the list to approve
+    return own.length ? [make('h3', { textContent: 'Yours, not in the store yet' }), busy ? p(busy, 'wait') : make('ul', { className: 'unseen' }, ...own.map(d => make('li', {},
+      make('div', {}, make('b', { textContent: d.title || d.path.slice(6, -5), dir: 'auto' }), p(d.declined ? `Not accepted: ${d.declined}` : 'Waiting for approval')),
+      leaving(d.path, d.declined ? 'Take it off this list' : 'Withdraw it', d.declined ? 'Take it off' : 'Withdraw', 'To offer it again, open the deck and press Share.'))))] : [];
+  };
+
   // ---------- all decks ----------
   const grid = make('ul', { className: 'grid' });
   const fill = () => {
@@ -165,7 +173,8 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     if (decks.length) head.append(search);
     grid.classList.add('fresh');
     fill();
-    root.replaceChildren(head, ...(mine?.waiting.length ? [make('h3', { textContent: 'Waiting for your approval' }), make('ul', { className: 'grid' }, ...mine.waiting.map(card)), make('h3', { textContent: 'In the store' })] : []), grid);
+    const above = [...(mine?.waiting.length ? [make('h3', { textContent: 'Waiting for your approval' }), make('ul', { className: 'grid' }, ...mine.waiting.map(card))] : []), ...unseen()];
+    root.replaceChildren(head, ...above, ...(above.length ? [make('h3', { textContent: 'In the store' })] : []), grid);
   }
 
   // ---------- offering a deck, shown at the end of the Share panel ----------
