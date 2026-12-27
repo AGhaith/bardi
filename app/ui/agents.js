@@ -1,7 +1,7 @@
 // What the three agents print, turned into the few events the chat needs. No page or app code here: agents.test.mjs runs it in node.
 //   { session }          the id to continue this chat with
 //   { text, key, full }  part of an answer; `full` replaces what `key` had so far
-//   { doing }            what to show while waiting
+//   { doing, on }        what it does now: in words, and as { kind, file, text, line }. `text` is what an edit replaces, `line` where reading starts
 //   { used: [paths] }    a step that names these decks started or finished; one that is stopped never finishes
 //   { failed }           why it stopped
 
@@ -15,12 +15,16 @@ export const AGENTS = {
 export const STILL = 'Still not found? The Claude, ChatGPT or Antigravity desktop app is not enough: the chat needs the command line tool, which is a download of its own.';
 
 const decksIn = value => [...new Set([...JSON.stringify(value ?? '').matchAll(/decks(?:\/|\\+)([^\\/"'<>|:*?]+?\.html)/g)].map(m => `decks/${m[1]}`))];
+// the first value under such a name, however deep: each agent words its steps differently
+const find = (value, key, type) => {
+  for (const [k, v] of Object.entries(value && typeof value === 'object' ? value : {})) { const got = key.test(k) && typeof v === type ? v : find(v, key, type); if (got) return got; }
+};
+const THINK = { doing: 'Thinking', on: { kind: 'think' } };
 const doing = (name, value) => {
-  const file = decksIn(value)[0]?.slice(6);
-  if (/edit|write|replace|create|file_change/i.test(name)) return `Changing ${file || 'files'}`;
-  if (/read|view/i.test(name)) return `Reading ${file || 'the guide'}`;
-  if (/command|bash/i.test(name)) return 'Running a command';
-  return 'Looking through the decks';
+  const file = decksIn(value)[0], step = (doing, kind, where) => ({ doing, on: { kind, ...(file && { file }), ...where } });
+  if (/edit|write|replace|create|file_change/i.test(name)) { const text = find(value, /^(old_?string|target_?content)$/i, 'string'); return step(`Changing ${file?.slice(6) || 'files'}`, 'change', text && { text }); }
+  if (/read|view/i.test(name)) { const line = find(value, /^(offset|start_?line)$/i, 'number'); return step(`Reading ${file?.slice(6) || 'the guide'}`, 'read', line && { line }); }
+  return step(/command|bash/i.test(name) ? 'Running a command' : 'Looking through the decks', 'other');
 };
 
 const claude = () => {
@@ -32,13 +36,13 @@ const claude = () => {
     if (e.type === 'system' && e.subtype === 'api_retry' && e.attempt > 1) out.push({ doing: `${e.error_status ? 'Claude is busy' : 'Claude cannot be reached'}. Trying again` }); // this goes on for minutes
     if (e.type === 'stream_event') {
       const { type, delta, content_block: start } = e.event;
-      if (type === 'message_start') out.push({ doing: 'Thinking' });
+      if (type === 'message_start') out.push(THINK);
       if (type === 'content_block_start' && start?.type === 'text') block++;
       if (type === 'content_block_delta' && delta?.type === 'text_delta') out.push({ text: delta.text, key: block });
     } else if (e.type === 'assistant') {
-      for (const part of e.message.content) if (part.type === 'tool_use') { open.set(part.id, decksIn(part.input)); out.push({ used: decksIn(part.input) }, { doing: doing(part.name, part.input) }); }
+      for (const part of e.message.content) if (part.type === 'tool_use') { open.set(part.id, decksIn(part.input)); out.push({ used: decksIn(part.input) }, doing(part.name, part.input)); }
     } else if (e.type === 'user' && Array.isArray(e.message?.content)) {
-      for (const part of e.message.content) if (open.has(part.tool_use_id)) out.push({ used: open.get(part.tool_use_id) }, { doing: 'Thinking' });
+      for (const part of e.message.content) if (open.has(part.tool_use_id)) out.push({ used: open.get(part.tool_use_id) }, THINK);
     } else if (e.type === 'result' && e.is_error) out.push({ failed: e.result || e.errors?.[0] || 'Claude could not finish.' });
     return out;
   };
@@ -50,8 +54,8 @@ const codex = () => e => {
   if (!e.item) return [];
   const { id, type, text } = e.item;
   if (type === 'agent_message') return text ? [{ text, key: id, full: true }] : [];
-  if (type === 'reasoning' || type === 'todo_list' || type === 'error') return [{ doing: 'Thinking' }];
-  return e.type === 'item.completed' ? [{ used: decksIn(e.item) }, { doing: 'Thinking' }] : [{ used: decksIn(e.item) }, { doing: doing(type, e.item) }];
+  if (type === 'reasoning' || type === 'todo_list' || type === 'error') return [THINK];
+  return e.type === 'item.completed' ? [{ used: decksIn(e.item) }, THINK] : [{ used: decksIn(e.item) }, doing(type, e.item)];
 };
 
 const agy = () => e => {
@@ -61,7 +65,7 @@ const agy = () => e => {
   if (!step) return [];
   if (step.step_type === 'agent_response') return step.text_delta ? [{ text: step.text_delta, key: step.step_index }] : [];
   if (step.step_type !== 'tool') return [];
-  return step.state === 'DONE' ? [{ used: decksIn(step.tool_info) }, { doing: 'Thinking' }] : [{ used: decksIn(step.tool_info) }, { doing: doing(step.tool_name || '', step.tool_info) }];
+  return step.state === 'DONE' ? [{ used: decksIn(step.tool_info) }, THINK] : [{ used: decksIn(step.tool_info) }, doing(step.tool_name || '', step.tool_info)];
 };
 
 export const reader = agent => {

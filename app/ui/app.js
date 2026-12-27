@@ -229,7 +229,8 @@ function offer() {
 }
 
 // ---------- all chats ----------
-let names = '';
+let names = ''; // decks/list.js as it was last read
+readList().then(list => { names ||= list; }, () => {});
 const chats = startList({ make, root: $('chats'), chats: () => kept, current: () => chat, answering: () => busy, deckName: path => path && (titleIn(names, path) || path.slice(6, -5)), open: own => openChat(own),
   rename: (own, title) => { own.title = title; remember(own); mark(); },
   remove: own => {
@@ -386,11 +387,12 @@ async function ask(message, given = []) {
   play('send');
   add(you({ text: message, given }));
   log.scrollTop = log.scrollHeight;
-  const el = answer(turn), body = el.querySelector('.body'), wait = waiting(make);
+  const el = answer(turn), body = el.querySelector('.body'), open = at.path.startsWith('/decks/') ? at.path.slice(1) : '', source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path })));
+  const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, slide: at.slide - 1 });
   el.append(wait.el);
   add(own.live = el);
   const parts = new Map(), named = new Set();
-  const version = await invoke('keep_version').catch(() => null), first = await stamps(), listed = await readList().catch(() => '');
+  const version = await invoke('keep_version').catch(() => null), first = await stamps(), listed = names = await readList().catch(() => '');
   let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
   const paint = () => { queued = false; const stay = here() && pinned(); write(body, turn.text = [...parts.values()].join('\n\n')); if (stay) log.scrollTop = log.scrollHeight; };
   // an agent names a deck when it reads one too, so only a changed file counts
@@ -400,7 +402,8 @@ async function ask(message, given = []) {
       if (!turn.files.includes(file)) turn.files.push(file);
       play('change', edits++);
       const files = own.turns.flatMap(t => t.given || []);
-      if (files.length) for (const [from, to] of used(files, new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path: file }))))) await invoke('place_attached', { from, to }).catch(() => {});
+      if (files.length) for (const [from, to] of used(files, await source(file))) await invoke('place_attached', { from, to }).catch(() => {});
+      wait.saved(file);
       if (at.path === '/' + file) say('reload'); // the change appears as soon as it is written
     }
     before = now;
@@ -409,7 +412,7 @@ async function ask(message, given = []) {
     for (const e of read(line)) {
       if (e.session) session = e.session;
       if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); wait.say('Writing'); if (!queued) { queued = true; requestAnimationFrame(paint); } }
-      if (e.doing) wait.say(e.doing);
+      if (e.doing) e.on ? wait.step(e.on, e.doing) : wait.say(e.doing);
       if (e.used?.length) { e.used.forEach(f => named.add(f)); compare(); }
       if (e.failed) turn.failed = e.failed;
     }
@@ -509,9 +512,11 @@ text.addEventListener('paste', e => {
   e.preventDefault();
   attach(files.map(f => /^image\.\w+$/.test(f.name) ? new File([f], f.name.replace('image', 'Pasted picture'), { type: f.type }) : f));
 });
-const over = on => document.body.classList.toggle('over', on), hasFiles = e => [...e.dataTransfer?.types || []].includes('Files');
+let left = 0;
+const over = on => { clearTimeout(left); document.body.classList.toggle('over', on); if (on) left = setTimeout(over, 600, false); }; // dragover comes again and again while a file is held here; nothing says for sure that it went into the deck's frame
+const hasFiles = e => [...e.dataTransfer?.types || []].includes('Files');
 addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); const here = $('chat').contains(e.target); e.dataTransfer.dropEffect = here ? 'copy' : 'none'; over(here); });
-addEventListener('dragleave', e => { if (!e.relatedTarget) over(false); });
+addEventListener('dragleave', e => { if (e.relatedTarget && !$('chat').contains(e.relatedTarget)) over(false); });
 addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); over(false); if ($('chat').contains(e.target)) { if (!$('chats').hidden) flip(false); attach([...e.dataTransfer.files]); } });
 
 const submit = async message => {

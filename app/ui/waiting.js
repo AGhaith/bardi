@@ -1,33 +1,83 @@
-// What a person sees while the assistant works: a small desert where something is always going on, what the assistant does right now, and a tip.
-// There is no clock on purpose: a counter only makes a wait feel longer. Only the scene in view moves (app.css, "the wait").
-import { CAT } from './welcome.js';
+// What a person sees while the assistant works: the slides of the deck it has in hand, with their own titles, and what it does to them. It reads
+// them, tries where things could go, writes on the one it is changing, and a slide is drawn again once it is saved. Everything shown comes from
+// the assistant's steps and the deck's file. Where neither says which slide, nothing claims to know.
+const plain = s => s.replace(/<[^>]*>/g, ' ').replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, n) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' })[n]).replace(/\s+/g, ' ').trim();
+/** The slides in a deck's file: { title, lines, picture, source, line }. `line` is where it starts. */
+export const slidesOf = html => [...html.matchAll(/<section\b([^>]*\bclass="[^"]*\bslide\b[^>]*)>([\s\S]*?)<\/section>/g)].map(m => {
+  const label = /aria-label="(?:Slide \d+: )?([^"]*)"/.exec(m[1])?.[1], body = m[2].replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '');
+  return { title: plain(label || /<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/.exec(body)?.[1] || ''), lines: Math.min(3, (body.match(/<(p|li)\b/g) || []).length), picture: /<(img|svg|video|canvas)\b/.test(body), source: m[0], line: html.slice(0, m.index).split('\n').length };
+});
+/** Which slide a step is about: the one with the words it replaces, or with the first line it reads. -1 if that cannot be told. */
+export const slideAt = (slides, { text, line } = {}) => {
+  if (text) { const found = slides.flatMap((s, k) => s.source.includes(text) ? [k] : []); return found.length === 1 ? found[0] : -1; }
+  return line ? slides.findLastIndex(s => s.line <= line) : -1;
+};
+/** The slides that are new or not as they were. One that only moved is neither. */
+export const changed = (old, now) => { const was = new Set(old.map(s => s.source)); return now.flatMap((s, k) => was.has(s.source) ? [] : [k]); };
 
-const walker = k => `<g class="walker" style="--k:${k}"><path class="leg" d="M-8 10v14"/><path class="leg two" d="M8 10v14"/><g class="card"><rect x="-19" y="-14" width="38" height="25" rx="4"/>${['<path d="M-12-6H4M-12 1h12"/>', '<path d="M-10 6v-6M-2 6v-13M6 6v-9"/>', '<circle cx="0" cy="-2" r="5.5"/>'][k]}</g></g>`;
-const SCENES = [
-  `<g class="hop"><g class="bounce"><circle class="ball" cx="0" cy="-9" r="9"/></g></g>`,
-  `<g transform="translate(160 50)"><rect class="sheet" x="-62" y="-36" width="124" height="72" rx="7"/><path class="title" d="M-48-20H8"/><g class="bars"><rect x="-48" y="-4" width="14" height="28"/><rect x="-27" y="-10" width="14" height="34"/><rect x="-6" y="4" width="14" height="20"/></g><circle class="spot" cx="36" cy="8" r="13"/></g>`,
-  `<g class="caravan">${[0, 1, 2].map(k => `<g transform="translate(${-k * 58} 0)">${walker(k)}</g>`).join('')}</g>`,
-  `<g transform="translate(72 -25) scale(.35)"><g class="cat">${CAT}</g><path class="purr" d="M206 246q-14-20 0-40M182 256q-20-30 0-60M484 236q14-20 0-40M508 246q20-30 0-60"/></g>`,
-];
-const TIPS = ['Point at something on a slide, then ask to change “this”.', 'Attach a picture, and ask for slides that look like it.', 'Undo changes, under each answer, brings the old slides back.', 'Press P to present and E to edit.', 'Click any text on a slide to write it yourself.',
-  'Attach an old PowerPoint, and ask for something better.', 'Say who will watch. The slides get better.', 'Press O to see all slides, then drag them into another order.', 'You can open another chat while this one works.', 'Not happy with a slide? Say what bothers you, in your own words.'];
-const LONGER = ['Thinking', 'Looking for the one idea that matters', 'Trying a stronger opening', 'Deciding what to leave out', 'Lining things up'];
+const PENCIL = '<svg class="pencil" viewBox="0 0 40 40"><path class="wood" d="M4 36l3-11 8 8z"/><path class="lead" d="M4 36l1.2-4.4 3.2 3.2z"/><path class="body" d="M7 25 27 5l8 8-20 20z"/><path class="end" d="M27 5l2.5-2.5a4 4 0 0 1 5.6 0l2.4 2.4a4 4 0 0 1 0 5.6L35 13z"/></svg>';
+const DRAFTS = [[[10, 12, 74, 14], [10, 34, 50, 38], [68, 34, 70, 38]], [[10, 12, 60, 60], [78, 16, 60, 14], [78, 38, 60, 30]], [[28, 14, 92, 18], [10, 42, 38, 30], [55, 42, 38, 30], [100, 42, 38, 30]]];
 
-/** Gives { el, say(words), end() }. `say` shows what the assistant is doing. */
-export function waiting(make) {
-  const stage = make('div', { className: 'stage-w', ariaHidden: 'true' }), now = make('span', { className: 'now-w', textContent: 'Thinking' }), tip = make('p', { className: 'tip', ariaHidden: 'true' });
-  stage.innerHTML = `<svg viewBox="0 0 320 104" preserveAspectRatio="xMidYMax slice"><circle class="moon" cx="272" cy="26" r="11"/><path class="dune far" d="M-200 80C-60 48 60 62 150 76S330 58 520 74V110H-200z"/>${SCENES.map(s => `<g class="act">${s}</g>`).join('')}<path class="dune" d="M-200 94C-40 82 90 90 190 87S380 92 520 84V110H-200z"/></svg>`;
-  const el = make('div', { className: 'wait busy-w' }, stage, make('div', { className: 'doing' }, make('i'), make('i'), make('i'), now), tip), acts = [...stage.querySelectorAll('.act')];
-  let turn = Math.floor(Math.random() * 60), thought = 0, words = 'Thinking';
-  const swap = (node, text) => { if (node.textContent === text) return; node.textContent = text; node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, easing: 'ease-out' }); };
-  const show = () => { acts.forEach((a, k) => a.classList.toggle('on', k === turn % acts.length)); swap(tip, TIPS[turn % TIPS.length]); turn++; };
-  show();
-  const clock = setInterval(() => { show(); if (words === 'Thinking') swap(now, LONGER[++thought % LONGER.length]); }, 7000);
+/** `load(path)` gives a deck's file, `name(path)` its title, `path` and `slide` are what is open. Gives { el, step, saved, say, end }. */
+export function waiting({ make, load, name, path = '', slide = 0 }) {
+  const track = make('div', { className: 'track' }), board = make('div', { className: 'board', ariaHidden: 'true' }, track);
+  const now = make('span', { textContent: 'Thinking' }), past = make('p', { className: 'past' }), el = make('div', { className: 'wait busy-w' }, board, make('div', { className: 'doing' }, now), past);
+  let slides = [], open = '', active = 0, over = false, queue = Promise.resolve();
+  const swap = (node, text) => { if (node.textContent === text) return; node.textContent = text; node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' }); };
+  const card = (s, k) => {
+    const c = make('div', { className: 'card-w' }, make('small', { textContent: s ? k + 1 : '' }), make('b', { textContent: s?.title || '' }));
+    const rest = make('div', { className: s?.picture ? 'rest pic' : 'rest' }, make('div', {}, ...Array.from({ length: s?.lines || 0 }, () => make('i'))));
+    if (s) c.append(rest);
+    return c;
+  };
+  const go = k => {
+    active = Math.max(0, Math.min(k, track.children.length - 1));
+    track.style.setProperty('--at', active);
+    [...track.children].forEach((c, n) => { c.classList.toggle('on', n === active); if (n !== active) c.querySelector('.tools-w')?.remove(); });
+    const c = track.children[active];
+    if (c && !c.querySelector('.tools-w')) {
+      const t = make('div', { className: 'tools-w' });
+      t.innerHTML = `<svg class="drafts" viewBox="0 0 148 83">${DRAFTS.map((d, n) => `<g style="--n:${n}">${d.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`).join('')}</g>`).join('')}</svg><span class="ruler"></span>${PENCIL}`;
+      c.append(t);
+    }
+  };
+  const mode = m => { board.dataset.mode = m; };
+  const show = async (file, k = 0) => {
+    const html = file ? await load(file).catch(() => '') : '';
+    slides = slidesOf(html);
+    open = file;
+    track.replaceChildren(...(slides.length ? slides.map(card) : [card()]));
+    go(k);
+  };
+  const later = act => { queue = queue.then(() => over || act()).catch(() => {}); return queue; }; // one after another: a step may need the file of the step before
+  const called = file => `“${name(file)}”`, count = n => `${n} ${n === 1 ? 'slide' : 'slides'}`;
+  mode('think');
+  later(async () => { await show(path, slide); swap(past, slides.length ? `${count(slides.length)} in ${called(path)}` : ''); });
   return {
     el,
-    say(text) { if (text === words) return; words = text; thought = 0; swap(now, text); },
+    /** A step of the assistant: { kind: 'read' | 'change' | 'think' | 'other', file, text, line } and words to fall back on. */
+    step: ({ kind, file, ...where }, words) => later(async () => {
+      if (kind === 'think') { mode('think'); return swap(now, 'Thinking'); }
+      if (!file || kind === 'other') { mode(kind === 'read' ? 'read' : 'think'); return swap(now, words); }
+      if (file !== open) await show(file);
+      const k = slideAt(slides, where);
+      if (k >= 0) go(k);
+      mode(kind !== 'change' ? 'read' : k >= 0 || !slides.length ? 'write' : 'think'); // Antigravity does not say which slide it changes; the saved file does
+      if (kind === 'change') swap(now, !slides.length ? 'Writing the new deck' : k >= 0 ? `Changing slide ${k + 1}` : `Changing ${called(file)}`);
+      else swap(now, k > 0 ? `Reading ${called(file)} from slide ${k + 1}` : `Reading ${called(file)}`);
+    }),
+    /** A deck's file was changed. */
+    saved: file => later(async () => {
+      const old = file === open ? slides : [];
+      await show(file, active);
+      const news = changed(old, slides);
+      if (news.length) go(news[0]);
+      news.forEach((k, n) => { const c = track.children[k]; c.classList.add('fresh'); c.style.setProperty('--n', Math.min(n, 8)); });
+      swap(past, !old.length ? `The deck has ${count(slides.length)} now` : !news.length ? `${called(file)} saved` : news.length > 3 ? `${count(news.length)} saved` : `Slide ${news.map(k => k + 1).join(', ')} saved`);
+    }),
+    say: words => later(() => { mode('say'); swap(now, words); }),
     end() {
-      clearInterval(clock);
+      over = true;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches || !el.isConnected) return el.remove();
       el.style.overflow = 'hidden'; // closes instead of vanishing, so the answer does not jump
       el.animate([{ height: `${el.offsetHeight}px`, opacity: 1 }, { height: 0, opacity: 0 }], { duration: 260, easing: 'cubic-bezier(.23, 1, .32, 1)' }).finished.finally(() => el.remove());

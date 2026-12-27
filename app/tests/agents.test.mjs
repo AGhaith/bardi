@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { blocks, models, picked, reader, where, plain } from '../ui/agents.js';
 
+const THINK = { doing: 'Thinking', on: { kind: 'think' } };
 const play = (agent, ...events) => { const read = reader(agent); return events.flatMap(e => read(typeof e === 'string' ? e : JSON.stringify(e))); };
 
 assert.deepEqual(play('claude', 'not json', 'null',
@@ -10,7 +11,7 @@ assert.deepEqual(play('claude', 'not json', 'null',
   { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'Edit', input: { file_path: 'C:\\Bardi\\decks\\a.html' } }] } },
   { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't' }] } },
   { type: 'result', is_error: true, result: 'Limit reached' }),
-[{ session: 's' }, { text: 'Hi', key: 1 }, { used: ['decks/a.html'] }, { doing: 'Changing a.html' }, { used: ['decks/a.html'] }, { doing: 'Thinking' }, { failed: 'Limit reached' }]);
+[{ session: 's' }, { text: 'Hi', key: 1 }, { used: ['decks/a.html'] }, { doing: 'Changing a.html', on: { kind: 'change', file: 'decks/a.html' } }, { used: ['decks/a.html'] }, THINK, { failed: 'Limit reached' }]);
 assert.deepEqual(play('claude', { type: 'result', is_error: true, errors: ['No conversation found with session ID: x'] }), [{ failed: 'No conversation found with session ID: x' }]);
 
 assert.deepEqual(play('codex',
@@ -19,7 +20,7 @@ assert.deepEqual(play('codex',
   { type: 'item.completed', item: { id: '2', type: 'file_change', changes: [{ path: '/x/decks/b.html', kind: 'update' }] } },
   { type: 'item.completed', item: { id: '3', type: 'agent_message', text: 'Done' } },
   { type: 'turn.failed', error: { message: 'No quota' } }),
-[{ session: 't' }, { used: [] }, { doing: 'Running a command' }, { used: ['decks/b.html'] }, { doing: 'Thinking' }, { text: 'Done', key: '3', full: true }, { failed: 'No quota' }]);
+[{ session: 't' }, { used: [] }, { doing: 'Running a command', on: { kind: 'other' } }, { used: ['decks/b.html'] }, THINK, { text: 'Done', key: '3', full: true }, { failed: 'No quota' }]);
 
 assert.deepEqual(play('agy',
   { event: 'init', conversation_id: 'c', init: {} },
@@ -27,7 +28,7 @@ assert.deepEqual(play('agy',
   { event: 'step_update', step_update: { step_index: 3, state: 'ACTIVE', step_type: 'tool', tool_name: 'write_to_file', tool_info: { parameters: { TargetFile: '/x/decks/c d.html' } } } },
   { event: 'step_update', step_update: { step_index: 3, state: 'DONE', step_type: 'tool', tool_info: { parameters: { TargetFile: '/x/decks/c d.html' } } } },
   { event: 'result', result: { status: 'ERROR', error: 'authentication required' } }),
-[{ session: 'c' }, { text: 'ap', key: 2 }, { used: ['decks/c d.html'] }, { doing: 'Changing c d.html' }, { used: ['decks/c d.html'] }, { doing: 'Thinking' }, { failed: 'authentication required' }]);
+[{ session: 'c' }, { text: 'ap', key: 2 }, { used: ['decks/c d.html'] }, { doing: 'Changing c d.html', on: { kind: 'change', file: 'decks/c d.html' } }, { used: ['decks/c d.html'] }, THINK, { failed: 'authentication required' }]);
 
 assert.deepEqual(models('codex', '{"models":[{"slug":"a","display_name":"A","visibility":"list","description":"Fast.","context_window":272000},{"slug":"b","visibility":"hide"}]}'), [{ id: '', name: 'Default' }, { id: 'a', name: 'A', about: 'Fast.', context: 272000 }]);
 assert.equal(models('codex', 'broken').length, 1);
@@ -54,7 +55,7 @@ assert.deepEqual(picked('x'), []);
 // no connection: Claude Code tries ten times, which takes minutes
 const retry = (attempt, error_status) => ({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, retry_delay_ms: 579, error_status, error: 'unknown' });
 assert.deepEqual(play('claude', retry(1, null), retry(2, null), retry(3, 529), { type: 'stream_event', event: { type: 'message_start' } }),
-  [{ doing: 'Claude cannot be reached. Trying again' }, { doing: 'Claude is busy. Trying again' }, { doing: 'Thinking' }]);
+  [{ doing: 'Claude cannot be reached. Trying again' }, { doing: 'Claude is busy. Trying again' }, THINK]);
 for (const [agent, why, words] of [['claude', 'API Error: Unable to connect to API (ECONNREFUSED)', /^Claude cannot be reached/], ['codex', 'Error: Not logged in. Run `codex login` or set CODEX_API_KEY.', /^Codex could not sign you in/],
   ['agy', 'authentication failed or timed out', /^Antigravity CLI could not sign you in/], ['claude', 'API Error: 529 {"type":"error","error":{"type":"overloaded_error"}}', /overloaded right now/]]) assert.match(plain(agent, why), words);
 for (const why of ['You’ve hit your limit · resets 3pm', 'Claude stopped without an answer.', 'The last message is still being answered.']) assert.equal(plain('claude', why), why);
