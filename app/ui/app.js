@@ -373,7 +373,11 @@ const suggest = (words, from, to) => {
   text.focus();
   text.setSelectionRange(from, to);
 };
-const manage = startManage({ make, invoke, play, openDeck, frame: deck, linked: path => share.linked(path), unshare: path => share.unshare(path), refresh: () => say('reload'), askChat: title => setTimeout(() => { const words = `Make a deck about ${title}`; suggest(words, words.length, words.length); }) });
+const online = [ // where a deck can still be after it is deleted here
+  { stays: 'its share link keeps working', has: path => share.linked(path), end: path => share.unshare(path) },
+  { stays: 'it stays in the deck store', has: path => store.offered(path), end: path => store.withdraw(path) },
+];
+const manage = startManage({ make, invoke, play, openDeck, frame: deck, online, refresh: () => say('reload'), askChat: title => setTimeout(() => { const words = `Make a deck about ${title}`; suggest(words, words.length, words.length); }) });
 store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck,
   reference: path => {
     openDeck(path);

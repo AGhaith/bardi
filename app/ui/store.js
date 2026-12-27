@@ -24,6 +24,10 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     else if (fresh || !mine || owner !== user.id) { mine = await (await account.api('/store/mine')).json(); owner = user.id; }
     dot.hidden = !mine?.waiting.length; // something for the keeper to look at
   };
+  const withdraw = async path => {
+    await post(`/store/withdraw?path=${encodeURIComponent(path)}`);
+    mine = null;
+  };
   const load = async () => {
     failed = '';
     try { [decks] = await Promise.all([account.open('/store').then(r => r.json()), loadMine(true).catch(() => {})]); }
@@ -107,6 +111,16 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     chosen = mine = null;
     await load();
   });
+  // the file may be gone from this computer, and with it the Share panel that can do this
+  const leaving = path => {
+    const box = make('div', { className: 'leave' }), first = make('button', { className: 'link', textContent: 'Take it out of the store', onclick: () => {
+      const no = button('Keep it', () => { box.replaceChildren(first); first.focus(); }, 'again');
+      box.replaceChildren(p('Nobody can find or download it after that. Copies people already have stay.'), make('div', { className: 'row' }, button('Take it out', act('Taking it out', async () => { await withdraw(path); chosen = null; await load(); }), 'again'), no));
+      no.focus();
+    } });
+    box.append(first);
+    return box;
+  };
   const keeping = deck => {
     const wait = mine.waiting.some(d => d.object === deck.object), why = make('input', { placeholder: 'Reason. The author reads this.', ariaLabel: 'Reason', maxLength: 300 });
     const code = make('div', { className: 'code-list' }, p('Reading the code', 'wait'));
@@ -119,14 +133,14 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
       make('div', { className: 'row' }, ...(wait ? [button('Approve', judge(deck, true), 'main')] : []), button(wait ? 'Decline' : 'Take it down', () => judge(deck, false, why)(), 'again')));
   };
   const page = deck => {
-    const stage = make('div', { className: 'stage' }, frame(`${deck.view}/deck`, deck.title)), waits = mine?.waiting.some(d => d.object === deck.object);
+    const stage = make('div', { className: 'stage' }, frame(`${deck.view}/deck`, deck.title)), waits = mine?.waiting.some(d => d.object === deck.object), own = mine?.own.find(d => d.id === deck.id);
     stage.firstChild.onload = e => e.target.focus({ preventScroll: true });
     return [button('← All decks', back, 'back'), stage,
       make('div', { className: 'facts' },
         make('div', {}, make('h2', { textContent: deck.title, dir: 'auto' }), p(`By ${by(deck)} · ${count(deck.slides, 'slide')}${deck.downloads ? ` · ${count(deck.downloads, 'download')}` : ''}`), ...(deck.about ? [make('p', { textContent: deck.about, className: 'about', dir: 'auto' })] : [])),
         make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : waits ? [] : [button('Add to my decks', add(deck, opened), 'main'), button('Use as a reference', add(deck, reference), 'again'), p('Free to use and change. You do not have to credit anyone.')]),
           ...(failed ? [problem(failed)] : []),
-          ...(waits ? [] : [make('button', { className: 'link', textContent: 'Report this deck', onclick: () => invoke('open_page', { url: `https://github.com/AGhaith/bardi/issues/new?title=${encodeURIComponent(`Report a store deck: ${deck.id}`)}&body=${encodeURIComponent('What is wrong with it? This page is public, so do not include anything private.')}` }) })]))),
+          ...(waits || busy ? [] : own ? [leaving(own.path)] : [make('button', { className: 'link', textContent: 'Report this deck', onclick: () => invoke('open_page', { url: `https://github.com/AGhaith/bardi/issues/new?title=${encodeURIComponent(`Report a store deck: ${deck.id}`)}&body=${encodeURIComponent('What is wrong with it? This page is public, so do not include anything private.')}` }) })]))),
       ...(mine?.keeper && !busy ? [keeping(deck)] : [])];
   };
 
@@ -194,7 +208,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
       fields.title.focus();
     };
     const render = () => {
-      const now = mine?.own.find(d => d.path === path), out = make('button', { className: 'link', textContent: now?.live ? 'Take it out of the store' : 'Withdraw it', onclick: run('Taking it out', () => post(`/store/withdraw?path=${encodeURIComponent(path)}`)) });
+      const now = mine?.own.find(d => d.path === path), out = make('button', { className: 'link', textContent: now?.live ? 'Take it out of the store' : 'Withdraw it', onclick: run('Taking it out', () => withdraw(path)) });
       const go = name => make('button', { className: 'again', textContent: name, onclick: () => ask().catch(why => { wrong = plain(why); render(); }) });
       box.replaceChildren(make('h3', { textContent: 'Deck store' }), ...(word ? [p(word, 'wait')] : form ? [form] : [
         ...(now?.declined ? [p(`${now.live ? 'The new version was' : 'It was'} not accepted: ${now.declined}`)] : []),
@@ -213,6 +227,9 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   loadMine().catch(() => {});
   return {
     offer,
+    /** Whether a deck is in the store, or waiting to be. */
+    async offered(path) { await loadMine(); return !!mine?.own.some(d => d.path === path && (d.live || d.waiting)); },
+    withdraw,
     show() { root.hidden = false; desert(true); chosen = null; list = []; draw(); load(); },
     hide() { root.hidden = true; desert(false); near.disconnect(); setTimeout(() => { if (root.hidden) { list = []; root.replaceChildren(); } }, 300); },
     get open() { return !root.hidden; },
