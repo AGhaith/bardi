@@ -1,10 +1,10 @@
 // Make, rename, copy and delete decks. The menu page only asks for these windows (index.html); everything that changes a file
 // is clicked here, in the app's own page, so a deck's code can never do it.
 import { freeName } from './bundle.js';
-import { find, putBack, putFirst, retitle, takeOut } from './list.js';
+import { find, listAll, putBack, putFirst, retitle, takeOut } from './list.js';
 import { starter, STARTER_SLIDES } from './starter.js';
 
-const LIST = 'decks/list.js', DECK = /^decks\/[^/\\]+\.html$/;
+const LIST = 'decks/list.js', EMPTY = '// Every deck in this folder. The menu (../index.html) reads this list; add an entry per new deck.\nwindow.DECKS = [\n];\n', DECK = /^decks\/[^/\\]+\.html$/;
 
 export function startManage({ make, invoke, play, openDeck, refresh, askChat, frame, online }) {
   const text = new TextDecoder(), bytes = s => new TextEncoder().encode(s);
@@ -95,6 +95,17 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
     }]);
   };
 
+  // The menu says when it could read the list, and that text is kept. With a mistake in the list, it comes back.
+  const good = async () => localStorage.setItem('list', text.decode(await read(LIST)));
+  const repair = async () => {
+    const now = await read(LIST).then(b => text.decode(b), () => ''), last = localStorage.getItem('list');
+    await invoke('keep_version'); // the list with the mistake stays in .history
+    await write(LIST, bytes(last && last !== now ? last : EMPTY)); // the kept text did not help either: start again from the files
+    await listAll(invoke);
+    play('done');
+    refresh();
+  };
+
   // ---------- one line at the bottom, for a moment ----------
   let line = null, clock = 0;
   function toast(words, undo) {
@@ -137,9 +148,11 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
   addEventListener('blur', () => { if (menu && document.activeElement === frame) shut(); }); // a click in the decks
 
   return {
-    /** A message from the page with the decks. It can only open a window; what it says is checked against the list. */
+    /** A message from the page with the decks. It can open a window or have a broken list repaired; what it says is checked against the list. */
     async heard({ manage, file, x, y }) {
+      if (manage === 'good') return good();
       if (document.querySelector('dialog[open]')) return;
+      if (manage === 'repair') return repair().catch(why => { play('fail'); toast(why?.message || String(why)); });
       if (manage === 'new') return create();
       if (manage !== 'deck' || typeof file !== 'string' || !DECK.test(file)) return;
       const now = text.decode(await read(LIST)), at = find(now, file);

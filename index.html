@@ -186,7 +186,9 @@
     const tell = data => window.parent.postMessage(data, '*');
     const make = document.getElementById('new');
     make.hidden = false;
-    make.onclick = () => tell({ manage: 'new' });
+    make.onclick = () => tell({ manage: window.DECKS ? 'new' : 'repair' });
+    if (window.DECKS) addEventListener('DOMContentLoaded', () => tell({ manage: 'good' })); // after theme.js has said which page this is
+    else { make.textContent = 'Show my decks again'; count.textContent = 'Your decks are safe, but the list that shows them has a mistake.'; }
     grid.querySelectorAll('li').forEach((li, i) => {
       const more = Object.assign(document.createElement('button'), { className: 'more', title: 'More', ariaLabel: `Rename, duplicate or delete ${decks[i].title || decks[i].file}`, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' });
       more.onclick = () => { const q = more.getBoundingClientRect(); tell({ manage: 'deck', file: decks[i].file, x: q.right, y: q.bottom }); };
