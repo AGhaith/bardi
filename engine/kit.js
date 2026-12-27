@@ -621,7 +621,11 @@
   // a cloned canvas is empty
   const copyCanvases = (s, tile) => {
     const from = s.querySelectorAll('canvas[data-scene]');
-    tile.querySelectorAll('canvas[data-scene]').forEach((c, k) => { if (from[k]) c.getContext('2d').drawImage(from[k], 0, 0); });
+    tile.querySelectorAll('canvas[data-scene]').forEach((c, k) => {
+      if (!from[k]) return;
+      if (c.width === from[k].width) { c.style.width = c.width + 'px'; c.width /= 2; c.height /= 2; } // a quarter of the memory, and still sharp in a thumbnail
+      c.getContext('2d').drawImage(from[k], 0, 0, c.width, c.height);
+    });
   };
   window.refreshThumb = s => {
     const k = slidesNow().indexOf(s);

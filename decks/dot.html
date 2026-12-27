@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="deck-version" content="1">
+<meta name="deck-version" content="2">
 <title>It’s only a dot</title>
 <script src="../engine/theme.js"></script>
 <link rel="stylesheet" href="../engine/fonts/fonts.css">
@@ -37,7 +37,7 @@
   .is-active.poster .dot { animation: hop-squash 4.2s linear; }
   .poster .lead { left: 160px; top: 930px; font-size: 44px; }
   .rings { inset: 0; overflow: hidden; }
-  .rings i { position: absolute; left: 1031px; top: 807px; width: calc(var(--r) * 2px); height: calc(var(--r) * 2px); margin: calc(var(--r) * -1px); border-radius: 50%; background: color-mix(in oklab, var(--bg), var(--c4) calc(var(--k) * 11%)); }
+  .rings i { position: absolute; left: 1031px; top: 807px; width: calc(var(--r) * .8px); height: calc(var(--r) * .8px); margin: calc(var(--r) * -.4px); transform: scale(2.5); will-change: transform; /* painted small and stretched: full size takes 440 MB */ border-radius: 50%; background: color-mix(in oklab, var(--bg), var(--c4) calc(var(--k) * 11%)); }
   [data-theme="light"] .rings i { background: color-mix(in oklab, var(--bg), var(--accent-fill) calc(var(--k) * 8%)); }
   .is-active .rings i { animation: ring-in 1.3s var(--ease) var(--d) backwards, breathe 6s ease-in-out calc(var(--k) * -.35s) infinite; }
   @keyframes ring-in { from { transform: scale(0); } }

@@ -182,7 +182,7 @@ const CSS = `
   .pv-now-slot { place-items: start center; }
   .pv-next-slot { flex: none; aspect-ratio: 16 / 9; max-height: 44%; width: 100%; }
   .pv-frame { position: relative; overflow: hidden; width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; border-radius: 12px; border: 1px solid var(--kit-line); box-shadow: 0 24px 48px -24px var(--kit-shadow); background: var(--kit-solid); }
-  .pv-frame iframe { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .pv-frame iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; pointer-events: none; } /* the deck fits itself: shrinking a full-size slide costs far more memory */
   .pv-end { position: absolute; inset: 0; display: grid; place-items: center; background: var(--kit-solid); color: var(--kit-muted); }
   .pv-end[hidden] { display: none; }
   .pv h2 { font: 600 14px/1 var(--kit-font); color: var(--kit-muted); }
@@ -233,8 +233,6 @@ export async function presenterView() {
     </main>`;
   const $ = s => document.querySelector(s);
   const frames = [...document.querySelectorAll('iframe')];
-  const fit = new ResizeObserver(list => list.forEach(e => { e.target.firstElementChild.style.transform = `scale(${e.target.clientWidth / 1920})`; }));
-  document.querySelectorAll('.pv-frame').forEach(f => fit.observe(f));
 
   const slidesIn = f => [...(f.contentDocument?.querySelectorAll('.stage > .slide') || [])];
   // edits not yet in the file the frame loaded: put the deck tab's slides into the frame
