@@ -205,6 +205,7 @@
     <button class="kit-row" data-act="text">${icon(I.text)}<span>Text box</span>${key('T')}</button>
     <h4>Selection</h4>
     <p class="kit-sel-info">Nothing selected</p>
+    <span class="kit-said" role="status"></span>
     <div class="kit-style" role="group" aria-label="Text style">
       <button class="kit-row" data-act="bold" title="${keys('Bold (Ctrl+B)')}" aria-pressed="false" disabled>${icon(I.bold)}<span>Bold</span></button>
       ${[['fg', 'Text colour'], ['muted', 'Quiet colour'], ['accent', 'Accent colour']].map(([c, name]) => `<button data-color="${c}" title="${name}" aria-label="${name}" aria-pressed="false" disabled></button>`).join('')}
@@ -217,7 +218,7 @@
   const drawLooks = () => side.querySelectorAll('[data-look-name]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lookName === (document.documentElement.dataset.look || '')));
   drawLooks();
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
-  const selInfo = side.querySelector('.kit-sel-info');
+  const selInfo = side.querySelector('.kit-sel-info'), said = side.querySelector('.kit-said');
   // screen pixels map to stage pixels through the deck's single scale
   const K = () => parseFloat(document.documentElement.style.getPropertyValue('--stage-k')) || 1;
   const marquee = document.createElement('div');
@@ -989,6 +990,22 @@
     e.stopImmediatePropagation();
   };
 
+  // the next item for Tab; past the last one the browser takes over, so the buttons are always within reach
+  const walk = by => {
+    const all = visibleItems(), at = all.findLastIndex(el => sel.has(el)), next = all[at + by];
+    select(next ? [next] : []);
+    said.textContent = next ? next.getAttribute('aria-label') || next.innerText?.trim().replace(/\s+/g, ' ').slice(0, 120) || 'Drawing' : '';
+    return !!next;
+  };
+  const enter = el => {
+    const first = el.localName === 'div' && !el.matches('.kit-text') && el.querySelector('[data-kit]');
+    if (first) return select([first]);
+    if (el.innerText === undefined) return; // a drawing has no words
+    const number = el.matches('.bars li') && el.querySelector('b');
+    startTyping(number || el, !!number);
+    if (!number) { getSelection().selectAllChildren(el); getSelection().collapseToEnd(); }
+  };
+
   // ---------- keys: run before the deck's own navigation ----------
   addEventListener('keydown', e => {
     if (e.target.isContentEditable || e.target === field) {
@@ -1019,6 +1036,7 @@
     const st = document.activeElement?.closest?.('.kit-strip .kit-tile');
     if (edit && st) {
       const k = Number(st.dataset.i);
+      if (e.key === 'Enter' && st === document.activeElement) return done(), go(k);
       if (e.key === 'Delete' || e.key === 'Backspace') return done(), delSlide(k, strip);
       if (mod && key === 'd') return done(), dupSlide(k, strip);
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -1027,6 +1045,11 @@
       }
     }
     if (mod || e.altKey) return;
+    // without a mouse: Tab walks the items, Enter types in one, F6 goes to the sidebar and back
+    const free = !document.activeElement || document.activeElement === body;
+    if (edit && e.key === 'Tab' && free && walk(e.shiftKey ? -1 : 1)) return done();
+    if (edit && e.key === 'Enter' && free && sel.size === 1) return done(), e.repeat || enter([...sel][0]);
+    if (edit && e.key === 'F6') return done(), free ? (side.querySelector('[data-act="bold"]:enabled') || side.querySelector('a, button')).focus() : document.activeElement.blur();
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (edit && sel.size && arrows[e.key]) {
       const n = e.shiftKey ? 32 : 4, [dx, dy] = arrows[e.key];
@@ -1048,6 +1071,7 @@
   const onTool = e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (e.detail) b.blur(); // after a mouse click Space and Enter turn the slides again
     const a = b.dataset.act, look = b.dataset.lookName;
     if (look !== undefined) { stopTyping(); wear(look); drawLooks(); commit(); }
     else if (b.dataset.mode === 'present') present();

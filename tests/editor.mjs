@@ -176,6 +176,31 @@ try {
   await page.keyboard.press('Control+b');
   assert.equal(await title.evaluate(e => e.style.fontWeight), '', 'bold again is its own weight again');
 
+  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?steps#2`);
+  await page.waitForTimeout(400); // the stage finds its size
+  const steps = page.locator('.slide.is-active .steps').first(), columns = () => steps.evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+  assert.equal(await columns(), 3);
+  await steps.locator('h3').nth(1).click({ modifiers: ['Alt'] });
+  await page.keyboard.press('Delete');
+  assert.equal(await columns(), 2, 'two steps share the width');
+
+  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?keys#2`);
+  await page.waitForTimeout(400);
+  const chosen = page.locator('.stage .kit-sel');
+  await page.keyboard.press('Tab');
+  assert.equal(await chosen.evaluate(e => e.localName), 'h2', 'Tab selects without a mouse');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('!');
+  await page.keyboard.press('Escape');
+  assert.match(await chosen.innerText(), /!$/, 'Enter types at the end');
+  await page.keyboard.press('F6');
+  await page.keyboard.press('Enter');
+  assert.equal(await chosen.evaluate(e => e.style.fontWeight), '400', 'Enter presses the focused button');
+  assert.match(page.url(), /#2$/, 'and does not turn the slide');
+  await page.keyboard.press('F6');
+  for (let i = 0; i < 40 && await chosen.count(); i++) await page.keyboard.press('Tab');
+  assert.equal(await chosen.count(), 0, 'and Tab leaves the slide after the last one');
+
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
 } finally {

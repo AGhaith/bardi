@@ -137,6 +137,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 .kit-looks [data-look-name="blueprint"] { --a: #0b2a5b; --b: #ffd95e; }
 .kit-looks [data-look-name="glacier"] { --a: #0b1a1f; --b: #7fe3e8; }
 .kit-looks [data-look-name="fig"] { --a: #24101f; --b: #ff9d78; }
+.kit-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .kit-style { display: flex; align-items: center; gap: 6px; padding-right: 8px; }
 .kit-side .kit-style .kit-row { flex: 1; width: auto; }
 .kit-side .kit-style [aria-pressed="true"] svg { color: var(--kit-accent); }
