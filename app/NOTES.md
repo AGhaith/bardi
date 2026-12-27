@@ -8,6 +8,8 @@
 
 ### Editing and presenting
 
+- **New slide.** Press `N` or use the button in the sidebar.
+- **Charts.** Double-click a number in a bar chart, type a new one, and the bar moves.
 - **Copy, cut and paste** text between slides and decks.
 - **Videos and sounds** play when their slide opens and stop when it closes. They travel in shared links, `.bardi` files and the store. The backup does not hold them yet.
 - **Black screen** with `B` while you present, also from a remote.
