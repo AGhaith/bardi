@@ -2,7 +2,7 @@
 
 - **New deck.** Give it a title, pick a look, and fill in five slides or let the chat write it. The chat then opens next to your first slide, and its model menu shows versions and what each model is for.
 - **Rename, duplicate or delete** a deck with the three dots on its card. A deleted deck is kept in the folder "deleted".
-- **Find a deck.** With seven decks or more, the menu has a search field. Press `/` to jump to it.
+- **Find a deck.** The menu has a search field. Press `/` to jump to it.
 - **Show my decks again.** If a mistake in the list hides your decks, one click brings them back.
 - **Arabic and other scripts** work in decks, the menu, the chat and the store, from right to left where needed.
 
@@ -28,6 +28,8 @@
 
 ### Fixed
 
+- The code for a shared deck is easier to scan. Click it to show it large.
+- A swipe turns every slide on a phone. For a deck you shared before, press "Update shared deck" once.
 - Some pictures were missing from `.bardi` files and store decks. If you sent one with 1.0.1, save or send it again.
 - Deleting a shared deck now asks about its link and its place in the store.
 - The store lists your decks that are waiting or were declined, so you can withdraw them.
