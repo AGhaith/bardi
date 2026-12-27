@@ -73,6 +73,8 @@
     transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s var(--ease);
   }
   .thumb iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; pointer-events: none; } /* the deck fits itself to the card: a full-size slide shrunk afterwards costs 20 times the memory */
+  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  [data-theme="light"] .thumb img.dark, :root:not([data-theme="light"]) .thumb img.light { display: none; }
   .thumb b { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 500; color: var(--muted); }
   .deck h2, .deck p { overflow-wrap: anywhere; }
   .meta { flex-wrap: wrap; }
@@ -149,12 +151,41 @@
     e.viewTransition.finished.then(() => pair());
   });
 
-  // a preview is a whole live deck, so only the cards near the screen have one
+  // A card shows two small pictures of the deck, dark and light. A deck without them (new, or changed since) runs live in
+  // its card, only near the screen, until its pictures are taken.
+  const pictures = import('./engine/picture.js').then(m => 'caches' in window ? m : null).catch(() => null);
+  const image = (blob, theme) => {
+    const img = Object.assign(new Image(), { alt: '', className: theme, src: URL.createObjectURL(blob) });
+    img.decode().catch(() => {}).then(() => URL.revokeObjectURL(img.src));
+    return img;
+  };
+  let queue = Promise.resolve();
+  const photograph = (box, file, f) => {
+    queue = queue.then(async () => {
+      const p = await pictures;
+      await new Promise(r => setTimeout(r, 1200)); // the slide has to arrive first
+      if (!p || !f.isConnected) return;
+      const both = await p.take(file, f, (blob, theme) => { if (f.isConnected) box.append(image(blob, theme)); });
+      if (f.isConnected) box.replaceChildren(...Object.entries(both).map(([theme, blob]) => image(blob, theme)));
+    }).catch(err => {
+      if (!f.isConnected) return; // scrolled away
+      console.info(`No picture of ${file}, so it stays live: ${err.message}`);
+      box.querySelectorAll('img').forEach(i => i.remove());
+      if (f.contentDocument) f.contentDocument.documentElement.dataset.theme = document.documentElement.dataset.theme;
+    });
+  };
+  const show = async (box, i) => {
+    const both = await pictures.then(p => p?.saved(decks[i].file)).catch(() => null);
+    if (box.firstChild || !box.near) return;
+    if (both) box.replaceChildren(...Object.entries(both).map(([theme, blob]) => image(blob, theme)));
+    else preview(box, i);
+  };
   const preview = (box, i) => {
     const d = decks[i], f = Object.assign(document.createElement('iframe'), { src: d.file, tabIndex: -1, title: `Preview of ${d.title || d.file}`, ariaHidden: 'true' });
     f.onload = () => {
       f.classList.add('loaded');
-      if (f.contentDocument?.URL === 'about:blank' || f.contentDocument?.querySelector('.stage')) return;
+      if (f.contentDocument?.URL === 'about:blank') return;
+      if (f.contentDocument?.querySelector('.stage')) return photograph(box, d.file, f);
       // a deck whose file was deleted or renamed still has its entry
       near.unobserve(box);
       const card = box.closest('.deck');
@@ -167,10 +198,12 @@
   const boxes = [...grid.querySelectorAll('.thumb')], waiting = new Map();
   const near = new IntersectionObserver(list => list.forEach(({ target: box, isIntersecting }) => {
     clearTimeout(waiting.get(box));
+    box.near = isIntersecting;
     if (!isIntersecting) box.replaceChildren();
-    else if (!box.firstChild) waiting.set(box, setTimeout(preview, scrollY ? 120 : 0, box, boxes.indexOf(box))); // not the ones that only fly past
+    else if (!box.firstChild) waiting.set(box, setTimeout(show, scrollY ? 120 : 0, box, boxes.indexOf(box))); // not the ones that only fly past
   }), { rootMargin: '400px' });
   boxes.forEach(box => near.observe(box));
+  pictures.then(p => p?.tidy(decks.map(d => d.file))).catch(() => {});
 
   document.getElementById('theme').onclick = toggleTheme;
   document.getElementById('theme').hidden = window.parent !== window; // the desktop app has one in its top bar

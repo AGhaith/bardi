@@ -132,6 +132,7 @@
     later(paintNext);
   };
 
+  window.scenesReady = () => !loading && ![...active()].some(stale); // for picture.js
   window.scene3d = (name, build, { still = 6 } = {}) => { scenes.set(name, { build, still }); wake(); };
   addEventListener('load', () => {
     wake();
