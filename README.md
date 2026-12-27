@@ -72,6 +72,7 @@ A deck opens in edit mode. Click to select, drag to move, double-click to change
 | `N` | Add a slide after this one |
 | `T` | Add a text box |
 | Double-click | Change words. A new number in a bar chart moves its bar |
+| `Ctrl+D` `Delete` | Copy or remove what is selected. Bars, bullets and steps close the gap. `Alt`-click picks a whole step |
 | `A` | Replay the slide's animations |
 | `Ctrl+C` `Ctrl+X` `Ctrl+V` | Copy, cut and paste text, also between slides and decks or from another app |
 | `Ctrl+Z` | Undo |

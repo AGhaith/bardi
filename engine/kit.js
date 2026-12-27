@@ -385,11 +385,16 @@
     commit();
     select(copies);
   };
+  const ROW = 'li, .steps > div, .terms > div, .why > div, .rules > div';
   const remove = word => {
     if (!sel.size) return;
     const n = sel.size;
-    // flowing items stay in place, invisible, so nothing else jumps; free text boxes really go
-    for (const el of sel) el.classList.contains('kit-text') ? el.remove() : (el.style.visibility = 'hidden');
+    // flowing items stay in place, invisible, so nothing else jumps; free text boxes really go, and so do rows of a list while it has others
+    for (const el of sel) {
+      const list = el.matches(ROW) ? el.parentElement : null, rescale = list && fitBars(list);
+      if (list && list.children.length > 1 || el.classList.contains('kit-text')) el.remove(); else el.style.visibility = 'hidden';
+      rescale?.();
+    }
     select([]);
     commit();
     toast(keys(`${word || 'Deleted'} ${n} ${n === 1 ? 'item' : 'items'}. Ctrl+Z brings it back.`));
@@ -497,16 +502,21 @@
     const n = words.replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) & 15).replace('٫', '.').match(/\d[\d.,٬\s]*/)?.[0];
     return n ? parseFloat(n.replace(/[,٬\s](?=\d{3}(?!\d))/g, '').replace(',', '.')) : NaN;
   };
+  const value = row => parseFloat(row.style.getPropertyValue('--v'));
+  // called before a change; what it returns, called after, sets the longest bar as the scale again. Room the author left above the bars stays
+  const fitBars = chart => {
+    const longest = () => Math.max(...[...chart.children].map(value)), most = longest(), max = parseFloat(chart.style.getPropertyValue('--max'));
+    return () => { if (max > 0) chart.style.setProperty('--max', max > most ? Math.max(max, longest()) : longest() || 1); };
+  };
   const chartOf = cell => {
-    const row = cell.closest('.bars li'), chart = row?.parentElement, rows = row ? [...chart.children] : [], v = el => parseFloat(el.style.getPropertyValue('--v'));
-    if (cell.localName !== 'b' || !rows.length || !(v(row) >= 0)) return;
-    const was = amount(cell.textContent), scale = was && v(row) ? v(row) / was : 1, most = Math.max(...rows.map(v)), max = parseFloat(chart.style.getPropertyValue('--max'));
+    const row = cell.closest('.bars li');
+    if (cell.localName !== 'b' || !row || !(value(row) >= 0)) return;
+    const was = amount(cell.textContent), scale = was && value(row) ? value(row) / was : 1, rescale = fitBars(row.parentElement);
     return () => {
       const now = amount(cell.textContent);
       if (!(now >= 0)) return;
       row.style.setProperty('--v', +(now * (Math.abs(scale - 1) < .05 ? 1 : scale)).toFixed(4)); // "3.0" on a bar of 3.03 is only rounded; "1.2M" on 1200000 is a scale
-      const top = Math.max(...rows.map(v)) || 1;
-      if (max > 0) chart.style.setProperty('--max', max > most ? Math.max(max, top) : top); // room the author left above the bars stays
+      rescale();
     };
   };
   document.addEventListener('input', () => typing?.chart?.());
