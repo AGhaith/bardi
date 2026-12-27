@@ -83,6 +83,22 @@ $('share-tab').onclick = () => { play('tap'); show('share'); if (showing) share.
 
 $('update-tab').onclick = () => { play('tap'); show('update'); };
 
+// ---------- pages that draw themselves again ----------
+// the pressed button is gone after that: the keyboard goes on from its successor, or from the page itself, and a screen reader hears what is going on
+let held = null; // { el, words }: what had the keyboard last
+addEventListener('focusin', e => { held = { el: e.target, words: e.target.textContent }; });
+addEventListener('pointerdown', () => { held = null; }, true);
+for (const id of ['share', 'backup', 'update', 'store', 'opened']) {
+  const page = $(id);
+  page.tabIndex = -1;
+  new MutationObserver(changes => {
+    const words = changes.flatMap(c => [...c.addedNodes]).flatMap(n => n.nodeType !== 1 ? [] : n.matches('.wait') ? [n] : [...n.querySelectorAll('.wait')]).at(-1)?.textContent;
+    if (words) $('said').textContent = words;
+    if (!held || held.el.isConnected || page.hidden || document.activeElement !== document.body || !changes.some(c => [...c.removedNodes].some(n => n.contains(held.el)))) return;
+    (held.words && [...page.querySelectorAll('button:not(:disabled)')].find(b => b.textContent === held.words) || page).focus({ preventScroll: true });
+  }).observe(page, { childList: true, subtree: true });
+}
+
 // ---------- chat ----------
 const log = $('log'), text = $('text'), send = $('send');
 // one conversation, whoever answers: `sessions` holds each agent's own thread and how many turns it has seen
