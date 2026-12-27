@@ -31,7 +31,9 @@
     map.anisotropy = 8;
     map.flipY = false; // turned over while decoding, which happens off the main thread
     loading++;
-    img.decode().then(() => createImageBitmap(img, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(bitmap => {
+    const unpack = from => createImageBitmap(from, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    // straight from the file, because the browser keeps an unpacked copy of an <img>; a deck opened without a server cannot fetch
+    fetch(img.src).then(r => r.blob()).then(unpack).catch(() => img.decode().then(() => unpack(img))).then(bitmap => {
       map.image = bitmap;
       map.needsUpdate = true;
       gl.initTexture(map); // now, not when the thing wearing it first comes into view

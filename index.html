@@ -134,7 +134,7 @@
     : !decks.length ? 'No decks yet. Ask your agent to make one.' : decks.length === 1 ? '1 deck. Click it to open.' : `${decks.length} decks. Pick one to open it.`;
   grid.innerHTML = decks.map((d, i) => `
     <li><a class="deck" href="${esc(d.file)}" style="--i:${i}">
-      <div class="thumb"><iframe src="${esc(d.file)}" tabindex="-1" loading="lazy" title="Preview of ${esc(d.title || d.file)}" aria-hidden="true"></iframe></div>
+      <div class="thumb"></div>
       <div class="meta"><h2>${esc(d.title || d.file)}</h2><span>${[esc(d.session), d.slides && `${esc(d.slides)} slide${d.slides === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span></div>
       <p>${esc(d.about)}</p>
     </a></li>`).join('');
@@ -149,15 +149,28 @@
     e.viewTransition.finished.then(() => pair());
   });
 
-  // a deck whose file was deleted or renamed still has its entry
-  grid.querySelectorAll('iframe').forEach(f => f.addEventListener('load', () => {
-    f.classList.add('loaded');
-    if (f.contentDocument?.URL === 'about:blank' || f.contentDocument?.querySelector('.stage')) return;
-    const card = f.closest('.deck');
-    card.removeAttribute('href');
-    f.replaceWith(Object.assign(document.createElement('b'), { textContent: 'This file is missing' }));
-    card.querySelector('p').textContent = `${decks[[...grid.children].indexOf(card.parentNode)].file} was moved or deleted. Put it back, or remove its entry from decks/list.js.`;
-  }));
+  // a preview is a whole live deck, so only the cards near the screen have one
+  const preview = (box, i) => {
+    const d = decks[i], f = Object.assign(document.createElement('iframe'), { src: d.file, tabIndex: -1, title: `Preview of ${d.title || d.file}`, ariaHidden: 'true' });
+    f.onload = () => {
+      f.classList.add('loaded');
+      if (f.contentDocument?.URL === 'about:blank' || f.contentDocument?.querySelector('.stage')) return;
+      // a deck whose file was deleted or renamed still has its entry
+      near.unobserve(box);
+      const card = box.closest('.deck');
+      card.removeAttribute('href');
+      f.replaceWith(Object.assign(document.createElement('b'), { textContent: 'This file is missing' }));
+      card.querySelector('p').textContent = `${d.file} was moved or deleted. Put it back, or remove its entry from decks/list.js.`;
+    };
+    box.replaceChildren(f);
+  };
+  const boxes = [...grid.querySelectorAll('.thumb')], waiting = new Map();
+  const near = new IntersectionObserver(list => list.forEach(({ target: box, isIntersecting }) => {
+    clearTimeout(waiting.get(box));
+    if (!isIntersecting) box.replaceChildren();
+    else if (!box.firstChild) waiting.set(box, setTimeout(preview, scrollY ? 120 : 0, box, boxes.indexOf(box))); // not the ones that only fly past
+  }), { rootMargin: '400px' });
+  boxes.forEach(box => near.observe(box));
 
   document.getElementById('theme').onclick = toggleTheme;
   document.getElementById('theme').hidden = window.parent !== window; // the desktop app has one in its top bar
