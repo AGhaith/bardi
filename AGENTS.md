@@ -222,6 +222,12 @@ Slides 1 and 4 of `welcome.html` show how far this goes: a desert, and an eclips
 - Fill the canvas. If the bottom third is empty, make the picture or the type bigger.
 - Do not invent facts, figures or quotes. Ask, or mark them clearly as placeholders. When you finish, list every number and claim that came from your own knowledge, with its slide, so the user can check it.
 
+### Other languages
+
+- Set `lang` on `<html>` to the language of the slides. For Arabic, Hebrew, Persian or Urdu add `dir="rtl"`: text, lists, tables, bars and the progress bar then run from right to left, and code stays as it is.
+- In a deck's own CSS use `inset-inline-start`, `margin-inline-end` and `text-align: start` instead of left and right, so that drawings stay clear of the words. `dir="rtl"` does not turn an `svg` around.
+- The bundled fonts have Latin letters only. Other scripts use the computer's own font, so leave some room around the text.
+
 ## Speaker notes
 
 Give each slide notes for the person presenting it, as the last thing inside its `section`:

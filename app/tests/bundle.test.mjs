@@ -3,7 +3,9 @@ import { arrange, freeName, pictures, toBytes, toText } from '../ui/bundle.js';
 
 assert.deepEqual(pictures(`<img src="img/a.png"><i style="background:url(img/b%20c.webp)"> 'img/a.png' myimg/x.png ../img/y.png img/z.exe`).map(p => p.path), ['decks/img/a.png', 'decks/img/b c.webp']);
 assert.equal(freeName('It’s only a dot!', new Set()), 'decks/it-s-only-a-dot.html');
-assert.equal(freeName('../../Évil', new Set(['decks/e-vil.html'])), 'decks/e-vil-2.html');
+assert.equal(freeName('../../Évil', new Set(['decks/evil.html'])), 'decks/evil-2.html');
+assert.equal(freeName('Über Österreich', new Set()), 'decks/uber-osterreich.html');
+assert.equal(freeName('أشياء مهمة', new Set()), 'decks/أشياء-مهمة.html');
 assert.equal(freeName('قهوة', new Set()), 'decks/قهوة.html');
 assert.equal(freeName('***', new Set(['decks/deck.html'])), 'decks/deck-2.html');
 const big = Uint8Array.from({ length: 70000 }, (_, k) => k % 256);

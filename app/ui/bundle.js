@@ -7,7 +7,7 @@ export const pictures = html => [...new Set([...html.matchAll(PICTURE)].map(m =>
 
 /** A file name made from a title that no file has yet. */
 export function freeName(title, taken, folder = 'decks/', end = '.html') {
-  const slug = title.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'deck';
+  const slug = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'deck';
   for (let n = 1; ; n++) {
     const path = `${folder}${slug}${n > 1 ? `-${n}` : ''}${end}`;
     if (!taken.has(path)) return path;

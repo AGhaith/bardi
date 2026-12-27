@@ -167,7 +167,7 @@ export function setup({ id, state, go, presenting }) {
 const CSS = `
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; }
-  body { overflow: hidden; background: var(--kit-page); color: var(--kit-fg); font: 500 15px/1.4 var(--kit-font); -webkit-font-smoothing: antialiased; }
+  body { direction: ltr; overflow: hidden; background: var(--kit-page); color: var(--kit-fg); font: 500 15px/1.4 var(--kit-font); -webkit-font-smoothing: antialiased; }
   ::selection { background: var(--kit-fill); color: var(--kit-ink); }
   .pv { display: grid; height: 100%; padding: clamp(14px, 2vw, 28px); gap: clamp(12px, 1.6vw, 24px);
     grid-template: auto minmax(0, 1fr) / minmax(0, 1.7fr) minmax(0, 1fr); }
@@ -198,7 +198,7 @@ const CSS = `
   .pv-nav button:last-child { flex: 1; background: var(--kit-fill); border-color: var(--kit-fill); color: var(--kit-ink); font-weight: 700; }
   .pv-nav button:last-child:hover:not(:disabled) { background: var(--kit-fill); filter: brightness(1.08); }
   .pv-nav button:first-child { min-width: 32%; }
-  .pv-notes { flex: 1; min-height: 0; overflow-y: auto; padding: clamp(14px, 1.6vw, 22px); border: 1px solid var(--kit-line); border-radius: 12px; background: var(--kit-solid); font-size: clamp(20px, 1.9vw, 30px); font-weight: 400; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent; }
+  .pv-notes { flex: 1; min-height: 0; overflow-y: auto; padding: clamp(14px, 1.6vw, 22px); border: 1px solid var(--kit-line); border-radius: 12px; background: var(--kit-solid); font-size: clamp(20px, 1.9vw, 30px); font-weight: 400; line-height: 1.45; unicode-bidi: plaintext; white-space: pre-line; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent; }
   .pv-notes.is-empty { color: var(--kit-muted); font-size: 16px; }
   .pv-lost { color: var(--kit-warn); margin-left: 8px; }
 `;

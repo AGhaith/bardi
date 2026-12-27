@@ -112,6 +112,25 @@ try {
   await page.keyboard.press('ArrowRight');
   assert.equal(await black(), 0, 'the next slide brings the deck back');
 
+  // a side handle moves its own side only, wherever the text starts
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // a title that is still arriving changes its width
+  for (const [n, dir, side] of [[1, 'ltr', 'e'], [2, 'rtl', 'e'], [3, 'rtl', 'w']]) {
+    await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?${n}#2`);
+    await page.locator('.kit-strip .kit-tile').first().waitFor();
+    await page.evaluate(d => document.documentElement.setAttribute('dir', d), dir);
+    await page.waitForTimeout(400); // the stage finds its size
+    await title.click();
+    const handle = await page.locator(`.kit-box [data-h="${side}"]`).boundingBox(), before = await title.boundingBox(), by = side === 'e' ? 50 : -50;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 + by, handle.y + handle.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    const after = await title.boundingBox(), left = after.x - before.x, right = left + after.width - before.width;
+    assert.ok(Math.abs(left - (side === 'w' ? by : 0)) < 2 && Math.abs(right - (side === 'e' ? by : 0)) < 2, `${dir}, handle ${side}: left ${left}, right ${right}`);
+    await page.keyboard.press(key + '+z');
+  }
+
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
 } finally {

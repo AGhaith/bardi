@@ -173,6 +173,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-edit .slide.is-active [data-kit].kit-sel { outline: 2px solid var(--kit-accent); }
 .kit-edit .slide.is-active [data-kit][contenteditable] { cursor: text; outline: 2px solid var(--kit-fg); }
 .kit-dragging, .kit-dragging * { cursor: grabbing !important; user-select: none; }
+.kit-dragging [data-kit] { transition: none !important; } /* with reduced motion every change is a very short transition, and sizes would be read one frame late */
 
 /* free text boxes added in edit mode */
 .slide .kit-text {
@@ -302,3 +303,8 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
   .kit-ov-head :is(p, kbd) { display: none; }
   .kit-ov-head button { min-height: 44px; margin-left: auto; }
 }
+
+/* a deck can run from right to left, but the tools are in English */
+[dir="rtl"] :is(.kit-bar, .kit-side, .kit-strip, .kit-overview, .kit-notes, .kit-toast) { direction: ltr; }
+[dir="rtl"] .kit-stage { direction: rtl; }
+.kit-notes textarea { unicode-bidi: plaintext; }

@@ -651,13 +651,13 @@
     } else {
       // sides: width, text re-wraps; the opposite side stays put
       setOrigin(el, 'left top');
-      const s = parseFloat(el.style.scale) || 1, k0 = K(), w0 = el.getBoundingClientRect().width / s / k0, [tx] = getT(el);
+      const s = parseFloat(el.style.scale) || 1, k0 = K(), q = el.getBoundingClientRect(), w0 = q.width / s / k0, still = h === 'w' ? 'right' : 'left';
       track(ev => {
         const d = (ev.clientX - sx) / s / k0;
         const w = Math.max(40, h === 'e' ? w0 + d : w0 - d);
         el.style.maxWidth = 'none';
         el.style.width = w.toFixed(2) + 'px';
-        if (h === 'w') place(el, tx + (w0 - w) * s, getT(el)[1]);
+        nudgePx(el, q[still] - el.getBoundingClientRect()[still], 0); // centred or right-to-left text does not grow to the right
         positionBox();
       }, done);
     }

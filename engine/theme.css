@@ -142,7 +142,7 @@
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   /* headings surface from behind their own baseline while their tracking settles */
   .is-active :where(h1, h2)[data-a] { animation-name: surface; animation-duration: 1s; }
-  @keyframes surface { from { clip-path: inset(100% -.2em -.2em -.2em); transform: translateY(.35em); letter-spacing: .02em; } to { clip-path: inset(-.2em); } }
+  @keyframes surface { from { clip-path: inset(100% -.2em -.2em -.2em); transform: translateY(.35em); letter-spacing: var(--wide, .02em); } to { clip-path: inset(-.2em); } }
   /* panels unfold top to bottom */
   .is-active :where(.term, .table-wrap, .defn)[data-a] { animation-name: unfold; animation-duration: .9s; }
   @keyframes unfold { from { clip-path: inset(0 0 100% 0 round 12px); transform: translateY(8px); opacity: .4; } to { clip-path: inset(0 round 12px); } }
@@ -158,7 +158,7 @@
   }
   .term-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--panel-line); color: var(--muted); font-size: .85em; }
   .term-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--panel-line); }
-  .term-bar span { margin-left: 8px; }
+  .term-bar span { margin-inline-start: 8px; }
   .term pre { padding: 16px 18px; overflow-x: auto; white-space: pre; scrollbar-width: none; }
   .term pre::-webkit-scrollbar { display: none; }
   .k { color: var(--warn); } .s { color: var(--accent-2); } .c { color: var(--comment); } .p { color: var(--accent); } .n { color: var(--accent-2); }
@@ -198,9 +198,9 @@
 
   .table-wrap { overflow-x: auto; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 60px -24px var(--shadow); scrollbar-width: none; }
   table { width: 100%; border-collapse: collapse; font: 400 22px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
-  caption { text-align: left; padding: 12px 18px; color: var(--muted); font-size: .9em; }
+  caption { text-align: start; padding: 12px 18px; color: var(--muted); font-size: .9em; }
   caption .q { color: var(--fg); }
-  th, td { text-align: left; padding: 12px 18px; white-space: nowrap; }
+  th, td { text-align: start; padding: 12px 18px; white-space: nowrap; }
   th { color: var(--accent-2); font-weight: 500; background: var(--bg-2); }
   tbody tr + tr td { border-top: 1px solid var(--panel-line); }
   .is-active tbody tr { animation: wipe .8s var(--ease) both; animation-delay: calc(var(--i) * 160ms + 500ms); }
@@ -275,7 +275,7 @@
   .bars { list-style: none; padding: 0; margin-top: 64px; display: grid; gap: 28px; }
   .bars li { display: grid; grid-template-columns: 260px calc((100% - 520px) * var(--v) / var(--max)) auto; align-items: center; gap: 28px; }
   .bars span { font-size: 36px; }
-  .bars i { height: 72px; border-radius: 0 8px 8px 0; background: color-mix(in oklab, var(--bg), var(--fg) 48%); }
+  .bars i { height: 72px; border-start-end-radius: 8px; border-end-end-radius: 8px; background: color-mix(in oklab, var(--bg), var(--fg) 48%); }
   .bars b { font: 600 44px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .bars .hit i { background: var(--accent); }
   .is-active .bars i { animation: fill-up 1s var(--ease) calc(var(--i, 0) * 120ms + .5s) backwards; }
@@ -295,6 +295,15 @@
   .is-active .trend b { animation: arrive .5s var(--ease) calc(var(--x) * 14ms + .8s) backwards; }
   @keyframes draw-on { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
   .source { margin-top: 48px; font-size: 26px; color: var(--muted); }
+
+  /* right to left: dir="rtl" on <html>. Code stays as it is, joined letters are not pushed together, and things grow the way people read. */
+  :is(pre, code, .term, .counter) { direction: ltr; unicode-bidi: isolate; }
+  [dir="rtl"] { --wide: 0; }
+  [dir="rtl"] :is(h1, h2, h3, .big) { letter-spacing: 0; line-height: 1.25; }
+  [dir="rtl"] .progress { left: auto; right: 0; }
+  [dir="rtl"] :is(.steps div, .recap li)::before { transform-origin: right; }
+  [dir="rtl"] .is-active .bars i { animation-name: fill-left; }
+  @keyframes fill-left { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 
   /* edit mode: freeze looping effects so you edit a calm slide */
   :is(.kit-edit, .kit-embed) :is(tr td, .steps div::before, .recap li::before, .graph .ring, .vs-mid::after, .cursor) { animation: none !important; }

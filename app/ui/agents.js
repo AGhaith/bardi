@@ -11,7 +11,7 @@ export const AGENTS = {
   agy: { name: 'Antigravity', maker: 'Google', app: 'Antigravity CLI', get: 'antigravity.google' },
 };
 
-const decksIn = value => [...new Set([...JSON.stringify(value ?? '').matchAll(/decks(?:\/|\\+)([\w .-]+?\.html)/g)].map(m => `decks/${m[1]}`))];
+const decksIn = value => [...new Set([...JSON.stringify(value ?? '').matchAll(/decks(?:\/|\\+)([^\\/"'<>|:*?]+?\.html)/g)].map(m => `decks/${m[1]}`))];
 const doing = (name, value) => {
   const file = decksIn(value)[0]?.slice(6);
   if (/edit|write|replace|create|file_change/i.test(name)) return `Changing ${file || 'files'}`;

@@ -1,8 +1,11 @@
 // The deck behind "New deck": five slides that already look and move well, with words to replace.
 const safe = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const STARTER_SLIDES = 5;
+const RTL = /^\P{L}*[\u0590-\u08ff\ufb1d-\ufefc]/u; // the first letter decides, as it does in a browser
+// shortcut: every title in Arabic letters counts as Arabic, so Persian and Urdu decks need their own `lang`
+const language = title => RTL.test(title) ? `lang="${/^\P{L}*[\u0590-\u05ff]/u.test(title) ? 'he' : 'ar'}" dir="rtl"` : 'lang="en"';
 export const starter = title => `<!doctype html>
-<html lang="en">
+<html ${language(title)}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -29,7 +32,7 @@ export const starter = title => `<!doctype html>
   .open h1 { font-size: ${title.length > 60 ? 84 : title.length > 32 ? 112 : 160}px; }
   .open h2 { font-size: 160px; }
   .open .lead { margin-top: 36px; }
-  .say h2 { font-size: 132px; max-width: 1240px; }
+  .say h2 { font-size: 132px; max-width: 1240px; }${RTL.test(title) ? '\n  .wrap :is(h2, h3, p) { unicode-bidi: plaintext; text-align: right; } /* the English words to replace keep their full stops in place */' : ''}
 </style>
 </head>
 <body>
@@ -37,7 +40,7 @@ export const starter = title => `<!doctype html>
 <div class="stage">
 
 <section class="slide open" aria-label="Slide 1: Opening">
-  <i class="sun" data-morph="sun" style="right: 210px; bottom: 230px; width: 380px; height: 380px" aria-hidden="true"></i>
+  <i class="sun" data-morph="sun" style="inset-inline-end: 210px; bottom: 230px; width: 380px; height: 380px" aria-hidden="true"></i>
   <svg class="land" viewBox="0 0 2040 620" preserveAspectRatio="none" aria-hidden="true">
     <path class="far" d="M0 260C300 120 560 90 860 210S1500 330 2040 130V620H0Z"/>
     <path class="mid" d="M0 420C360 420 620 220 1010 300S1640 470 2040 330V620H0Z"/>
@@ -50,7 +53,7 @@ export const starter = title => `<!doctype html>
 </section>
 
 <section class="slide say" aria-label="Slide 2: The main point">
-  <i class="sun" data-morph="sun" style="right: -180px; top: -180px; width: 720px; height: 720px" aria-hidden="true"></i>
+  <i class="sun" data-morph="sun" style="inset-inline-end: -180px; top: -180px; width: 660px; height: 660px" aria-hidden="true"></i>
   <div class="wrap">
     <h2 data-a>The one thing people should remember.</h2>
     <p class="lead" data-a style="--i:2">Why it matters to them, in a line or two.</p>
@@ -58,7 +61,7 @@ export const starter = title => `<!doctype html>
 </section>
 
 <section class="slide" aria-label="Slide 3: Three points">
-  <i class="sun" data-morph="sun" style="right: 170px; top: 120px; width: 110px; height: 110px" aria-hidden="true"></i>
+  <i class="sun" data-morph="sun" style="inset-inline-end: 170px; top: 120px; width: 110px; height: 110px" aria-hidden="true"></i>
   <div class="wrap">
     <h2 data-a>Three things to know</h2>
     <div class="steps" data-a style="--i:2">
@@ -70,7 +73,7 @@ export const starter = title => `<!doctype html>
 </section>
 
 <section class="slide" aria-label="Slide 4: The numbers">
-  <i class="sun" data-morph="sun" style="right: 170px; top: 120px; width: 110px; height: 110px" aria-hidden="true"></i>
+  <i class="sun" data-morph="sun" style="inset-inline-end: 170px; top: 120px; width: 110px; height: 110px" aria-hidden="true"></i>
   <div class="wrap">
     <h2 data-a>One of these is <span class="hl">far ahead</span></h2>
     <ul class="bars" style="--max:64">
@@ -84,7 +87,7 @@ export const starter = title => `<!doctype html>
 </section>
 
 <section class="slide open" aria-label="Slide 5: Closing">
-  <i class="sun" data-morph="sun" style="right: 330px; bottom: 90px; width: 560px; height: 560px" aria-hidden="true"></i>
+  <i class="sun" data-morph="sun" style="inset-inline-end: 330px; bottom: 90px; width: 560px; height: 560px" aria-hidden="true"></i>
   <svg class="land" viewBox="0 0 2040 620" preserveAspectRatio="none" aria-hidden="true">
     <path class="mid" d="M0 420C360 420 620 220 1010 300S1640 470 2040 330V620H0Z"/>
     <path class="near" d="M0 520C420 380 760 560 1180 480S1760 440 2040 540V620H0Z"/>

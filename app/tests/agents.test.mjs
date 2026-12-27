@@ -35,4 +35,7 @@ assert.deepEqual(models('agy', 'Fetching available models...\ngemini-3.8-flash-h
 
 assert.deepEqual(blocks('# Done\nI did:\n- one\n  more\n- two\n\n1. a\n```css\nb {}\n\nc\n```\nend\nline'),
   [{ tag: 'h', text: 'Done' }, { tag: 'p', text: 'I did:' }, { tag: 'ul', items: ['one more', 'two'] }, { tag: 'ol', items: ['a'] }, { tag: 'pre', text: 'b {}\n\nc' }, { tag: 'p', text: 'end\nline' }]);
+// deck names in any script, and never more than the name
+for (const [input, used] of [['/x/decks/قهوة-اليوم.html', ['decks/قهوة-اليوم.html']], ["cp decks/é.html 'decks/日本 2.html'", ['decks/é.html', 'decks/日本 2.html']], ['ls decks/ "a.html"', []]])
+  assert.deepEqual(play('codex', { type: 'item.completed', item: { id: '1', type: 'command_execution', command: input } })[0], { used });
 console.log('agents ok');
