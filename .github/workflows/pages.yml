@@ -29,6 +29,8 @@ jobs:
           cp -R docs/img _site/docs/
           cp bardi.md _site/
           cp index.html _site/menu.html
+          sed -i.bak 's#\.\./index\.html#../menu.html#g' _site/engine/kit.js && rm _site/engine/kit.js.bak # a deck's way back is the menu, not the front page
+          grep -q '\.\./menu\.html' _site/engine/kit.js
       - uses: actions/upload-pages-artifact@v3
       - id: deploy
         uses: actions/deploy-pages@v4
