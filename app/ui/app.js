@@ -84,6 +84,13 @@ $('backup-tab').onclick = () => { play('tap'); show('backup'); };
 $('share-tab').onclick = () => { play('tap'); show('share'); if (showing) share.show(at.path.slice(1)); };
 
 $('update-tab').onclick = () => { play('tap'); show('update'); };
+// Escape goes one step back: out of the panel, from a store deck to the store, from the store to the decks. A form keeps its own Escape.
+addEventListener('keydown', e => {
+  const on = e.target, inPanel = panel.contains(on);
+  if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]') || on.closest?.('form:not(#ask)') || on.type === 'search' && on.value) return;
+  if (showing && !panel.inert && (inPanel || !store.open && !file.open)) { const tab = $(`${showing}-tab`); show(showing); tab.focus(); }
+  else if (store.open && !store.back()) { shop(false); $('store-tab').focus(); }
+});
 
 // ---------- pages that draw themselves again ----------
 // the pressed button is gone after that: the keyboard goes on from its successor, or from the page itself, and a screen reader hears what is going on
@@ -346,7 +353,7 @@ const submit = async message => { if (message && await ready() && !busy) { text.
 text.addEventListener('input', grow);
 text.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) $('ask').requestSubmit(); }
-  if (e.key === 'Escape' && busy) { stopped = true; invoke('chat_stop'); }
+  if (e.key === 'Escape' && busy) { e.preventDefault(); stopped = true; invoke('chat_stop'); }
 });
 $('ask').addEventListener('submit', e => {
   e.preventDefault();
