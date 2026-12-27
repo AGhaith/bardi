@@ -41,11 +41,12 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     return el;
   };
   const near = new IntersectionObserver(seen => seen.forEach(({ target, isIntersecting }) => { if (isIntersecting !== !!target.firstChild) target.replaceChildren(...(isIntersecting ? [frame(target.src, '', true)] : [])); }), { root, rootMargin: '300px' });
+  const by = deck => `\u2068${deck.author}\u2069`; // marks that keep an Arabic name from pulling the numbers beside it along
   const card = deck => {
     const cover = make('div', { className: 'cover' });
     cover.src = `${deck.view}/deck#cover`;
     near.observe(cover);
-    return make('li', {}, make('button', { className: 'card', onclick: () => { play('tap'); choose(deck, cover); } }, cover, make('b', { textContent: deck.title }), make('span', { textContent: `${deck.author} · ${count(deck.slides, 'slide')}${deck.update ? ' · new version' : ''}` })));
+    return make('li', {}, make('button', { className: 'card', onclick: () => { play('tap'); choose(deck, cover); } }, cover, make('b', { textContent: deck.title, dir: 'auto' }), make('span', { textContent: `${by(deck)} · ${count(deck.slides, 'slide')}${deck.update ? ' · new version' : ''}` })));
   };
 
   // ---------- from the list to a deck and back: its picture grows into the stage ----------
@@ -122,7 +123,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     stage.firstChild.onload = e => e.target.focus({ preventScroll: true });
     return [button('← All decks', back, 'back'), stage,
       make('div', { className: 'facts' },
-        make('div', {}, make('h2', { textContent: deck.title }), p(`By ${deck.author} · ${count(deck.slides, 'slide')}${deck.downloads ? ` · ${count(deck.downloads, 'download')}` : ''}`), ...(deck.about ? [p(deck.about, 'about')] : [])),
+        make('div', {}, make('h2', { textContent: deck.title, dir: 'auto' }), p(`By ${by(deck)} · ${count(deck.slides, 'slide')}${deck.downloads ? ` · ${count(deck.downloads, 'download')}` : ''}`), ...(deck.about ? [make('p', { textContent: deck.about, className: 'about', dir: 'auto' })] : [])),
         make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : waits ? [] : [button('Add to my decks', add(deck, opened), 'main'), button('Use as a reference', add(deck, reference), 'again'), p('Free to use and change. You do not have to credit anyone.')]),
           ...(failed ? [problem(failed)] : []),
           ...(waits ? [] : [make('button', { className: 'link', textContent: 'Report this deck', onclick: () => invoke('open_page', { url: `https://github.com/AGhaith/bardi/issues/new?title=${encodeURIComponent(`Report a store deck: ${deck.id}`)}&body=${encodeURIComponent('What is wrong with it? This page is public, so do not include anything private.')}` }) })]))),
@@ -132,7 +133,8 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   // ---------- all decks ----------
   const grid = make('ul', { className: 'grid' });
   const fill = () => {
-    const words = find.toLowerCase().split(/\s+/).filter(Boolean), shown = decks.filter(d => words.every(w => `${d.title} ${d.about} ${d.author}`.toLowerCase().includes(w)));
+    const simple = s => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(); // as in the deck menu (index.html)
+    const words = simple(find).split(/\s+/).filter(Boolean), shown = decks.filter(d => words.every(w => simple(`${d.title} ${d.about} ${d.author}`).includes(w)));
     grid.replaceChildren(...(shown.length ? shown.map((d, k) => { const el = card(d); el.style.setProperty('--k', Math.min(k, 12)); return el; }) : [make('li', { className: 'none' }, p(decks.length ? `No deck matches “${find}”.` : 'No decks yet. Open one of yours, press Share, and put it in the store.'))]));
   };
   function draw() {
