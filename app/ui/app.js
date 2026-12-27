@@ -51,7 +51,10 @@ addEventListener('message', e => {
 await listAll(invoke).catch(() => {}); // the menu itself says when the list cannot be read
 deck.src = home;
 const shown = new Promise(done => deck.addEventListener('load', () => done(invoke('show_window')), { once: true }));
-$('home').onclick = () => { shop(false); deck.src = home; };
+$('home').onclick = () => { shop(false); deck.src = home; deck.focus(); };
+// the page hears its keys (/ to search, D for light or dark) without a click first
+const rest = () => { if (document.activeElement === document.body) deck.focus({ preventScroll: true }); };
+deck.addEventListener('load', rest);
 $('folder').onclick = () => invoke('open_folder');
 $('theme').onclick = () => { play('tap'); say(deck.hidden ? 'theme-hidden' : 'theme'); }; // the page on screen keeps the choice and answers with it (theme.js)
 const drawSound = () => $('sound').setAttribute('aria-pressed', !muted());
@@ -394,7 +397,7 @@ const updates = () => { play('tap'); show('update'); update.look(); };
 const cover = (props, done = () => {}, page = welcome) => {
   const behind = [document.querySelector('header'), document.querySelector('main')], was = document.activeElement;
   behind.forEach(el => { el.inert = true; });
-  return page({ make, privacy, play, shown, ...props, done: () => { behind.forEach(el => { el.inert = false; }); if (was?.isConnected) was.focus(); done(); } });
+  return page({ make, privacy, play, shown, ...props, done: () => { behind.forEach(el => { el.inert = false; }); if (was?.isConnected) was.focus(); rest(); done(); } });
 };
 const account = startBackup({ show: (...ask) => cover({ ask }), play, updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
 
