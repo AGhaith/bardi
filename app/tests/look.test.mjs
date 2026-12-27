@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { fine, looking, show, touched } from '../ui/look.js';
+const deck = (css, ...bodies) => `<html><style>\n${css}\n</style>\n${bodies.map((b, k) => `<section class="slide ${'abc'[k]}-look" aria-label="Slide ${k + 1}: x">${b}</section>`).join('\n')}</html>`;
+const old = deck('.a-look h1 { color: red; }', '<h1>one</h1>', '<p>two</p>', '<canvas data-scene="moon"></canvas>');
+assert.deepEqual(touched(old, old), []);
+assert.deepEqual(touched(old, old.replace('two', 'zwei')), [2]);
+assert.deepEqual(touched('', old), [1, 2, 3], 'a new deck');
+assert.deepEqual(touched(old, old.replace('color: red', 'color: blue')), [1], 'its style changed');
+assert.deepEqual(touched(old, old.replace('</style>', "</style>\n<script>scene3d('moon', () => {});</script>")), [3], 'its scene changed');
+assert.deepEqual(touched(old, old.replace('<style>\n', '<style>\n:root { --bg: red; }\n'), 2), [2], 'everywhere: the open one stands for all');
+assert.deepEqual(touched(old, old.replace('<html>', '<html><meta name="deck-version" content="2">')), []);
+for (const yes of ['OK', 'ok.', '**OK**', '', ' Okay! ']) assert.ok(fine(yes), yes);
+for (const no of ['OK, I moved the title.', 'I moved the title.']) assert.ok(!fine(no), no);
+assert.equal(looking([2]), 'Checking how slide 2 looks');
+assert.equal(looking([2, 3, 5]), 'Checking how slides 2, 3 and 5 look');
+assert.match(show([{ file: 'decks/a "b.html', slide: 2, path: 'x/1-slide-2.jpg' }]), /slide 2 of "decks\/a \\"b\.html": \.attached\/x\/1-slide-2\.jpg/);
+console.log('look ok');

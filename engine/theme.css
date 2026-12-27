@@ -308,7 +308,7 @@
   @keyframes fill-left { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 
   /* edit mode: freeze looping effects so you edit a calm slide */
-  :is(.kit-edit, .kit-embed) :is(tr td, .steps div::before, .recap li::before, .graph .ring, .vs-mid::after, .cursor) { animation: none !important; }
+  :is(.kit-edit, .kit-embed:not(.kit-look)) :is(tr td, .steps div::before, .recap li::before, .graph .ring, .vs-mid::after, .cursor) { animation: none !important; }
   .kit-edit .graph .packet { display: none; }
 
   /* more blocks */

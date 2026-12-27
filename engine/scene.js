@@ -133,6 +133,13 @@
   };
 
   window.scenesReady = () => !loading && ![...active()].some(stale); // for picture.js
+  // for look.js: the scenes on this slide at second t, at once. `end`: when everything has arrived
+  window.scenesAt = t => {
+    clearTimeout(leaving);
+    const list = [...active()].filter(c => scenes.has(c.dataset.scene));
+    list.forEach(c => draw(c, t, .5));
+    return { ready: !loading, end: Math.max(0, ...list.map(c => scenes.get(c.dataset.scene).still)) };
+  };
   window.scene3d = (name, build, { still = 6 } = {}) => { scenes.set(name, { build, still }); wake(); };
   addEventListener('load', () => {
     wake();

@@ -10,6 +10,7 @@ import { mute, muted, play } from './sound.js';
 import { startStore } from './store.js';
 import { startUpdate } from './update.js';
 import { newDeck } from './newdeck.js';
+import { fine, looking, pictures, show as seen, touched } from './look.js';
 import { waiting } from './waiting.js';
 import { welcome } from './welcome.js';
 
@@ -370,6 +371,7 @@ async function ready() {
 
 // ---------- one message ----------
 const stamps = async () => new Map((await invoke('list_files')).map(f => [f.path, f.stamp]));
+let glances = ''; // where the pictures are that the assistant looks at
 let stopped = false, blocked = false; // blocked: a message waits for another chat's answer
 async function ask(message, given = []) {
   const own = chat, here = () => own === chat; // another chat may be opened meanwhile
@@ -391,10 +393,13 @@ async function ask(message, given = []) {
   const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, slide: at.slide - 1 });
   el.append(wait.el);
   add(own.live = el);
-  const parts = new Map(), named = new Set();
+  const answered = new Map(), named = new Set(), olds = new Map(); // olds: decks as they were when the assistant last saw them
+  let parts = answered;
+  const recall = path => { if (!olds.has(path)) olds.set(path, source(path).catch(() => '')); };
+  if (open) recall(open);
   const version = await invoke('keep_version').catch(() => null), first = await stamps(), listed = names = await readList().catch(() => '');
   let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
-  const paint = () => { queued = false; const stay = here() && pinned(); write(body, turn.text = [...parts.values()].join('\n\n')); if (stay) log.scrollTop = log.scrollHeight; };
+  const paint = () => { queued = false; const stay = here() && pinned(); write(body, turn.text = [...answered.values()].join('\n\n')); if (stay) log.scrollTop = log.scrollHeight; };
   // an agent names a deck when it reads one too, so only a changed file counts
   const compare = () => checking = checking.then(async () => {
     const now = await stamps();
@@ -413,7 +418,7 @@ async function ask(message, given = []) {
       if (e.session) session = e.session;
       if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); wait.say('Writing'); if (!queued) { queued = true; requestAnimationFrame(paint); } }
       if (e.doing) e.on ? wait.step(e.on, e.doing) : wait.say(e.doing);
-      if (e.used?.length) { e.used.forEach(f => named.add(f)); compare(); }
+      if (e.used?.length) { e.used.forEach(f => { named.add(f); recall(f); }); compare(); }
       if (e.failed) turn.failed = e.failed;
     }
   };
@@ -423,10 +428,26 @@ async function ask(message, given = []) {
     await new Promise(r => setTimeout(r, 60));
     place = where(at.path.slice(1), at.slide, at.picked);
   }
-  const pass = earlier => {
+  const pass = (earlier, prompt = place + tell(given) + (message || 'Look at what I attached.'), shown = given.flatMap(g => g.parts.filter(p => /\.(png|jpe?g|gif|webp)$/i.test(p)).map(p => `${g.id}/${p}`)).slice(0, 20)) => {
     const events = Object.assign(new Channel(), { onmessage: hear }); // a channel serves one call only
     const told = earlier.length ? `[Earlier in this chat:\n${earlier.map(t => `${t.who === 'you' ? 'User' : 'Bardi'}: ${tell(t.given)}${t.text}`).join('\n').slice(-8000)}]\n\n` : '';
-    return invoke('chat', { agent, model: use.model[agent] || null, session: session || null, prompt: told + place + tell(given) + (message || 'Look at what I attached.'), pictures: given.flatMap(g => g.parts.filter(p => /\.(png|jpe?g|gif|webp)$/i.test(p)).map(p => `${g.id}/${p}`)).slice(0, 20), events }).catch(why => { turn.failed ||= String(why); });
+    return invoke('chat', { agent, model: use.model[agent] || null, session: session || null, prompt: told + prompt, pictures: shown, events }).catch(why => { turn.failed ||= String(why); });
+  };
+  const glance = async files => {
+    const id = crypto.randomUUID().slice(0, 8), shots = [], jobs = [];
+    for (const file of files) {
+      const now = await source(file).catch(() => ''), slides = touched(await olds.get(file) || '', now, file === at.path.slice(1) ? at.slide : 0);
+      olds.set(file, now);
+      jobs.push([file, slides.slice(0, 12 - jobs.reduce((n, [, s]) => n + s.length, 0))]);
+    }
+    const all = jobs.flatMap(([, slides]) => slides);
+    if (all.length) wait.say(looking(all));
+    glances = id;
+    for (const [file, slides] of jobs) if (slides.length) for (const { slide, picture } of await pictures({ make, home, file, slides, theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', stopped: () => stopped })) {
+      const path = `${id}/${shots.length + 1}-slide-${slide}.jpg`;
+      if (await invoke('attach_file', new Uint8Array(picture), { headers: { path: encodeURIComponent(path) } }).then(() => true, () => false)) shots.push({ file, slide, path });
+    }
+    return shots;
   };
   let mended = await pass(missed);
   // agents delete old conversations: start a new one and tell it what was said
@@ -434,6 +455,22 @@ async function ask(message, given = []) {
     delete turn.failed;
     session = null;
     mended = await pass(own.turns.slice(0, -1));
+  }
+  await compare();
+  const cut = stopped;
+  // it gets to see the slides it changed, twice at most: once to correct them, once to check that
+  for (let round = 1; round < 3 && session && !stopped && !turn.failed; round++) {
+    const shots = await glance(turn.files.filter(f => f !== LIST));
+    if (!shots.length || stopped) break;
+    parts = new Map();
+    const more = await pass([], seen(shots), shots.map(s => s.path));
+    if (more?.length) mended = more;
+    await compare();
+    const said = [...parts.values()].join('\n\n'), missed = turn.failed;
+    parts = answered;
+    delete turn.failed; // the answer itself is complete
+    if (missed) break;
+    if (!fine(said)) { answered.set(`look ${round}`, said); paint(); }
   }
   if (mended?.length) { turn.mended = true; say('reload'); }
   const found = await listAll(invoke).catch(() => false); // it may have stopped before the new deck was in the menu
@@ -450,7 +487,8 @@ async function ask(message, given = []) {
   }
   paint();
   wait.end();
-  if (stopped) { turn.stopped = true; delete turn.failed; }
+  if (glances) { glances = ''; if (!lost) tidy(); } // the pictures were only for the assistant
+  if (cut) { turn.stopped = true; delete turn.failed; }
   else if (!turn.text && !turn.failed) turn.failed = `${name} stopped without an answer.`;
   play(turn.stopped ? 'stop' : turn.failed ? 'fail' : 'done');
   const stay = here() && pinned();
@@ -474,7 +512,7 @@ async function ask(message, given = []) {
 const grow = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; document.body.classList.toggle('typed', !!text.value.trim() || !!adding.length); };
 // ---------- files for the next message ----------
 let adding = []; // { given, busy }: what `prepare` gives, once it is done
-const tidy = () => invoke('keep_attached', { ids: [...kept.flatMap(c => c.turns).flatMap(t => t.given || []), ...adding.map(a => a.given)].map(g => g.id) }).catch(() => {});
+const tidy = () => invoke('keep_attached', { ids: [...kept.flatMap(c => c.turns).flatMap(t => t.given || []), ...adding.map(a => a.given)].map(g => g.id).concat(glances || []) }).catch(() => {});
 const drawAdding = (problem = '') => {
   $('given').hidden = !adding.length;
   $('given').replaceChildren(...adding.map(a => {

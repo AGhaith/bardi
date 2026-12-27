@@ -22,6 +22,7 @@ engine/             What every deck and the menu run on.
   kit.js, kit.css   The editor. Every class and variable starts with kit-.
   present.js        Presenter view, laser, spotlight and pen. kit.js imports it on first use.
   picture.js        Takes a small picture of a deck's first slide for the menu, and keeps it in the browser.
+  look.html, look.js  Pictures of slides at several moments of their animation, for the assistant in the desktop app.
   scene.js          3D scenes: clock, rendering, thumbnails. Only decks with 3D load it.
   three.js          three.js in one file. Do not edit.
   fonts/            Self-hosted fonts and their license.
@@ -97,6 +98,8 @@ export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 `app/src/chat.md` is what every assistant is told, on top of `AGENTS.md` and the skill `bardi.md`. Claude Code and Codex get it as instructions, Antigravity with the first message. Its limits are also enforced: `chat` in `agents.rs` reads the app's own files before a message and puts back any that changed, so only decks, the list and pictures can change.
 
 A message also says where the user is: the deck, the slide and what is selected on it. The deck reports that itself (`report` in `kit.js`), and a deck can come from a stranger, so `picked` and `where` in `app/ui/agents.js` shorten it and keep it inside its quotes.
+
+After an answer that changed slides, the assistant is shown them, twice at most. `app/ui/look.js` works out which slides look different, opens `engine/look.html` in a frame nobody sees, and passes the pictures on with a message of its own. `engine/look.js` holds the animations of a slide and sets them to seven moments, so nothing has to play. The pictures are deleted when the answer is done. If all is well the assistant says OK, and the chat does not show it.
 
 ## Updates
 

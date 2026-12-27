@@ -54,6 +54,7 @@ fn main() {
                 .title("Bardi")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(900.0, 600.0)
+                .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled) // the assistant goes on, and gets its pictures, while another window covers this one
                 .disable_drag_drop_handler() // else the page never hears of a file dropped on the chat
                 .visible(false) // ui/app.js shows it once it has something to show
                 // the presenter view is the only second window; its label is in no capability, so it cannot call the app

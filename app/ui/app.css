@@ -95,6 +95,7 @@ input, textarea { transition: border-color .15s, box-shadow .15s; }
 .body pre code { background: none; padding: 0; }
 .wait { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; }
 .wait i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1s ease-in-out infinite alternate; }
+.look { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform: scale(.01); transform-origin: 0 0; opacity: .01; pointer-events: none; z-index: -1; } /* look.js: on the page, or the browser would not draw it */
 /* the wait: waiting.js */
 .busy-w { --paper: #f7f2e6; --ink: #1d1a15; --soft: #cfc5b0; --mark: #c4541f; display: grid; gap: 6px; }
 .board { height: 128px; border-radius: 14px; overflow: hidden; background: var(--surface); contain: strict; -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
