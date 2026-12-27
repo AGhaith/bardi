@@ -1,4 +1,4 @@
-- The first version of the Bardi desktop app, for Macs with Apple silicon and for Windows. It is a beta.
+- The first version of the Bardi desktop app, for Macs with Apple silicon and for Windows.
 - Chat with Claude Code, Codex or Antigravity to make and change decks.
 - Edit every slide by hand, and present with notes, a timer, a pointer and a pen.
 - Share a deck with a link and a round code, or save it as a .bardi file.
