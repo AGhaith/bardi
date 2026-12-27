@@ -8,7 +8,12 @@ export const LAND = `<path class="far" d="M0 260C300 120 560 90 860 210S1500 330
     <path class="mid" d="M0 420C360 420 620 220 1010 300S1640 470 2040 330V620H0Z"/>
     <path class="near" d="M0 520C420 380 760 560 1180 480S1760 440 2040 540V620H0Z"/>`;
 export const size = title => title.length > 60 ? 84 : title.length > 32 ? 112 : 160;
-export const starter = (title, look = '') => `<!doctype html>
+/** `alone` leaves only the opening, with just the title: the chat writes the rest. */
+export const starter = (title, look = '', alone = false) => {
+  const all = deck(title, look);
+  return alone ? all.replace(/(<\/section>\n)[^]*<\/section>\n/, '$1').replace(/\n    <p class="lead".*/, '').replace('<span id="tot">05', '<span id="tot">01') : all;
+};
+const deck = (title, look) => `<!doctype html>
 <html ${language(title)}${look && ` data-look="${look}"`}>
 <head>
 <meta charset="utf-8">

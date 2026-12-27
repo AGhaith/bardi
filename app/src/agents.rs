@@ -60,12 +60,28 @@ pub fn agent_login(library: State<Library>, agent: String) -> Result<(), String>
     if done.status.success() { Ok(()) } else { Err("The sign-in did not finish.".into()) }
 }
 
-/// The agent's own list of models, as it prints it. Claude Code has no such command; the panel knows its aliases.
+/// The agent's own list of models, as it prints it.
 #[tauri::command(async)]
 pub fn agent_models(library: State<Library>, agent: String) -> Result<String, String> {
-    let args: &[&str] = match agent.as_str() { "codex" => &["debug", "models"], "agy" => &["models"], _ => return Ok(String::new()) };
+    let args: &[&str] = match agent.as_str() { "codex" => &["debug", "models"], "agy" => &["models"], _ => return claude_models(command(&agent, &library)?) };
     let out = command(&agent, &library)?.args(args).output().map_err(|e| e.to_string())?;
     if out.status.success() { Ok(String::from_utf8_lossy(&out.stdout).into()) } else { Err("The model list is not available.".into()) }
+}
+
+/// Claude Code has no command for it, but says it when a program connects. No message is sent, so it costs nothing.
+fn claude_models(mut command: Command) -> Result<String, String> {
+    command.args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--restricted", "--strict-mcp-config", "--no-session-persistence"]);
+    let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
+    if let Some(mut pipe) = child.stdin.take() { let _ = pipe.write_all(b"{\"type\":\"control_request\",\"request_id\":\"models\",\"request\":{\"subtype\":\"initialize\"}}\n"); }
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    only_models(&String::from_utf8_lossy(&out.stdout)).ok_or_else(|| "The model list is not available.".into())
+}
+
+/// The same answer also holds the user's account, which the window has no need to see.
+fn only_models(out: &str) -> Option<String> {
+    let list = out.lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok()).find_map(|v| v["response"]["response"]["models"].as_array().cloned())?;
+    let models: Vec<_> = list.iter().map(|m| serde_json::json!({ "value": m["value"], "resolvedModel": m["resolvedModel"], "displayName": m["displayName"], "description": m["description"] })).collect();
+    Some(serde_json::json!({ "models": models }).to_string())
 }
 
 /// Every agent may read and change files in the library. None may reach further.
@@ -177,6 +193,14 @@ mod tests {
             run(shell("sleep 20 & wait"), "", &running, |_| {}).unwrap(); // the sleep holds stdout open until it is killed
         });
         assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn only_the_models_reach_the_window() {
+        let said = "{\"type\":\"system\"}\n{\"response\":{\"response\":{\"account\":{\"email\":\"a@b.c\"},\"models\":[{\"value\":\"opus\",\"description\":\"Opus 5.6\"}]}}}\n";
+        let list = only_models(said).unwrap();
+        assert!(list.contains("Opus 5.6") && !list.contains("a@b.c"));
+        assert!(only_models("error: unknown option").is_none());
     }
 
     #[test]

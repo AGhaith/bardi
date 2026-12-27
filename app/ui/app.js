@@ -37,10 +37,12 @@ addEventListener('message', e => {
   if (e.data?.picked) { at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); return about(); }
   if (typeof e.data?.bardi !== 'string') return;
   const url = new URL(e.data.bardi, origin);
+  const was = at.path.startsWith('/decks/');
   at = { path: decodeURIComponent(url.pathname).replace(/^\/index\.html$/, '/'), slide: parseInt(url.hash.slice(1), 10) || 1, picked: at.path === decodeURIComponent(url.pathname) ? at.picked : [] };
   const inDeck = at.path.startsWith('/decks/');
   title = inDeck ? e.data.title : 'Your decks';
   $('about').hidden = !inDeck;
+  if (was !== inDeck && log.querySelector('.hello')) hello();
   head();
   if (showing === 'share') { if (inDeck) share.show(at.path.slice(1)); else show('share'); }
   about();
@@ -78,7 +80,7 @@ const show = name => {
   if (after && before !== after && at.path.startsWith('/decks/') && !calm.matches) deck.animate([{ transform: `translateX(${(before - after) / 2}px) scale(${size(before) / size(after)})` }, { transform: 'none' }], { duration: 320, easing: EASE });
   panel.inert = !showing;
   for (const tab of ['chat', 'backup', 'share', 'update']) $(`${tab}-tab`).setAttribute('aria-expanded', showing === tab);
-  if (showing === 'chat') { $('text').focus({ preventScroll: true }); ready(); }
+  if (showing === 'chat') { $('text').focus({ preventScroll: true }); ready().then(yes => yes && loadModels()); }
 };
 $('chat-tab').onclick = () => { play('tap'); show('chat'); };
 $('backup-tab').onclick = () => { play('tap'); show('backup'); };
@@ -173,19 +175,23 @@ const draw = () => {
   if (chat.turns.length) {
     log.replaceChildren(...chat.turns.map(turn => { if (turn.who === 'you') return you(turn); const el = answer(turn); finish(el, turn); return el; }));
     log.scrollTop = log.scrollHeight;
-  } else log.replaceChildren(make('div', { className: 'hello' },
-    make('h2', { textContent: 'What should your next deck be about?' }),
-    make('p', { textContent: 'Describe it, or open a deck and ask for a change. You see every edit as it happens.' }),
-    ...['Make a 10-slide deck about how coffee is made, for people who have only had instant', 'Make the opening slide fill the whole screen'].map(t =>
-      make('button', { textContent: t, onclick: () => { text.value = t; grow(); text.focus(); } }))));
+  } else hello();
 };
+// an empty chat asks about what is open: all decks, or one
+function hello() {
+  const [ask, how, ...ideas] = at.path.startsWith('/decks/')
+    ? ['What should this deck say?', 'Ask for slides, other words or another look. You see every edit as it happens.', 'Add a slide that compares two things side by side', 'Make the opening slide fill the whole screen']
+    : ['What should your next deck be about?', 'Describe it, or open a deck and ask for a change. You see every edit as it happens.', 'Make a 10-slide deck about how coffee is made, for people who have only had instant', 'Make a 5-slide deck that explains gravity to children'];
+  log.replaceChildren(make('div', { className: 'hello' }, make('h2', { textContent: ask }), make('p', { textContent: how }),
+    ...ideas.map(t => make('button', { textContent: t, onclick: () => { text.value = t; grow(); text.focus(); } }))));
+}
 
 // ---------- which agent, which model ----------
 const menu = $('menu'), pick = $('pick'), lists = {}, states = {};
 const label = () => {
-  const id = chat.model[chat.agent] || '';
+  const id = chat.model[chat.agent] || '', m = (lists[chat.agent] || models(chat.agent, '')).find(m => m.id === id);
   pick.children[0].textContent = AGENTS[chat.agent].name;
-  pick.children[1].textContent = id ? lists[chat.agent]?.find(m => m.id === id)?.name || id : 'Default';
+  pick.children[1].textContent = m?.now || m?.name || id;
   pick.setAttribute('aria-label', `Agent and model: ${pick.children[0].textContent}, ${pick.children[1].textContent}`);
 };
 const option = (on, props, ...kids) => { const el = make('button', { type: 'button', tabIndex: on ? 0 : -1, ...props }, ...kids); return el; };
@@ -199,7 +205,8 @@ const drawMenu = () => {
   }));
   const list = lists[chat.agent] || models(chat.agent, ''), chosen = chat.model[chat.agent] || '';
   $('models').replaceChildren(...list.map(m => {
-    const on = m.id === chosen, el = option(on, { onclick: () => { play('tap'); chat.model[chat.agent] = m.id; remember(); label(); closeMenu(); } }, make('span', { textContent: m.name }), ...(m.id ? [] : [make('small', { textContent: `Chosen by ${AGENTS[chat.agent].name}` })]));
+    const on = m.id === chosen, el = option(on, { onclick: () => { play('tap'); chat.model[chat.agent] = m.id; remember(); label(); closeMenu(); } }, make('span', { textContent: m.name }), make('small', { textContent: m.context ? `${Math.round(m.context / 1000)}K context` : '' }), make('small', { className: 'for', textContent: m.id ? m.about || '' : `${AGENTS[chat.agent].name} chooses${m.now ? `. Now ${m.now}` : ''}` }));
+    if (m.id) el.title = m.id;
     el.setAttribute('role', 'option');
     el.setAttribute('aria-selected', on);
     return el;
@@ -209,9 +216,12 @@ const drawMenu = () => {
 };
 const loadModels = async () => {
   const agent = chat.agent;
-  if (lists[agent]?.length > 1) return;
-  lists[agent] = models(agent, await invoke('agent_models', { agent }).catch(() => ''));
+  if (lists[agent]) return;
+  $('models').ariaBusy = 'true';
+  const raw = await invoke('agent_models', { agent }).catch(() => '');
+  if (raw) lists[agent] = models(agent, raw); // else asked again next time
   if (agent !== chat.agent) return;
+  $('models').ariaBusy = 'false';
   label();
   if (!menu.hidden) { const inside = ['agents', 'models'].find(id => $(id).contains(document.activeElement)); drawMenu(); if (inside) $(inside).querySelector('[tabindex="0"]').focus(); }
 };
@@ -413,8 +423,8 @@ const online = [ // where a deck can still be after it is deleted here
   { stays: 'its share link keeps working', has: path => share.linked(path), end: path => share.unshare(path) },
   { stays: 'it stays in the deck store', has: path => store.offered(path), end: path => store.withdraw(path) },
 ];
-const manage = startManage({ make, invoke, play, openDeck, frame: deck, online, refresh: () => say('reload'), newPage: props => cover(props, undefined, newDeck), askChat: words => setTimeout(() => suggest(words, words.length, words.length)) });
-store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck,
+const manage = startManage({ make, invoke, play, openDeck, frame: deck, online, refresh: () => say('reload'), newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => suggest(words, words.length, words.length) });
+store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, own: () => $('home').click(),
   reference: path => {
     openDeck(path);
     suggest(`Make a new deck about YOUR TOPIC. Use ${path} as the reference for its look and animation, and leave that file as it is.`, 22, 32);
