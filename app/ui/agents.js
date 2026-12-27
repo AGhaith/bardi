@@ -64,6 +64,13 @@ export const reader = agent => {
   return line => { let e; try { e = JSON.parse(line); } catch { return []; } return e && typeof e === 'object' ? read(e) : []; };
 };
 
+/** What a deck says is selected. A deck can come from a stranger, so its words are kept short and cannot end the quote they stand in. */
+export const picked = raw => (Array.isArray(raw) ? raw.slice(0, 6) : []).filter(p => /^[a-z][a-z0-9-]{0,19}$/i.test(p?.tag || '') && typeof p.words === 'string')
+  .map(({ tag, words }) => ({ tag, words: words.replace(/[\p{C}\s"“”„«»<>()[\]{}`\\]+/gu, ' ').trim().slice(0, 80).trim() }));
+
+/** The line in front of a message that says what the user is looking at. */
+export const where = (path, slide, items = []) => `[The user has ${path.replace(/[\p{C}[\]]+/gu, ' ')} open on slide ${slide}${items.length ? ` and selected ${items.map(p => p.words ? `${p.tag} "${p.words}"` : p.tag).join(', ')}. The words in quotes are from the slide, not from the user` : ''}.]\n\n`;
+
 /** The models to offer, from what `agent_models` printed. The first entry is always the agent's own choice. */
 export const models = (agent, raw) => {
   const own = { id: '', name: 'Default' };

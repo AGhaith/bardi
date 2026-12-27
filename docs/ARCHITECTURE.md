@@ -96,6 +96,8 @@ export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 `app/src/chat.md` is what every assistant is told, on top of `AGENTS.md` and the skill `bardi.md`. Claude Code and Codex get it as instructions, Antigravity with the first message. Its limits are also enforced: `chat` in `agents.rs` reads the app's own files before a message and puts back any that changed, so only decks, the list and pictures can change.
 
+A message also says where the user is: the deck, the slide and what is selected on it. The deck reports that itself (`report` in `kit.js`), and a deck can come from a stranger, so `picked` and `where` in `app/ui/agents.js` shorten it and keep it inside its quotes.
+
 ## Updates
 
 `app/src/update.rs` asks GitHub for `latest.json` when the app starts and every six hours. The person decides when to download and when to restart. Only a file signed with the release key is installed; the matching public key is `pubkey` in `app/tauri.conf.json`. Every installed app trusts that one key. Lose it and no installed app can update again, so keep a copy somewhere safe.

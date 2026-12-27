@@ -66,6 +66,7 @@ input, textarea { transition: border-color .15s, box-shadow .15s; }
 #log { flex: 1; overflow-y: auto; padding: 18px 18px 8px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; user-select: text; -webkit-user-select: text; cursor: auto; overscroll-behavior: contain; }
 #log > * { max-width: 100%; overflow-wrap: anywhere; animation: arrive .28s var(--ease); }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+.you, .body :is(p, li, h3), textarea, .asking input { unicode-bidi: plaintext; } /* each line runs the way its own language does */
 .you { align-self: flex-end; max-width: 88% !important; background: var(--surface); border-radius: 14px; padding: 9px 13px; white-space: pre-wrap; }
 .answer { display: grid; gap: 8px; }
 .answer > * { min-width: 0; }

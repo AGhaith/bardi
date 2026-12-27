@@ -1,4 +1,4 @@
-import { AGENTS, blocks, models, reader } from './agents.js';
+import { AGENTS, blocks, models, picked, reader, where } from './agents.js';
 import { startBackup } from './backup.js';
 import { startOpened } from './opened.js';
 import { startShare } from './share.js';
@@ -16,7 +16,7 @@ document.documentElement.classList.toggle('mac', navigator.platform.startsWith('
 // ---------- the deck on screen ----------
 const deck = $('deck'), home = await invoke('server_url'), origin = new URL(home).origin;
 const say = word => deck.contentWindow.postMessage(word, origin);
-let at = { path: '/', slide: 1 }, title = 'Bardi', showing = null; // the open panel
+let at = { path: '/', slide: 1, picked: [] }, title = 'Bardi', showing = null; // the open panel
 let store = null, file = null; // two pages that can lie over the deck
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), EASE = 'cubic-bezier(.32, .72, 0, 1)';
 const head = () => {
@@ -24,18 +24,24 @@ const head = () => {
   if (name !== $('title').textContent) { $('title').textContent = name; $('title').animate([{ opacity: 0 }, {}], { duration: 220, easing: 'ease' }); }
   $('share-tab').hidden = !!store?.open || !!file?.open || !at.path.startsWith('/decks/');
 };
+// what "this" means in a message
+const about = () => {
+  const [one, ...more] = at.picked;
+  $('about').lastElementChild.textContent = `${at.path.slice(7)}, slide ${at.slide}${more.length ? `, ${at.picked.length} things selected` : one ? `, ${one.words ? `“${one.words}”` : 'one thing'} selected` : ''}`;
+};
 addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow) return;
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
+  if (e.data?.picked) { at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); return about(); }
   if (typeof e.data?.bardi !== 'string') return;
   const url = new URL(e.data.bardi, origin);
-  at = { path: decodeURIComponent(url.pathname).replace(/^\/index\.html$/, '/'), slide: parseInt(url.hash.slice(1), 10) || 1 };
+  at = { path: decodeURIComponent(url.pathname).replace(/^\/index\.html$/, '/'), slide: parseInt(url.hash.slice(1), 10) || 1, picked: at.path === decodeURIComponent(url.pathname) ? at.picked : [] };
   const inDeck = at.path.startsWith('/decks/');
   title = inDeck ? e.data.title : 'Your decks';
   $('about').hidden = !inDeck;
   head();
   if (showing === 'share') { if (inDeck) share.show(at.path.slice(1)); else show('share'); }
-  $('about').lastElementChild.textContent = `${at.path.slice(7)}, slide ${at.slide}`;
+  about();
   document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
 });
 deck.src = home;
@@ -261,16 +267,16 @@ async function ask(message) {
       if (e.failed) turn.failed = e.failed;
     }
   };
-  let where = '';
+  let place = '';
   if (at.path.startsWith('/decks/')) {
     say('where');
     await new Promise(r => setTimeout(r, 60));
-    where = `[The user has ${at.path.slice(1)} open on slide ${at.slide}.]\n\n`;
+    place = where(at.path.slice(1), at.slide, at.picked);
   }
   const pass = earlier => {
     const events = Object.assign(new Channel(), { onmessage: hear }); // a channel serves one call only
     const told = earlier.length ? `[Earlier in this chat:\n${earlier.map(t => `${t.who === 'you' ? 'User' : 'Bardi'}: ${t.text}`).join('\n').slice(-8000)}]\n\n` : '';
-    return invoke('chat', { agent, model: chat.model[agent] || null, session: session || null, prompt: told + where + message, events }).catch(why => { turn.failed ||= String(why); });
+    return invoke('chat', { agent, model: chat.model[agent] || null, session: session || null, prompt: told + place + message, events }).catch(why => { turn.failed ||= String(why); });
   };
   let mended = await pass(missed);
   // agents delete old conversations: start a new one and tell it what was said

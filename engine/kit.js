@@ -280,7 +280,11 @@
     needsSel.forEach(b => { b.disabled = !sel.size; });
     selInfo.textContent = sel.size ? `${sel.size} ${sel.size === 1 ? 'item' : 'items'} selected` : 'Nothing selected';
     positionBox();
+    report();
   };
+  // the desktop app shows this above a message and sends it along (app/ui/app.js)
+  const looking = () => ({ slide: cur() + 1, picked: [...sel].slice(0, 6).map(el => ({ tag: el.localName, words: (el.innerText || el.textContent || el.getAttribute('aria-label') || el.alt || '').trim().slice(0, 200) })) });
+  const report = () => { if (parent !== window && !frameElement) parent.postMessage(looking(), '*'); };
   const unselect = el => { el.classList.remove('kit-sel'); sel.delete(el); select([...sel]); };
 
   const wake = () => {
@@ -776,7 +780,7 @@
     const from = cur();
     deckShow?.(n);
     const at = cur();
-    if (at !== from) { commit(); extra?.clear(); }
+    if (at !== from) { commit(); extra?.clear(); report(); }
     if (extra?.active() === 'black') extra.leave(); // the next slide is there to be seen
     syncNote();
     extra?.send();
