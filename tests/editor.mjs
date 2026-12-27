@@ -176,6 +176,14 @@ try {
   await page.keyboard.press('Control+b');
   assert.equal(await title.evaluate(e => e.style.fontWeight), '', 'bold again is its own weight again');
 
+  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?steps#2`);
+  await page.waitForTimeout(400); // the stage finds its size
+  const steps = page.locator('.slide.is-active .steps').first(), columns = () => steps.evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+  assert.equal(await columns(), 3);
+  await steps.locator('h3').nth(1).click({ modifiers: ['Alt'] });
+  await page.keyboard.press('Delete');
+  assert.equal(await columns(), 2, 'two steps share the width');
+
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
 } finally {
