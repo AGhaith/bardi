@@ -50,7 +50,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     await ask('/me', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(about) });
   };
   // someone who signed in before Bardi asked these questions
-  const finish = () => join({ make, name: '', privacy, show, tick: () => play('change', 2), save: about => introduce(user, about) }).then(saved => { if (saved) profile.refresh(); });
+  const finish = () => join({ make, leave: 'Not now', name: '', privacy, show, tick: () => play('change', 2), save: about => introduce(user, about) }).then(saved => { if (saved) profile.refresh(); });
   const profile = startProfile({ make, api: (...a) => api(...a), user: () => user, keep: me => keep('user', user = { ...user, me }), finish, play, root: face });
   // Google's page opens in the browser, which then calls this app back on its own address (src/server.rs)
   let back = null;
