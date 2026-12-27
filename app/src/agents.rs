@@ -7,6 +7,9 @@ use tauri::{ipc::Channel, Manager, State};
 /// Who Bardi is, how to work, what is not appropriate and what to leave alone. The limits are also enforced: `chat` puts the app's own files back.
 const RULES: &str = include_str!("chat.md");
 
+/// agy ends its answer without a word when it asks for a command, because nobody is there to allow it.
+const NO_COMMANDS: &str = "- Never run a terminal command: it is refused here and ends your answer. Read, search and edit files with your file tools.";
+
 #[derive(Default)]
 pub struct Running(Mutex<Option<Child>>);
 
@@ -152,7 +155,7 @@ pub fn chat(app: tauri::AppHandle, library: State<Library>, running: State<Runni
     let pictures = pictures.iter().map(|p| library::attached(&library.0, p).filter(|f| f.is_file()).map(|f| f.to_string_lossy().into_owned())).collect::<Option<Vec<_>>>().ok_or("An attached picture is no longer there.")?;
     command.args(arguments(&agent, model.as_deref(), session.as_deref(), &pictures)?);
     // agy has no flag for instructions, so its first message carries them
-    let prompt = if agent == "agy" && session.is_none() { format!("<instructions>\n{RULES}</instructions>\n\n{prompt}") } else { prompt };
+    let prompt = if agent == "agy" && session.is_none() { format!("<instructions>\n{RULES}\n{NO_COMMANDS}\n</instructions>\n\n{prompt}") } else { prompt };
     let input = if agent == "agy" { serde_json::json!({ "event": "user", "message": { "content": prompt } }).to_string() + "\n" } else { prompt };
     let own = library::own_files(&app.path().resource_dir().map_err(|e| e.to_string())?.join("library"), &library.0).map_err(|e| e.to_string())?;
     let done = run(command, &input, &running, |line| { let _ = events.send(line); });
