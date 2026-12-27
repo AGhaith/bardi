@@ -3,6 +3,7 @@
 - **New deck.** Type a title and get five slides to fill in, or let the chat write it.
 - **Rename, duplicate or delete** a deck with the three dots on its card. A deleted deck is kept in the folder "deleted".
 - **Find a deck.** With seven decks or more, the menu has a search field. Press `/` to jump to it.
+- **Show my decks again.** If a mistake in the list hides your decks, one click brings them back.
 - **Arabic and other scripts** work in decks, the menu, the chat and the store, from right to left where needed.
 
 ### Editing and presenting
@@ -22,5 +23,7 @@
 
 - Some pictures were missing from `.bardi` files and store decks. If you sent one with 1.0.1, save or send it again.
 - Deleting a shared deck now asks about its link and its place in the store.
+- The store lists your decks that are waiting or were declined, so you can withdraw them.
+- Undo in the chat needs much less space on Windows.
 - An update no longer overwrites the copy it kept of a file you changed.
 - The app's panels work better with a keyboard and a screen reader.
