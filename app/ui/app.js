@@ -1,4 +1,4 @@
-import { AGENTS, blocks, models, picked, reader, where } from './agents.js';
+import { AGENTS, blocks, models, picked, plain, reader, where } from './agents.js';
 import { startBackup } from './backup.js';
 import { entryOf, listAll, swap } from './list.js';
 import { startOpened } from './opened.js';
@@ -163,7 +163,7 @@ const undoRow = turn => {
 const finish = (el, turn) => {
   if (turn.files?.length) el.append(make('div', { className: 'files' }, ...turn.files.map(fileRow)), ...(turn.version ? [undoRow(turn)] : []));
   if (turn.mended) el.append(make('p', { className: 'quiet', textContent: 'A change to Bardi itself was undone. Chat can only change your decks.' }));
-  if (turn.failed) el.append(make('p', { className: 'error', textContent: turn.failed }));
+  if (turn.failed) el.append(make('p', { className: 'error', textContent: plain(turn.who, turn.failed), title: turn.failed }));
   if (turn.stopped) el.append(make('p', { className: 'quiet', textContent: 'Stopped.' }));
 };
 const draw = () => {
@@ -337,11 +337,12 @@ async function ask(message) {
   play(turn.stopped ? 'stop' : turn.failed ? 'fail' : 'done');
   const stay = pinned();
   finish(el, turn);
-  if (turn.failed && !turn.files.length) el.append(make('button', { className: 'again', textContent: 'Try again', onclick: () => { if (busy) return; chat.turns.splice(-2); draw(); submit(message); } }));
+  if (turn.failed && !turn.files.length) el.append(make('button', { className: 'again', textContent: 'Try again', onclick: () => { if (busy) return; chat.turns.splice(-2); draw(); text.value = message; grow(); submit(message); } })); // the message waits in its box if the agent is not ready
   if (stay) log.scrollTop = log.scrollHeight;
   chat.turns.push(turn);
   if (session) chat.sessions[agent] = { id: session, seen: chat.turns.length };
   remember();
+  if (turn.failed) ready(); // signed out meanwhile: the way back appears
   if (at.path === '/' && (turn.files.length || found)) say('reload');
   busy = false;
   document.body.classList.remove('busy');

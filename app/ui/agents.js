@@ -26,8 +26,10 @@ const claude = () => {
   return e => {
     const out = e.session_id ? [{ session: e.session_id }] : [];
     if (e.parent_tool_use_id) return out; // a helper's inner steps
+    if (e.type === 'system' && e.subtype === 'api_retry' && e.attempt > 1) out.push({ doing: `${e.error_status ? 'Claude is busy' : 'Claude cannot be reached'}. Trying again` }); // this goes on for minutes
     if (e.type === 'stream_event') {
       const { type, delta, content_block: start } = e.event;
+      if (type === 'message_start') out.push({ doing: 'Thinking' });
       if (type === 'content_block_start' && start?.type === 'text') block++;
       if (type === 'content_block_delta' && delta?.type === 'text_delta') out.push({ text: delta.text, key: block });
     } else if (e.type === 'assistant') {
@@ -62,6 +64,15 @@ const agy = () => e => {
 export const reader = agent => {
   const read = { claude, codex, agy }[agent]();
   return line => { let e; try { e = JSON.parse(line); } catch { return []; } return e && typeof e === 'object' ? read(e) : []; };
+};
+
+/** Why an answer failed, in words that say what to do. What an agent says itself about limits is clear, so that stays. */
+export const plain = (agent, why) => {
+  const { name, app } = AGENTS[agent];
+  if (/ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|unable to connect|connection (error|refused|reset)|error sending request|stream disconnected|network (error|is unreachable)|dns error/i.test(why)) return `${name} cannot be reached. Check your internet connection, then try again.`;
+  if (/not logged in|authenticat|unauthori[sz]ed|invalid api key|please run \/login|\b401\b/i.test(why)) return `${app} could not sign you in. Check your internet connection, or sign in again.`;
+  if (/overloaded|internal server error|\b(502|503|529)\b/i.test(why)) return `${name} is overloaded right now. Wait a minute, then try again.`;
+  return why;
 };
 
 /** What a deck says is selected. A deck can come from a stranger, so its words are kept short and cannot end the quote they stand in. */
