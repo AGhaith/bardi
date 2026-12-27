@@ -1,11 +1,15 @@
-"""Checks the rules for saving decks. Run it with `python3 tests/test_serve.py`."""
+"""Checks the rules for saving decks, and starting Bardi twice. Run it with `python3 tests/test_serve.py`."""
+import contextlib
 import http.client
 import http.server
+import io
+import socket
 import sys
 import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import serve  # noqa: E402
@@ -57,6 +61,27 @@ class SaveTest(unittest.TestCase):
         _, version = self.ask("GET")
         self.assertEqual(self.ask("PUT", body="x", If_Match=version, Host="evil.example")[0], 403)
         self.assertEqual(self.deck.read_text(), "first")
+
+
+class StartTest(unittest.TestCase):
+    def test_second_start_only_opens_the_browser(self):
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        running = []
+
+        def serve_forever(server):
+            self.addCleanup(server.server_close)
+            running.append(server)
+            if len(running) == 1:
+                serve.main()  # start again while the first one still holds the port
+
+        with (mock.patch.object(serve, "PORT", port), mock.patch.object(serve.webbrowser, "open") as browser,
+              mock.patch.object(http.server.ThreadingHTTPServer, "serve_forever", serve_forever),
+              contextlib.redirect_stdout(io.StringIO())):
+            serve.main()
+        self.assertEqual(len(running), 1)
+        self.assertEqual(browser.call_count, 2)
 
 
 if __name__ == "__main__":
