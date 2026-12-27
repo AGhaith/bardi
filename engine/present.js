@@ -118,6 +118,7 @@ export function setup({ id, state, go, presenting }) {
   addEventListener('resize', queue);
 
   const clear = () => { strokes = []; drawing = null; queue(); };
+  const undo = () => { strokes.pop(); drawing = null; queue(); };
   const leave = () => {
     if (!tool) return;
     tool = null;
@@ -160,7 +161,7 @@ export function setup({ id, state, go, presenting }) {
     return name;
   };
 
-  return { send, open, toggle, leave, clear, active: () => tool };
+  return { send, open, toggle, leave, clear, undo, active: () => tool };
 }
 
 // ---------- the presenter window ----------

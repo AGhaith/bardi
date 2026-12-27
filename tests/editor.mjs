@@ -112,6 +112,17 @@ try {
   await page.keyboard.press('ArrowRight');
   assert.equal(await black(), 0, 'the next slide brings the deck back');
 
+  // the pen takes back one stroke at a time
+  const ink = () => page.evaluate(() => { const c = document.querySelector('.kit-fx'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((n, v, k) => n + (k % 4 === 3 && v > 0), 0); });
+  const draw = async y => { await page.mouse.move(300, y); await page.mouse.down(); await page.mouse.move(700, y, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(100); };
+  await page.keyboard.press('i');
+  await page.locator('.kit-fx[data-tool="pen"]').waitFor();
+  await draw(300);
+  const first = await ink();
+  await draw(400);
+  assert.ok(first > 0 && await ink() > first, 'the pen draws');
+  for (const left of [first, 0, 0]) { await page.keyboard.press(key + '+z'); await page.waitForTimeout(100); assert.equal(await ink(), left, 'one stroke is taken back'); }
+
   // a side handle moves its own side only, wherever the text starts
   await page.emulateMedia({ reducedMotion: 'reduce' }); // a title that is still arriving changes its width
   for (const [n, dir, side] of [[1, 'ltr', 'e'], [2, 'rtl', 'e'], [3, 'rtl', 'w']]) {

@@ -921,6 +921,7 @@
     if (!ov.hidden) return overviewKeys(e);
     if (!edit && !mod && !e.altKey && TOOLS[key]) return done(), e.repeat || useTool(...TOOLS[key]);
     if (mod && key === 's') return done(), save();
+    if (mod && key === 'z' && extra?.active() === 'pen') return done(), extra.undo();
     if (edit && mod && (key === 'z' || key === 'y')) return done(), (key === 'y' || e.shiftKey ? redo : undo)();
     if (edit && mod && key === 'd' && !strip.contains(document.activeElement)) return done(), duplicate();
     // a focused thumbnail in the strip: keys act on that slide
