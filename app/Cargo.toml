@@ -1,6 +1,6 @@
 [package]
 name = "bardi"
-version = "1.0.0"
+version = "1.0.1"
 description = "Animated slides, built by your coding agent."
 authors = ["AGhaith"]
 license = "MIT"
