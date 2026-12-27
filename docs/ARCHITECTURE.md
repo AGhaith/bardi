@@ -158,6 +158,8 @@ app/tests/          Tests of the window's scripts.
 
 **Undo.** Before each message `library.rs` copies the decks to `.history/` in the library and keeps the last 30 copies. Undo puts the changed files back, after making another copy, so it can be undone too.
 
+**New, rename, duplicate, delete.** The menu page (`index.html`) only says which deck was clicked. The questions and the changes to files are in the app’s own page (`app/ui/manage.js`), so a deck’s code cannot do any of it, and the app listens only while the menu is open. `list.js` in `app/ui/` changes one entry of `decks/list.js` as text and never runs the file. `starter.js` holds the slides of a new deck.
+
 **Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup. `pack.js` compresses decks and shrinks large pictures in the uploaded copy only. A fingerprint of the original goes with it, so the smaller copy is not taken for a different picture.
 
 **Google sign-in.** The app asks the service to start, keeps a secret half called `challenge`, and opens Google's page in the browser. Google returns through the service to `http://127.0.0.1:<port>/signed-in` with the other half. `server.rs` passes that to the window, and only both halves together give a session. To see the welcome screens again, remove `welcomed` from the app's local storage.

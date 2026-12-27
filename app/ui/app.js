@@ -2,6 +2,7 @@ import { AGENTS, blocks, models, reader } from './agents.js';
 import { startBackup } from './backup.js';
 import { startOpened } from './opened.js';
 import { startShare } from './share.js';
+import { startManage } from './manage.js';
 import { mute, muted, play } from './sound.js';
 import { startStore } from './store.js';
 import { startUpdate } from './update.js';
@@ -24,9 +25,11 @@ const head = () => {
   $('share-tab').hidden = !!store?.open || !!file?.open || !at.path.startsWith('/decks/');
 };
 addEventListener('message', e => {
-  if (e.origin !== origin || e.source !== deck.contentWindow || typeof e.data?.bardi !== 'string') return;
+  if (e.origin !== origin || e.source !== deck.contentWindow) return;
+  if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
+  if (typeof e.data?.bardi !== 'string') return;
   const url = new URL(e.data.bardi, origin);
-  at = { path: decodeURIComponent(url.pathname), slide: parseInt(url.hash.slice(1), 10) || 1 };
+  at = { path: decodeURIComponent(url.pathname).replace(/^\/index\.html$/, '/'), slide: parseInt(url.hash.slice(1), 10) || 1 };
   const inDeck = at.path.startsWith('/decks/');
   title = inDeck ? e.data.title : 'Your decks';
   $('about').hidden = !inDeck;
@@ -340,14 +343,19 @@ const copy = path => new Promise((done, stop) => {
   addEventListener('message', hear);
   say('portable');
 });
+// the chat opens with a request, and the part to fill in or check is selected
+const suggest = (words, from, to) => {
+  if (showing !== 'chat') show('chat');
+  text.value = words;
+  grow();
+  text.focus();
+  text.setSelectionRange(from, to);
+};
+const manage = startManage({ make, invoke, play, openDeck, frame: deck, refresh: () => say('reload'), askChat: title => setTimeout(() => { const words = `Make a deck about ${title}`; suggest(words, words.length, words.length); }) });
 store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck,
   reference: path => {
     openDeck(path);
-    if (showing !== 'chat') show('chat');
-    text.value = `Make a new deck about YOUR TOPIC. Use ${path} as the reference for its look and animation, and leave that file as it is.`;
-    grow();
-    text.focus();
-    text.setSelectionRange(22, 32);
+    suggest(`Make a new deck about YOUR TOPIC. Use ${path} as the reference for its look and animation, and leave that file as it is.`, 22, 32);
   } });
 file = startOpened({ make, root: $('opened'), home, copy, invoke, listen, play, openDeck, show: () => {
   shop(false);

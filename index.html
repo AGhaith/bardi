@@ -60,6 +60,17 @@
   .theme:hover { border-color: var(--accent); }
   .theme svg { width: 20px; height: 20px; }
   .sub { color: var(--muted); max-width: 60ch; }
+  /* only in the desktop app, which can make and change files */
+  .new { position: absolute; right: 48px; top: 76px; height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #ebbe70; color: #191917; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .15s, transform .15s; }
+  .new[hidden] { display: none; }
+  .new:hover { background: #f3d08f; }
+  .new:active { transform: scale(.97); }
+  .grid li { position: relative; }
+  .more { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); cursor: pointer; opacity: 0; transition: opacity .15s, border-color .15s; }
+  .more svg { width: 18px; height: 18px; fill: currentColor; }
+  .more:hover { border-color: var(--accent); }
+  .grid li:is(:hover, :focus-within) .more { opacity: 1; }
+  @media (hover: none) { .more { opacity: 1; } }
   .keys { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 22px; font: 400 .8rem "JetBrains Mono", monospace; color: var(--muted); }
   kbd { font: inherit; color: var(--accent); margin-right: 8px; }
 
@@ -94,6 +105,7 @@
     main { padding: 40px 20px 64px; }
     h1 img { width: 200px; }
     .theme { right: 20px; top: 40px; }
+    .new { position: static; margin: 4px 0 20px; }
     .keys { display: none; }
     .meta { flex-wrap: wrap; gap: 2px 16px; }
   }
@@ -121,6 +133,7 @@
 <main>
   <h1><img class="on-dark" src="engine/bardi-on-dark.svg" alt="Bardi" width="750" height="241"><img class="on-light" src="engine/bardi-on-light.svg" alt="Bardi" width="750" height="241"></h1>
   <button class="theme" id="theme" title="Light or dark (D)" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button>
+  <button class="new" id="new" hidden>New deck</button>
   <p class="sub" id="count"></p>
   <p class="keys"><span><kbd>P</kbd>present</span><span><kbd>E</kbd>edit</span><span><kbd>M</kbd>menu</span><span><kbd>D</kbd>light or dark</span></p>
   <ul class="grid" id="grid"></ul>
@@ -133,7 +146,7 @@
   // agents write list.js, so an entry may lack something, and a mistake in it must not leave an empty page
   const decks = (window.DECKS || []).filter(d => d?.file);
   document.getElementById('count').textContent = !window.DECKS ? 'Your decks are safe, but decks/list.js has a mistake, so they cannot be shown here. Undo the last change to it, or ask your agent to repair it.'
-    : !decks.length ? 'No decks yet. Ask your agent to make one.' : decks.length === 1 ? '1 deck. Click it to open.' : `${decks.length} decks. Pick one to open it.`;
+    : !decks.length ? 'No decks yet. Make one, or ask your agent to.' : decks.length === 1 ? '1 deck. Click it to open.' : `${decks.length} decks. Pick one to open it.`;
   grid.innerHTML = decks.map((d, i) => `
     <li><a class="deck" href="${esc(d.file)}" style="--i:${i}">
       <div class="thumb"></div>
@@ -141,6 +154,18 @@
       <p>${esc(d.about)}</p>
     </a></li>`).join('');
 
+  // the desktop app asks the questions and changes the files; this page only says which deck (app/ui/manage.js)
+  if (window.parent !== window && !window.frameElement) {
+    const tell = data => window.parent.postMessage(data, '*');
+    const make = document.getElementById('new');
+    make.hidden = false;
+    make.onclick = () => tell({ manage: 'new' });
+    grid.querySelectorAll('li').forEach((li, i) => {
+      const more = Object.assign(document.createElement('button'), { className: 'more', title: 'More', ariaLabel: `Rename, duplicate or delete ${decks[i].title || decks[i].file}`, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' });
+      more.onclick = () => { const q = more.getBoundingClientRect(); tell({ manage: 'deck', file: decks[i].file, x: q.right, y: q.bottom }); };
+      li.append(more);
+    });
+  }
   // which picture becomes the slide: the one that was clicked, or the one of the deck you come back from
   const pair = url => grid.querySelectorAll('.deck').forEach(a => { a.querySelector('.thumb').style.viewTransitionName = a.href && a.href === url?.split('#')[0] ? 'deck' : ''; });
   grid.addEventListener('click', e => pair(e.target.closest('.deck')?.href));

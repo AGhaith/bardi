@@ -79,6 +79,7 @@ fn main() {
             library::list_files,
             library::read_file,
             library::write_file,
+            library::delete_deck,
             library::save_picture,
             library::save_deck,
             opened::opened_file,

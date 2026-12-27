@@ -162,6 +162,19 @@ pub fn write_file(library: State<Library>, request: tauri::ipc::Request) -> Resu
     server::save(&file, body).map_err(text)
 }
 
+/// Takes a deck out of the library. The file is kept in the folder `deleted`, under a name that is still free.
+fn remove(root: &Path, path: &str) -> io::Result<()> {
+    if !backed_up(path) || !path.ends_with(".html") { return Err(io::Error::other("Not a deck")) }
+    let (file, bin) = (root.join(path), root.join("deleted"));
+    fs::create_dir_all(&bin)?;
+    let stem = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let to = (1..).map(|n| bin.join(if n == 1 { format!("{stem}.html") } else { format!("{stem} {n}.html") })).find(|f| !f.exists()).expect("numbers do not run out");
+    fs::rename(file, to)
+}
+
+#[tauri::command(async)]
+pub fn delete_deck(library: State<Library>, path: String) -> Result<(), String> { remove(&library.0, &path).map_err(text) }
+
 /// Puts a picture in Downloads under a name that is still free, and returns that name.
 #[tauri::command(async)]
 pub fn save_picture(app: tauri::AppHandle, request: tauri::ipc::Request) -> Result<String, String> {
@@ -299,6 +312,22 @@ mod tests {
         assert_eq!(fs::read(dir.join("my deck code.png")).unwrap(), b"a");
         assert_eq!(new_file(&dir, "../../x", " code", "png", b"c").unwrap(), "------x code.png");
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_deleted_deck_is_kept() {
+        let root = std::env::temp_dir().join(format!("bardi-deleted-{}", std::process::id()));
+        fs::create_dir_all(root.join("decks/img")).unwrap();
+        for body in ["one", "two"] {
+            fs::write(root.join("decks/a b.html"), body).unwrap();
+            remove(&root, "decks/a b.html").unwrap();
+        }
+        assert_eq!(fs::read(root.join("deleted/a b.html")).unwrap(), b"one");
+        assert_eq!(fs::read(root.join("deleted/a b 2.html")).unwrap(), b"two");
+        fs::write(root.join("index.html"), "menu").unwrap();
+        fs::write(root.join("decks/list.js"), "list").unwrap();
+        for no in ["index.html", "decks/list.js", "decks/../index.html", "decks/none.html"] { assert!(remove(&root, no).is_err(), "{no}"); }
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

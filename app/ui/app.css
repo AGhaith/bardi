@@ -210,6 +210,16 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 .photo label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin: 0 14px 24px; font-weight: 500; } .photo input { height: 24px; padding: 0; accent-color: var(--accent); } .photo .error { margin-bottom: 16px; color: var(--warn); } .photo .error:empty { display: none; }
 .photo .row { display: flex; justify-content: center; gap: 8px; } .photo .row button { height: 38px; padding: 0 16px; } .photo .row button:not(.main) { border: 1px solid var(--line); }
 :is(#backup, #share, #update) .error { color: var(--warn); }
+/* a question about a deck: the same window, read from the left */
+.asking { width: min(440px, calc(100vw - 32px)); text-align: left; } .asking form { padding: 0; display: grid; gap: 14px; } .asking p { color: var(--muted); } .asking .error { margin: 0; }
+.asking h2 { overflow-wrap: anywhere; } .asking label { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 4px 0; }
+.asking input { height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); outline: 0; user-select: text; -webkit-user-select: text; } .asking input:focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.asking .row { flex-wrap: wrap; justify-content: flex-start; margin-top: 6px; } .asking .row :last-child { margin-left: auto; }
+.asking .danger { background: var(--warn); color: var(--bg); font-weight: 600; } .asking .row .danger { border: 0; }
+.deck-menu { position: fixed; z-index: 5; min-width: 168px; padding: 6px; display: grid; gap: 2px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); box-shadow: 0 12px 32px rgb(0 0 0 / .28); transform-origin: 100% 0; animation: open .16s var(--ease); }
+.deck-menu button { height: 36px; justify-content: flex-start; color: var(--fg); } .deck-menu button:is(:hover, :focus-visible) { background: var(--surface); } .deck-menu .warn { color: var(--warn); }
+.told { position: fixed; z-index: 4; left: 50%; bottom: 24px; max-width: calc(100vw - 32px); min-height: 46px; padding: 6px 8px 6px 18px; display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); box-shadow: 0 12px 32px rgb(0 0 0 / .28); translate: -50% 0; animation: arrive .24s var(--ease); }
+.told span:last-child { padding-right: 10px; } .told button { color: var(--accent); font-weight: 600; }
 :is(#backup, #share, #update) .error:empty, #welcome .error:empty { display: none; }
 
 /* the first launch: one desert, from dawn to night. It looks the same in both themes. */
