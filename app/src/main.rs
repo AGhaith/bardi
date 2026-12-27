@@ -54,6 +54,7 @@ fn main() {
                 .title("Bardi")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(900.0, 600.0)
+                .disable_drag_drop_handler() // else the page never hears of a file dropped on the chat
                 .visible(false) // ui/app.js shows it once it has something to show
                 // the presenter view is the only second window; its label is in no capability, so it cannot call the app
                 .on_new_window(move |url, features| {
@@ -79,6 +80,9 @@ fn main() {
             library::list_files,
             library::read_file,
             library::write_file,
+            library::attach_file,
+            library::place_attached,
+            library::keep_attached,
             library::taken_names,
             library::delete_deck,
             library::save_picture,

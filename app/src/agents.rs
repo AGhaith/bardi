@@ -119,7 +119,7 @@ fn only_models(out: &str) -> Option<String> {
 }
 
 /// Every agent may read and change files in the library. None may reach further.
-fn arguments(agent: &str, model: Option<&str>, session: Option<&str>) -> Result<Vec<String>, String> {
+fn arguments(agent: &str, model: Option<&str>, session: Option<&str>, pictures: &[String]) -> Result<Vec<String>, String> {
     let safe = |s: &&str| !s.is_empty() && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/[]".contains(c));
     if [model, session].iter().flatten().any(|s| !safe(s)) { return Err("That model or chat name is not valid.".into()); }
     let rules = RULES.replace('\n', " "); // Windows refuses line breaks in what is passed to a .cmd file
@@ -131,10 +131,12 @@ fn arguments(agent: &str, model: Option<&str>, session: Option<&str>) -> Result<
         _ => vec!["--input-format", "stream-json", "--output-format", "stream-json", "--mode", "accept-edits", "--sandbox"],
     };
     if let Some(name) = model { args.extend(["--model", name]); }
+    let pictures: Vec<_> = pictures.iter().map(|p| format!("--image={p}")).collect();
+    let shown = pictures.iter().map(String::as_str);
     match (agent, session) {
         ("claude", Some(id)) => args.extend(["--resume", id]),
-        ("codex", Some(id)) => args.extend(["resume", id, "-"]),
-        ("codex", None) => args.push("-"),
+        ("codex", Some(id)) => { args.push("resume"); args.extend(shown); args.extend([id, "-"]); }
+        ("codex", None) => { args.extend(shown); args.push("-"); }
         (_, Some(id)) => args.extend(["--conversation", id]),
         _ => {}
     }
@@ -144,9 +146,11 @@ fn arguments(agent: &str, model: Option<&str>, session: Option<&str>) -> Result<
 /// Sends one message and passes on every line the agent prints (one JSON event each).
 /// Returns the app's own files that were changed and put back.
 #[tauri::command(async)]
-pub fn chat(app: tauri::AppHandle, library: State<Library>, running: State<Running>, agent: String, model: Option<String>, session: Option<String>, prompt: String, events: Channel<String>) -> Result<Vec<String>, String> {
+pub fn chat(app: tauri::AppHandle, library: State<Library>, running: State<Running>, agent: String, model: Option<String>, session: Option<String>, prompt: String, pictures: Vec<String>, events: Channel<String>) -> Result<Vec<String>, String> {
     let mut command = command(&agent, &library)?;
-    command.args(arguments(&agent, model.as_deref(), session.as_deref())?);
+    // Codex is shown pictures this way; the others open them by name
+    let pictures = pictures.iter().map(|p| library::attached(&library.0, p).filter(|f| f.is_file()).map(|f| f.to_string_lossy().into_owned())).collect::<Option<Vec<_>>>().ok_or("An attached picture is no longer there.")?;
+    command.args(arguments(&agent, model.as_deref(), session.as_deref(), &pictures)?);
     // agy has no flag for instructions, so its first message carries them
     let prompt = if agent == "agy" && session.is_none() { format!("<instructions>\n{RULES}</instructions>\n\n{prompt}") } else { prompt };
     let input = if agent == "agy" { serde_json::json!({ "event": "user", "message": { "content": prompt } }).to_string() + "\n" } else { prompt };
@@ -261,8 +265,8 @@ mod tests {
 
     #[test]
     fn arguments_cannot_be_smuggled_in() {
-        assert!(arguments("claude", Some("--dangerously-skip-permissions"), None).is_err());
-        assert!(arguments("codex", None, Some("a b")).is_err());
-        assert_eq!(arguments("codex", Some("gpt-6"), Some("id")).unwrap()[10..], ["--model", "gpt-6", "resume", "id", "-"]);
+        assert!(arguments("claude", Some("--dangerously-skip-permissions"), None, &[]).is_err());
+        assert!(arguments("codex", None, Some("a b"), &[]).is_err());
+        assert_eq!(arguments("codex", Some("gpt-6"), Some("id"), &["/a b.png".into()]).unwrap()[10..], ["--model", "gpt-6", "resume", "--image=/a b.png", "id", "-"]);
     }
 }

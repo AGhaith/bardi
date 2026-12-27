@@ -118,6 +118,15 @@ form { padding: 0 14px 14px; }
 #ask:focus-within { border-color: var(--accent); } #text:focus-visible { outline: 0; } /* the box around it shows the focus */
 textarea { width: 100%; max-height: 180px; resize: none; border: 0; outline: 0; background: none; padding: 6px 8px 10px; line-height: 1.45; display: block; user-select: text; -webkit-user-select: text; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 ::placeholder { color: var(--muted); opacity: 1; }
+#given, .given { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 2px 2px 6px; } #given[hidden] { display: none; }
+.chip { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 40px; padding: 4px 12px 4px 4px; border-radius: 10px; background: var(--raised); font-size: 13px; } .chip.new { animation: arrive .2s var(--ease); }
+.chip i { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 7px; background: var(--bg) center / cover; color: var(--muted); } .chip i svg { width: 18px; height: 18px; } .chip span { min-width: 0; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.video i::after { content: ""; border: solid transparent; border-width: 6px 0 6px 10px; border-left-color: #fff; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .7)); } .chip.video i svg { display: none; }
+#given .chip { padding-right: 4px; } #given button { width: 28px; height: 28px; padding: 0; flex: none; border-radius: 8px; } #given button svg { width: 16px; height: 16px; } .chip.reading i { animation: pulse .8s ease-in-out infinite alternate; }
+#given-note { padding: 0 8px 6px; font-size: 13px; line-height: 1.4; color: var(--muted); } #given-note.error { color: var(--warn); } #given-note:empty { display: none; }
+.you .given { padding: 0; } .you .given + p { margin-top: 8px; } .you .chip { background: var(--raised); }
+#add { width: 32px; height: 32px; padding: 0; flex: none; } #add svg { width: 18px; height: 18px; }
+.over #ask { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(235 190 112 / .22); }
 #about { display: flex; align-items: center; gap: 7px; padding: 3px 8px 2px; font-size: 12px; color: var(--muted); }
 #about svg { width: 14px; height: 14px; flex: none; }
 #about span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

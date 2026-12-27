@@ -133,6 +133,47 @@ fn deck_file(path: &str) -> bool {
     }
 }
 
+/// `id/name` of a file that came with a chat message, in the hidden folder .attached. `None` if it could point anywhere else.
+pub fn attached(root: &Path, path: &str) -> Option<PathBuf> {
+    let (id, name) = path.split_once('/')?;
+    let plain = !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\', ':', '<', '>', '"', '|', '?', '*']) && !name.contains(char::is_control);
+    (plain && !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric())).then(|| root.join(".attached").join(id).join(name))
+}
+
+#[tauri::command(async)]
+pub fn attach_file(library: State<Library>, request: tauri::ipc::Request) -> Result<(), String> {
+    let path = request.headers().get("path").and_then(|p| server::decode(p.to_str().ok()?)).ok_or("No path")?;
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err("No content".into()) };
+    let file = attached(&library.0, &path).ok_or("Not an attached file")?;
+    fs::create_dir_all(file.parent().unwrap_or(&library.0)).map_err(text)?;
+    server::save(&file, body).map_err(text)
+}
+
+/// Copies an attached picture or video to the decks, once a slide uses it.
+#[tauri::command(async)]
+pub fn place_attached(library: State<Library>, from: String, to: String) -> Result<(), String> { place(&library.0, &from, &to).map_err(text) }
+
+fn place(root: &Path, from: &str, to: &str) -> io::Result<()> {
+    let file = attached(root, from).filter(|_| to.starts_with("decks/img/") && deck_file(to)).ok_or_else(|| io::Error::other("Not an attached file"))?;
+    let to = root.join(to);
+    if to.exists() { return Ok(()) }
+    fs::create_dir_all(root.join("decks/img"))?;
+    fs::copy(file, to).map(|_| ())
+}
+
+/// Deletes the attached files that no chat has any more.
+#[tauri::command(async)]
+pub fn keep_attached(library: State<Library>, ids: Vec<String>) -> Result<(), String> { keep_only(&library.0.join(".attached"), &ids).map_err(text) }
+
+fn keep_only(dir: &Path, ids: &[String]) -> io::Result<()> {
+    if !dir.is_dir() || dir.is_symlink() { return Ok(()) }
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() && !ids.iter().any(|id| entry.file_name() == id.as_str()) { fs::remove_dir_all(entry.path())?; }
+    }
+    Ok(())
+}
+
 fn text(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
@@ -287,6 +328,21 @@ pub fn open_folder(library: State<Library>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn attached_files_stay_in_their_folder() {
+        let root = std::env::temp_dir().join(format!("bardi-attached-{}", std::process::id()));
+        for bad in ["a", "/x.png", "../x.png", "a/../x.png", "a/.x", "a/b/c.png", "a/b\\c.png", "a/", "a b/x.png", "a/c:x.png"] { assert!(attached(&root, bad).is_none(), "{bad}"); }
+        for id in ["one", "two"] { fs::create_dir_all(root.join(".attached").join(id)).unwrap(); fs::write(attached(&root, &format!("{id}/x.png")).unwrap(), id).unwrap(); }
+        place(&root, "one/x.png", "decks/img/one-x.png").unwrap();
+        assert_eq!(fs::read(root.join("decks/img/one-x.png")).unwrap(), b"one");
+        place(&root, "two/x.png", "decks/img/one-x.png").unwrap(); // what is there stays
+        assert_eq!(fs::read(root.join("decks/img/one-x.png")).unwrap(), b"one");
+        for bad in ["decks/a.html", "decks/list.js", "engine/kit.js", "decks/img/../a.html"] { assert!(place(&root, "one/x.png", bad).is_err(), "{bad}"); }
+        keep_only(&root.join(".attached"), &["two".into()]).unwrap();
+        assert!(!root.join(".attached/one").exists() && root.join(".attached/two/x.png").exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn the_app_stays_inside_the_decks_folder() {

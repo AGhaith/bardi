@@ -1,5 +1,6 @@
 import { AGENTS, STILL, blocks, models, picked, plain, reader, where } from './agents.js';
 import { startBackup } from './backup.js';
+import { LARGEST, MOST, prepare, tell, used } from './attach.js';
 import { dropChat, keepChat, nameFor, newest, readChats, startList } from './chats.js';
 import { entryOf, listAll, swap, titleIn } from './list.js';
 import { startOpened } from './opened.js';
@@ -50,7 +51,8 @@ addEventListener('message', e => {
   about();
   document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
 });
-let kept = await readChats().catch(() => []); // before the deck loads: from then on nothing below may wait
+let lost = false; // the chats could not be read: then their files must stay
+let kept = await readChats().catch(() => { lost = true; return []; }); // before the deck loads: from then on nothing below may wait
 await listAll(invoke).catch(() => {}); // the menu itself says when the list cannot be read
 deck.src = home;
 const shown = new Promise(done => deck.addEventListener('load', () => done(invoke('show_window')), { once: true }));
@@ -152,7 +154,19 @@ const write = (el, raw) => blocks(raw).forEach((block, k) => {
   if (old) old.replaceWith(fresh); else el.append(fresh);
 });
 const fileRow = file => make('button', { className: 'file', title: `Open ${file.slice(6)}`, onclick: () => openDeck(file) }, make('span', { textContent: file.slice(6) }), make('em', { textContent: 'Open' }));
-const you = turn => make('div', { className: 'you', textContent: turn.text });
+const FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5v12H7zM14 3.5v5h5"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
+const chip = given => {
+  const el = make('li', { className: given.kind === 'video' ? 'chip video' : 'chip', title: given.name }), face = make('i');
+  if (given.thumb) face.style.backgroundImage = `url("${given.thumb}")`; else face.innerHTML = FILE;
+  el.append(face, make('span', { textContent: given.name }));
+  return el;
+};
+const you = turn => {
+  const el = make('div', { className: 'you' });
+  if (turn.given?.length) el.append(make('ul', { className: 'given', ariaLabel: 'Attached files' }, ...turn.given.map(chip)));
+  if (turn.text) el.append(make('p', { textContent: turn.text }));
+  return el;
+};
 const answer = turn => {
   const body = make('div', { className: 'body' });
   write(body, turn.text);
@@ -221,7 +235,7 @@ const chats = startList({ make, root: $('chats'), chats: () => kept, current: ()
     own.gone = true;
     if (busy === own) { stopped = true; invoke('chat_stop'); }
     kept = kept.filter(c => c !== own);
-    dropChat(own.id).catch(() => {});
+    dropChat(own.id).then(tidy).catch(() => {});
     play('stop');
     if (own === chat) { chat = blank(); remember(); draw(); } else mark();
   } });
@@ -355,21 +369,21 @@ async function ready() {
 // ---------- one message ----------
 const stamps = async () => new Map((await invoke('list_files')).map(f => [f.path, f.stamp]));
 let stopped = false, blocked = false; // blocked: a message waits for another chat's answer
-async function ask(message) {
+async function ask(message, given = []) {
   const own = chat, here = () => own === chat; // another chat may be opened meanwhile
   const agent = use.agent, thread = own.sessions[agent], read = reader(agent), { name } = AGENTS[agent];
   busy = own;
   stopped = false;
-  own.title ||= nameFor(message);
+  own.title ||= nameFor(message || given[0].name);
   own.at = Date.now();
   if (at.path.startsWith('/decks/')) own.deck = at.path.slice(1);
   const missed = own.turns.slice(thread?.seen || 0); // said to another agent
   const turn = { who: agent, text: '', files: [] };
-  own.turns.push({ who: 'you', text: message });
+  own.turns.push({ who: 'you', text: message, ...(given.length && { given }) });
   remember();
   mark();
   play('send');
-  add(you({ text: message }));
+  add(you({ text: message, given }));
   log.scrollTop = log.scrollHeight;
   const el = answer(turn), body = el.querySelector('.body'), wait = make('div', { className: 'wait' }, make('i'), make('span', { textContent: 'Thinking' }), make('time'));
   el.append(wait);
@@ -385,6 +399,8 @@ async function ask(message) {
     for (const file of named) if (now.has(file) && now.get(file) !== before.get(file)) {
       if (!turn.files.includes(file)) turn.files.push(file);
       play('change', edits++);
+      const files = own.turns.flatMap(t => t.given || []);
+      if (files.length) for (const [from, to] of used(files, new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path: file }))))) await invoke('place_attached', { from, to }).catch(() => {});
       if (at.path === '/' + file) say('reload'); // the change appears as soon as it is written
     }
     before = now;
@@ -406,8 +422,8 @@ async function ask(message) {
   }
   const pass = earlier => {
     const events = Object.assign(new Channel(), { onmessage: hear }); // a channel serves one call only
-    const told = earlier.length ? `[Earlier in this chat:\n${earlier.map(t => `${t.who === 'you' ? 'User' : 'Bardi'}: ${t.text}`).join('\n').slice(-8000)}]\n\n` : '';
-    return invoke('chat', { agent, model: use.model[agent] || null, session: session || null, prompt: told + place + message, events }).catch(why => { turn.failed ||= String(why); });
+    const told = earlier.length ? `[Earlier in this chat:\n${earlier.map(t => `${t.who === 'you' ? 'User' : 'Bardi'}: ${tell(t.given)}${t.text}`).join('\n').slice(-8000)}]\n\n` : '';
+    return invoke('chat', { agent, model: use.model[agent] || null, session: session || null, prompt: told + place + tell(given) + (message || 'Look at what I attached.'), pictures: given.flatMap(g => g.parts.filter(p => /\.(png|jpe?g|gif|webp)$/i.test(p)).map(p => `${g.id}/${p}`)).slice(0, 20), events }).catch(why => { turn.failed ||= String(why); });
   };
   let mended = await pass(missed);
   // agents delete old conversations: start a new one and tell it what was said
@@ -437,7 +453,7 @@ async function ask(message) {
   play(turn.stopped ? 'stop' : turn.failed ? 'fail' : 'done');
   const stay = here() && pinned();
   finish(el, turn);
-  if (turn.failed && !turn.files.length) el.append(make('button', { className: 'again', textContent: 'Try again', onclick: () => { if (busy) return; own.turns.splice(-2); draw(); text.value = message; grow(); submit(message); } })); // the message waits in its box if the agent is not ready
+  if (turn.failed && !turn.files.length) el.append(make('button', { className: 'again', textContent: 'Try again', onclick: () => { if (busy) return; own.turns.splice(-2); draw(); text.value = message; adding = given.map(g => ({ given: g })); drawAdding(); submit(message); } })); // the message waits in its box if the agent is not ready
   if (stay) log.scrollTop = log.scrollHeight;
   own.turns.push(turn);
   if (session) own.sessions[agent] = { id: session, seen: own.turns.length };
@@ -453,8 +469,62 @@ async function ask(message) {
   if (!$('chats').hidden && !$('chats').querySelector('form')) { const on = $('chats').contains(document.activeElement); chats.draw(); if (on && document.activeElement === document.body) chats.focus(); }
 }
 
-const grow = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; document.body.classList.toggle('typed', !!text.value.trim()); };
-const submit = async message => { if (message && await ready() && !busy) { text.value = ''; grow(); ask(message); } };
+const grow = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; document.body.classList.toggle('typed', !!text.value.trim() || !!adding.length); };
+// ---------- files for the next message ----------
+let adding = []; // { given, busy }: what `prepare` gives, once it is done
+const tidy = () => invoke('keep_attached', { ids: [...kept.flatMap(c => c.turns).flatMap(t => t.given || []), ...adding.map(a => a.given)].map(g => g.id) }).catch(() => {});
+const drawAdding = (problem = '') => {
+  $('given').hidden = !adding.length;
+  $('given').replaceChildren(...adding.map(a => {
+    const el = chip(a.given), off = make('button', { type: 'button', title: 'Remove', ariaLabel: `Remove ${a.given.name}`, onclick: () => { play('stop'); adding = adding.filter(b => b !== a); drawAdding(); tidy(); text.focus(); } });
+    off.innerHTML = CROSS;
+    el.classList.toggle('reading', !!a.busy);
+    el.classList.toggle('new', !a.drawn);
+    a.drawn = true;
+    el.append(off);
+    return el;
+  }));
+  const reading = adding.find(a => a.busy)?.given;
+  $('given-note').textContent = problem || (reading ? `Reading ${reading.name}` : [...new Set(adding.map(a => a.given.note).filter(Boolean))].join(' '));
+  $('given-note').classList.toggle('error', !!problem);
+  grow();
+};
+const attach = files => {
+  let problem = '';
+  for (const file of files) {
+    if (adding.length >= MOST) { problem = `A message can hold ${MOST} files. The rest was left out.`; break; }
+    if (!file.size) { problem = `“${file.name}” is empty, or a folder. Add the files in it instead.`; continue; }
+    if (file.size > LARGEST) { problem = `“${file.name}” is larger than 100 MB. Use a smaller file.`; continue; }
+    const id = crypto.randomUUID().slice(0, 8), a = { given: { id, name: file.name, kind: '' } };
+    adding.push(a);
+    a.busy = prepare(file, id, (name, body) => invoke('attach_file', body, { headers: { path: encodeURIComponent(`${id}/${name}`) } }))
+      .then(given => { a.given = given; a.busy = null; drawAdding(); }, () => { adding = adding.filter(b => b !== a); drawAdding(`“${file.name}” could not be read. Try again, or use another file.`); });
+  }
+  if (files.length) { play('tap'); drawAdding(problem); text.focus({ preventScroll: true }); }
+};
+$('add').onclick = () => $('browse').click();
+$('browse').onchange = () => { attach([...$('browse').files]); $('browse').value = ''; };
+text.addEventListener('paste', e => {
+  const files = [...e.clipboardData.files];
+  if (!files.length || e.clipboardData.getData('text/plain')) return; // text copied from Word comes with a picture of itself
+  e.preventDefault();
+  attach(files.map(f => /^image\.\w+$/.test(f.name) ? new File([f], f.name.replace('image', 'Pasted picture'), { type: f.type }) : f));
+});
+const over = on => document.body.classList.toggle('over', on), hasFiles = e => [...e.dataTransfer?.types || []].includes('Files');
+addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); const here = $('chat').contains(e.target); e.dataTransfer.dropEffect = here ? 'copy' : 'none'; over(here); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) over(false); });
+addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); over(false); if ($('chat').contains(e.target)) { if (!$('chats').hidden) flip(false); attach([...e.dataTransfer.files]); } });
+
+const submit = async message => {
+  if (!message && !adding.length || !await ready() || busy) return;
+  await Promise.all(adding.map(a => a.busy));
+  if (busy || !message && !adding.length) return;
+  const given = adding.map(a => a.given);
+  adding = [];
+  text.value = '';
+  drawAdding();
+  ask(message, given);
+};
 text.addEventListener('input', grow);
 text.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (busy !== chat) $('ask').requestSubmit(); }
@@ -463,9 +533,10 @@ text.addEventListener('keydown', e => {
 $('ask').addEventListener('submit', e => {
   e.preventDefault();
   if (busy === chat) { stopped = true; invoke('chat_stop'); }
-  else if (busy && text.value.trim()) { blocked = true; notice(`Bardi answers one chat at a time, and is still busy with “${busy.title}”. Your message stays here.`, ['Open that chat', () => openChat(busy)], ['Stop it', () => { stopped = true; invoke('chat_stop'); }]); }
+  else if (busy && (text.value.trim() || adding.length)) { blocked = true; notice(`Bardi answers one chat at a time, and is still busy with “${busy.title}”. Your message stays here.`, ['Open that chat', () => openChat(busy)], ['Stop it', () => { stopped = true; invoke('chat_stop'); }]); }
   else submit(text.value.trim());
 });
+if (!lost) tidy();
 $('fresh').onclick = () => { play('tap'); chat = blank(); notice(''); remember(); draw(); flip(false); };
 draw();
 label();
