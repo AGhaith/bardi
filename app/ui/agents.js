@@ -6,9 +6,9 @@
 //   { failed }           why it stopped
 
 export const AGENTS = {
-  claude: { name: 'Claude', maker: 'Anthropic', app: 'Claude Code', get: 'claude.com/claude-code' },
-  codex: { name: 'Codex', maker: 'OpenAI', app: 'Codex', get: 'developers.openai.com/codex' },
-  agy: { name: 'Antigravity', maker: 'Google', app: 'Antigravity CLI', get: 'antigravity.google' },
+  claude: { name: 'Claude', maker: 'Anthropic', app: 'Claude Code', plan: 'Claude plan', get: 'claude.com/claude-code' },
+  codex: { name: 'Codex', maker: 'OpenAI', app: 'Codex', plan: 'ChatGPT plan', get: 'developers.openai.com/codex' },
+  agy: { name: 'Antigravity', maker: 'Google', app: 'Antigravity CLI', plan: 'Google account', get: 'antigravity.google' },
 };
 
 const decksIn = value => [...new Set([...JSON.stringify(value ?? '').matchAll(/decks(?:\/|\\+)([^\\/"'<>|:*?]+?\.html)/g)].map(m => `decks/${m[1]}`))];
