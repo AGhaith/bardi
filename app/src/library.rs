@@ -17,7 +17,7 @@ fn walk(dir: &Path, base: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
     Ok(())
 }
 
-/// The example decks as the app delivered them, to tell which ones the user changed or deleted.
+/// Every file as the app delivered it, to tell which ones the user changed or deleted.
 const DELIVERED: &str = ".delivered";
 
 /// First start: copy everything. Later: bring the shared files up to date, keeping a copy of any the user changed,
@@ -28,20 +28,26 @@ pub fn prepare(from: &Path, to: &Path) -> io::Result<()> {
     let mut files = Vec::new();
     walk(from, from, &mut files)?;
     let (decks, shared): (Vec<_>, Vec<_>) = files.into_iter().filter(|f| f != list).partition(|f| is_users(f));
+    let delivered = to.join(DELIVERED);
     for file in shared {
-        let (source, target) = (from.join(&file), to.join(&file));
-        if target.exists() {
-            let (new, old) = (fs::read(&source)?, fs::read(&target)?);
-            if new == old { continue }
+        let (new, target, record) = (fs::read(from.join(&file))?, to.join(&file), delivered.join(&file));
+        let before = fs::read(&record).ok();
+        let old = if target.exists() { Some(fs::read(&target)?) } else { None };
+        if let Some(old) = old.as_ref().filter(|old| **old != new && before.as_ref() != Some(*old)) {
             let kept = to.join("replaced-by-update").join(&file);
-            fs::create_dir_all(kept.parent().unwrap_or(to))?;
-            fs::write(kept, old)?;
+            // up to 1.0.1 there was no record: this may be the plain file, which must not replace a copy kept earlier
+            if before.is_some() || !kept.exists() {
+                fs::create_dir_all(kept.parent().unwrap_or(to))?;
+                fs::write(kept, old)?;
+            }
         }
-        fs::create_dir_all(target.parent().unwrap_or(to))?;
-        fs::copy(source, target)?;
+        for (path, now) in [(target, &old), (record, &before)] {
+            if now.as_ref() == Some(&new) { continue }
+            fs::create_dir_all(path.parent().unwrap_or(to))?;
+            fs::write(path, &new)?;
+        }
     }
 
-    let delivered = to.join(DELIVERED);
     fs::create_dir_all(delivered.join("decks"))?;
     fs::create_dir_all(to.join("decks"))?;
     let mut fresh = Vec::new();
@@ -269,6 +275,30 @@ mod tests {
         for no in ["engine/kit.js", "index.html", "../x.html", "decks/../x.html", "decks/..\\x.html", "decks/img/../../a.png", "decks/C:x.html", "/decks/a.html", "decks/.a.html", "decks/a.mp4", "decks/img/a.exe"] {
             assert!(!deck_file(no), "{no}");
         }
+    }
+
+    #[test]
+    fn an_update_keeps_only_what_the_user_changed() {
+        let base = std::env::temp_dir().join(format!("bardi-kept-{}", std::process::id()));
+        let (from, to) = (base.join("from"), base.join("to"));
+        for dir in ["engine", "decks"] { fs::create_dir_all(from.join(dir)).unwrap(); }
+        fs::write(from.join("decks/list.js"), "window.DECKS = [\n];\n").unwrap();
+        let deliver = |version: &str| { for f in ["engine/theme.css", "engine/kit.js"] { fs::write(from.join(f), version).unwrap(); } prepare(&from, &to).unwrap(); };
+        let kept = |f: &str| fs::read_to_string(to.join("replaced-by-update/engine").join(f)).ok();
+        deliver("1");
+        fs::write(to.join("engine/theme.css"), "mine").unwrap();
+        deliver("2");
+        assert_eq!((kept("theme.css").as_deref(), kept("kit.js")), (Some("mine"), None));
+        deliver("3");
+        assert_eq!(kept("theme.css").as_deref(), Some("mine"), "the next update leaves the copy alone");
+        assert_eq!(fs::read_to_string(to.join("engine/theme.css")).unwrap(), "3");
+        fs::remove_dir_all(to.join(DELIVERED).join("engine")).unwrap(); // as 1.0.1 left it
+        deliver("4");
+        assert_eq!((kept("theme.css").as_deref(), kept("kit.js").as_deref()), (Some("mine"), Some("3")));
+        fs::write(to.join("engine/theme.css"), "mine again").unwrap();
+        deliver("5");
+        assert_eq!(kept("theme.css").as_deref(), Some("mine again"));
+        fs::remove_dir_all(base).unwrap();
     }
 
     #[test]
