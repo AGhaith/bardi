@@ -88,7 +88,7 @@ There is also a small app for Mac and Windows, in [`app/`](app/), with your deck
 - **No account needed.** Use it as a guest and everything Bardi saves stays on your computer. Sign in with Google only if you want a copy of your decks on our server, up to 100 MB. Backup is off until you turn it on, and you can delete it all from the app. See the [privacy notes](docs/PRIVACY.md).
 - Your decks are ordinary files in the `Bardi` folder in your home folder.
 
-**[Download Bardi](https://github.com/AGhaith/bardi/releases/latest)** (beta). Take the `.dmg` for a Mac with Apple silicon (M1 or newer), or the `.exe` for Windows. For an Intel Mac, [build it yourself](docs/ARCHITECTURE.md#the-desktop-app).
+**[Download Bardi](https://github.com/AGhaith/bardi/releases/latest)**. Take the `.dmg` for a Mac with Apple silicon (M1 or newer), or the `.exe` for Windows. For an Intel Mac, [build it yourself](docs/ARCHITECTURE.md#the-desktop-app).
 
 Bardi is not registered with Apple or Microsoft yet, so your computer warns you the first time:
 
