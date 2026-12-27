@@ -67,6 +67,18 @@ function takeMorph(from, to) {
   };
 }
 
+// a video or sound marked autoplay starts when its slide opens, and stops when it closes. In the editor and in previews all of them stay still
+function playMedia() {
+  const quiet = window.frameElement || document.body.classList.contains('kit-edit');
+  document.querySelectorAll('.stage > .slide :is(video, audio)').forEach(m => {
+    if (quiet || !m.closest('.is-active')) return m.pause();
+    if (!m.autoplay || !m.paused || still.matches && m.loop) return;
+    m.currentTime = 0;
+    m.play().catch(() => {}); // sound before the first click: the browser says no
+  });
+}
+window.playMedia = playMedia;
+
 function show(n) {
   const slides = all(), morph = takeMorph(slides[i], slides[Math.max(0, Math.min(slides.length - 1, n))]);
   i = Math.max(0, Math.min(slides.length - 1, n));
@@ -77,6 +89,7 @@ function show(n) {
     s.querySelectorAll('svg').forEach(g => k === i ? g.unpauseAnimations() : g.pauseAnimations()); // SMIL packets only run on the shown slide
   });
   slides[i].scrollTop = 0;
+  playMedia();
   morph?.();
   cur.textContent = pad(i + 1);
   document.getElementById('tot').textContent = pad(slides.length);

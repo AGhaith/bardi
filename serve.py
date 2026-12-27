@@ -5,6 +5,7 @@ ever write are existing decks/*.html.
 """
 import http.server
 import os
+import re
 import sys
 import threading
 import webbrowser
@@ -38,7 +39,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # a deck comes with its version, which the editor names again when it saves
         target = self.deck()
         if not target:
-            return super().do_GET()
+            return self.send_part() or super().do_GET()
         with target.open("rb") as file:
             version = etag(os.fstat(file.fileno()))  # of the file being sent, even if it is replaced meanwhile
             body = file.read()
@@ -48,6 +49,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("ETag", version)
         self.end_headers()
         self.wfile.write(body)
+
+    def send_part(self):
+        """Send the part of a file a video player asks for. Without it, jumping inside a video fails."""
+        wanted = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        path = Path(self.translate_path(self.path))
+        if not wanted or not path.is_file():
+            return False
+        with path.open("rb") as file:
+            size = os.fstat(file.fileno()).st_size
+            first, last = int(wanted[1]), min(int(wanted[2] or size), size - 1)
+            if first > last:
+                self.send_error(416)
+                return True
+            self.send_response(206)
+            self.send_header("Content-Type", self.guess_type(str(path)))
+            self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+            self.send_header("Content-Length", str(last - first + 1))
+            self.end_headers()
+            file.seek(first)
+            left = last - first + 1
+            while left and (piece := file.read(min(left, 1 << 16))):
+                self.wfile.write(piece)
+                left -= len(piece)
+        return True
 
     def end_headers(self):
         # always serve the latest saved version

@@ -299,6 +299,7 @@
     document.querySelectorAll('.kit-bar [data-mode], .kit-side [data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === m));
     if (m === 'present') { stopTyping(); select([]); field.blur(); }
     else extra?.leave();
+    window.playMedia?.();
     extra?.send(); // the presenter window shows whether the deck is presenting
     syncNote();
     build();
@@ -695,6 +696,7 @@
     c.classList.remove('slide');
     c.classList.add('is-active', 'kit-thumb-slide');
     c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    c.querySelectorAll('[autoplay]').forEach(n => n.removeAttribute('autoplay'));
     Object.assign(c.style, { display: cs.display, alignContent: cs.alignContent, padding: cs.padding });
     // fixed 16:9 stage, with the deck's background decor (glows, logo) behind the slide
     const decor = [...document.querySelectorAll('body > [aria-hidden="true"]:not(.slide), .stage > [aria-hidden="true"]:not(.slide)')].map(n => {
@@ -1041,7 +1043,13 @@
     if (!response.ok) throw new Error(`Could not load ${url}: ${response.status}`);
     return response;
   };
-  const embeddedURL = async (ref, base, assets) => {
+  // a file that cannot be loaded keeps its address and is named at the end, so one lost picture does not stop the export
+  const embeddedURL = (ref, base, assets) => packedURL(ref, base, assets).catch(err => {
+    console.warn('Left out of the export:', ref, err);
+    assets.lost.add(decodeURI(ref.split(/[?#]/)[0].split('/').pop() || ref));
+    return ref;
+  });
+  const packedURL = async (ref, base, assets) => {
     if (ref.startsWith('#') || ref.startsWith('data:')) return ref;
     const url = new URL(ref, base).href;
     if (!assets.has(url)) assets.set(url, (async () => {
@@ -1092,17 +1100,18 @@
     const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     request.catch(err => console.warn('Full screen unavailable:', err.message));
   };
-  const portableHTML = async () => {
+  const portableHTML = async (lost = new Set()) => {
     const doc = new DOMParser().parseFromString(deckText(), 'text/html');
     doc.documentElement.dataset.theme = document.documentElement.dataset.theme; // export looks the way it does now
-    const assets = new Map();
+    const assets = Object.assign(new Map(), { lost });
     await document.fonts.ready;
     doc.querySelectorAll('aside.notes').forEach(n => n.remove()); // the file goes to the audience
     await inlineStyles(doc, assets);
     await inlineScripts(doc);
-    for (const image of doc.querySelectorAll('img[src]')) {
-      image.setAttribute('src', await embeddedURL(image.getAttribute('src'), document.baseURI, assets));
+    for (const [tag, name] of [['img, video, audio, source', 'src'], ['video', 'poster'], ['image', 'href']]) {
+      for (const el of doc.querySelectorAll(tag)) if (el.hasAttribute(name)) el.setAttribute(name, await embeddedURL(el.getAttribute(name), document.baseURI, assets));
     }
+    doc.querySelectorAll('img[srcset]').forEach(n => n.removeAttribute('srcset')); // the browser would prefer it to the packed picture
     const fullscreen = doc.createElement('script');
     fullscreen.textContent = `document.addEventListener('keydown', ${fullscreenKeys});`;
     doc.body.append(fullscreen);
@@ -1118,12 +1127,13 @@
     stopTyping();
     toast('Preparing HTML…');
     try {
-      const html = await portableHTML();
+      const lost = new Set(), html = await portableHTML(lost);
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
       const link = Object.assign(document.createElement('a'), { href: url, download: fileName.replace(/\.html$/i, '') + '-deck.html' });
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      toast('HTML exported. Send the downloaded file.');
+      if (lost.size) toast(`HTML exported, but these files could not be loaded and are missing: ${[...lost].join(', ')}`, 9000);
+      else toast('HTML exported. Send the downloaded file.');
     } catch (err) {
       console.error('HTML export failed:', err);
       toast('Export failed. Open the deck through serve.py and try again.');

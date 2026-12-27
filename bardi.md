@@ -238,6 +238,7 @@ The fall speeds up, the landing squashes, and the bounces get smaller. Only `tra
 - A few hundred moving elements are fine. For thousands, use one [3D scene](AGENTS.md#3d).
 - Set `transform` on the thing that moves. A changing variable on a parent makes the browser recalculate every child.
 - Pictures: WebP, no larger than they are shown, under 500 KB each.
+- Videos: MP4 (H.264) in `decks/img/`, with a `poster`, a few seconds long and under 5 MB. `<video src="./img/clip.mp4" poster="./img/clip.webp" autoplay muted loop playsinline>` starts when its slide opens and stops when it closes. A loop stays on its poster when the viewer asked for less motion.
 
 ## From fine to excellent
 

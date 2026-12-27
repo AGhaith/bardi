@@ -51,6 +51,16 @@ class SaveTest(unittest.TestCase):
         self.assertEqual(self.ask("PUT", body="old tab")[0], 412)
         self.assertEqual(self.deck.read_text(), "agent's work")
 
+    def test_sends_parts_of_a_video(self):
+        (serve.DECKS / "a.mp4").write_text("0123456789")
+        connection = http.client.HTTPConnection(self.host, timeout=5)
+        self.addCleanup(connection.close)
+        for wanted, status, body in [(None, 200, b"0123456789"), ("bytes=2-4", 206, b"234"), ("bytes=7-", 206, b"789"), ("bytes=0-99", 206, b"0123456789")]:
+            connection.request("GET", "/decks/a.mp4", headers={"Range": wanted} if wanted else {})
+            response = connection.getresponse()
+            self.assertEqual((response.status, response.read()), (status, body))
+        self.assertEqual(self.ask("GET", "/decks/a.mp4", Range="bytes=10-")[0], 416)
+
     def test_only_decks_from_this_computer(self):
         self.assertEqual(self.ask("PUT", "/index.html", "x")[0], 403)
         self.assertEqual(self.ask("PUT", "/decks/new.html", "x")[0], 403)
