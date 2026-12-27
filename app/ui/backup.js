@@ -6,13 +6,13 @@ import { copyName, listMissing, plan } from './sync.js';
 
 // The service everyone's app uses. Your own (service/README.md) goes here; without one, the panel asks for an address.
 const SERVICE = 'https://bardi-backup.bardi-backup.workers.dev';
-const LIST = 'decks/list.js';
+const LIST = 'decks/list.js', TAKES = /\.(html|js|png|jpe?g|gif|webp|svg)$/i; // PATH in service/worker.js: one other file would stop the whole backup
 
 const load = name => { try { return JSON.parse(localStorage.getItem(name)); } catch { return null; } };
 const keep = (name, value) => value ? localStorage.setItem(name, JSON.stringify(value)) : localStorage.removeItem(name);
 
 export function startBackup({ show, play, updates, invoke, listen, port, make, privacy, root, dot, onPulled }) {
-  let service = load('service') || SERVICE, user = load('user'), running = null, message = '', apart = [], pass = null;
+  let service = load('service') || SERVICE, user = load('user'), running = null, message = '', apart = [], left = 0, pass = null;
   const face = make('div', { className: 'me' }), rest = make('div', { className: 'rest' }); // apart, so a backup that ends does not disturb somebody typing
   root.append(face, rest);
 
@@ -82,9 +82,10 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
   const at = path => '/file?path=' + encodeURIComponent(path);
   const run = async () => {
     const memory = `known:${user.id}`, known = load(memory) || {}, first = !Object.keys(known).length;
-    const local = await invoke('list_files'), remote = await (await api('/files')).json(), marks = new Map(remote.map(f => [f.path, f.mark]));
+    const here = await invoke('list_files'), local = here.filter(f => TAKES.test(f.path)), remote = await (await api('/files')).json(), marks = new Map(remote.map(f => [f.path, f.mark]));
     const taken = new Set([...local, ...remote].map(f => f.path)), stamps = new Map(local.map(f => [f.path, f.stamp]));
     let pulled = false;
+    left = here.length - local.length;
     apart = [];
     const fetchBody = async path => unpack(path, new Uint8Array(await (await api(at(path))).arrayBuffer()));
     const pull = async (path, bytes, rev) => { await write(path, bytes); pulled = true; known[path] = { rev }; };
@@ -201,6 +202,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     } }));
     ready();
     rest.replaceChildren(h(on ? 'Backup is on' : 'Backup is off'), p(on ? message || 'Checking your decks.' : 'Your decks are only on this computer. Turn backup on to keep a copy on our server, up to 100 MB.'),
+      ...(on && left ? [p(`${left === 1 ? 'One video, sound or AVIF picture is' : `${left} videos, sounds or AVIF pictures are`} not in the backup. Keep a copy yourself.`)] : []),
       make('div', { className: 'row' }, on ? make('button', { className: 'main', textContent: 'Back up now', onclick: e => { e.target.disabled = true; backUp(); } }) : make('button', { className: 'main', textContent: 'Turn backup on', onclick: turnOn }),
         ...(on ? [make('button', { textContent: 'Turn off', onclick: () => { keep('user', user = { ...user, backup: false }); light(''); draw(); } })] : []), leave),
       ...(apart.length ? [p('Deleted here, still in your backup:'), make('ul', {}, ...apart.map(f => make('li', {}, make('span', { textContent: f.path.split('/').pop() }), make('button', { textContent: 'Restore', onclick: () => {

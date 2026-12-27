@@ -115,14 +115,14 @@ pub fn mend(to: &Path, own: &[(PathBuf, Vec<u8>)]) -> Vec<String> {
     }).map(|(name, _)| name.to_string_lossy().replace('\\', "/")).collect()
 }
 
-/// What a backup covers: decks, the list and pictures. Everything else comes with the app.
-fn backed_up(path: &str) -> bool {
+/// What belongs to a deck: decks, the list, pictures, videos and sounds. Everything else comes with the app. The backup takes fewer kinds (TAKES in backup.js).
+fn deck_file(path: &str) -> bool {
     let parts: Vec<_> = path.split('/').collect();
     let plain = |n: &str| !n.is_empty() && !n.starts_with('.') && !n.contains(['\\', ':', '\0']);
     match parts[..] {
         ["decks", "list.js"] => true,
         ["decks", name] => plain(name) && name.ends_with(".html"),
-        ["decks", "img", name] => plain(name) && [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"].iter().any(|e| name.to_lowercase().ends_with(e)),
+        ["decks", "img", name] => plain(name) && [".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".mp4", ".m4v", ".mov", ".webm", ".mp3", ".m4a", ".wav", ".ogg"].iter().any(|e| name.to_lowercase().ends_with(e)),
         _ => false,
     }
 }
@@ -138,7 +138,7 @@ pub fn list_files(library: State<Library>) -> Result<serde_json::Value, String> 
     let mut out = Vec::new();
     for file in files {
         let path = file.to_string_lossy().replace('\\', "/");
-        if !backed_up(&path) { continue }
+        if !deck_file(&path) { continue }
         let meta = fs::metadata(library.0.join(&file)).map_err(text)?;
         let time = meta.modified().map_err(text)?.duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
         out.push(serde_json::json!({ "path": path, "stamp": format!("{time:x}-{:x}", meta.len()), "size": meta.len() }));
@@ -148,7 +148,7 @@ pub fn list_files(library: State<Library>) -> Result<serde_json::Value, String> 
 
 #[tauri::command(async)]
 pub fn read_file(library: State<Library>, path: String) -> Result<tauri::ipc::Response, String> {
-    if !backed_up(&path) { return Err("Not a deck file".into()) }
+    if !deck_file(&path) { return Err("Not a deck file".into()) }
     fs::read(library.0.join(path)).map(tauri::ipc::Response::new).map_err(text)
 }
 
@@ -156,7 +156,7 @@ pub fn read_file(library: State<Library>, path: String) -> Result<tauri::ipc::Re
 pub fn write_file(library: State<Library>, request: tauri::ipc::Request) -> Result<(), String> {
     let path = request.headers().get("path").and_then(|p| server::decode(p.to_str().ok()?)).ok_or("No path")?;
     let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err("No content".into()) };
-    if !backed_up(&path) { return Err("Not a deck file".into()) }
+    if !deck_file(&path) { return Err("Not a deck file".into()) }
     let file = library.0.join(path);
     fs::create_dir_all(file.parent().unwrap_or(&library.0)).map_err(text)?;
     server::save(&file, body).map_err(text)
@@ -164,7 +164,7 @@ pub fn write_file(library: State<Library>, request: tauri::ipc::Request) -> Resu
 
 /// Takes a deck out of the library. The file is kept in the folder `deleted`, under a name that is still free.
 fn remove(root: &Path, path: &str) -> io::Result<()> {
-    if !backed_up(path) || !path.ends_with(".html") { return Err(io::Error::other("Not a deck")) }
+    if !deck_file(path) || !path.ends_with(".html") { return Err(io::Error::other("Not a deck")) }
     let (file, bin) = (root.join(path), root.join("deleted"));
     fs::create_dir_all(&bin)?;
     let stem = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
@@ -229,7 +229,7 @@ fn keep(root: &Path) -> io::Result<String> {
 /// Everything is copied first, so the returned name undoes this too.
 fn put_back(root: &Path, name: &str, files: &[String]) -> io::Result<String> {
     let from = root.join(".history").join(name);
-    if name.is_empty() || !name.bytes().all(|b| b.is_ascii_digit()) || !from.is_dir() || files.iter().any(|f| !backed_up(f) || !is_users(Path::new(f))) {
+    if name.is_empty() || !name.bytes().all(|b| b.is_ascii_digit()) || !from.is_dir() || files.iter().any(|f| !deck_file(f) || !is_users(Path::new(f))) {
         return Err(io::Error::other("That version is no longer kept."));
     }
     let bodies: Vec<_> = files.iter().map(|f| fs::read(from.join(f)).ok()).collect(); // before `keep` clears the oldest
@@ -264,10 +264,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn backup_stays_inside_the_decks_folder() {
-        for ok in ["decks/list.js", "decks/coffee.html", "decks/img/a.PNG"] { assert!(backed_up(ok), "{ok}") }
-        for no in ["engine/kit.js", "index.html", "../x.html", "decks/../x.html", "decks/..\\x.html", "decks/img/../../a.png", "decks/C:x.html", "/decks/a.html", "decks/.a.html"] {
-            assert!(!backed_up(no), "{no}");
+    fn the_app_stays_inside_the_decks_folder() {
+        for ok in ["decks/list.js", "decks/coffee.html", "decks/img/a.PNG", "decks/img/a.mp4"] { assert!(deck_file(ok), "{ok}") }
+        for no in ["engine/kit.js", "index.html", "../x.html", "decks/../x.html", "decks/..\\x.html", "decks/img/../../a.png", "decks/C:x.html", "/decks/a.html", "decks/.a.html", "decks/a.mp4", "decks/img/a.exe"] {
+            assert!(!deck_file(no), "{no}");
         }
     }
 

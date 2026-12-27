@@ -116,7 +116,7 @@ To release:
 
 ## Deck files
 
-A `.bardi` file is gzipped JSON: `{ "bardi": 1, "html": …, "images": { "decks/img/a.webp": base64 } }`. The HTML is the deck file as it is, notes included. Raise the number only if an older app could not read the file. `app/ui/opened.js` writes and reads it, and `app/src/opened.rs` takes the file from the system: an event on the Mac, an argument on Windows, where a second start hands it to the app that is open.
+A `.bardi` file is gzipped JSON: `{ "bardi": 1, "html": …, "images": { "decks/img/a.webp": base64 } }`. `images` also holds videos and sounds. The HTML is the deck file as it is, notes included. Raise the number only if an older app could not read the file. `app/ui/opened.js` writes and reads it, and `app/src/opened.rs` takes the file from the system: an event on the Mac, an argument on Windows, where a second start hands it to the app that is open.
 
 A file can come from anyone, so it is shown before it is added. The server gives that page (`/opened/deck`) a sandbox policy: no address of its own, nothing but its own content and `engine/`. Adding uses `arrange()` in `bundle.js`, the same as the store, so no file here is replaced. From then on it runs next to the other decks, which is why the page warns about code and shows it.
 

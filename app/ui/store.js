@@ -110,8 +110,8 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     const wait = mine.waiting.some(d => d.object === deck.object), why = make('input', { placeholder: 'Reason. The author reads this.', ariaLabel: 'Reason', maxLength: 300 });
     const code = make('div', { className: 'code-list' }, p('Reading the code', 'wait'));
     if (wait) fetchSource(() => post('/store/read', { object: deck.object })).then(source => {
-      const found = scripts(source.html), odd = Object.keys(source.images).filter(k => !pictures(source.html).some(i => i.path === k));
-      code.replaceChildren(p(found.length ? `The download has ${count(found.length, 'piece')} of code. The preview cannot show you a trick hidden here, so read it.` : 'The download has no code of its own.'), ...(odd.length ? [p(`Pictures it never uses: ${odd.join(', ')}`)] : []),
+      const found = scripts(source.html), odd = Object.keys(source.images).filter(k => !pictures(source.html).includes(k));
+      code.replaceChildren(p(found.length ? `The download has ${count(found.length, 'piece')} of code. The preview cannot show you a trick hidden here, so read it.` : 'The download has no code of its own.'), ...(odd.length ? [p(`Files it never uses: ${odd.join(', ')}`)] : []),
         ...found.map(s => make('pre', { textContent: s, tabIndex: 0 })));
     }, error => code.replaceChildren(problem(plain(error))));
     return make('div', { className: 'keeper' }, make('h3', { textContent: wait ? 'Waiting for your approval' : 'You keep this store' }), ...(wait ? [code] : []), why,
@@ -166,13 +166,13 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     };
     const send = fields => run('Preparing your deck', async () => {
       const { html } = await copy(path), source = withoutNotes(text.decode(await read(path))), images = {}, here = new Set((await invoke('list_files')).map(f => f.path));
-      for (const { path: picture } of pictures(source.html)) if (here.has(picture)) images[picture] = toText(await read(picture));
+      for (const picture of pictures(source.html)) if (here.has(picture)) images[picture] = toText(await read(picture));
       const zip = value => pack('deck.html', new TextEncoder().encode(value));
       const view = await zip(html.replace('<head>', '<head>' + COVER)), whole = await zip(JSON.stringify({ html: source.html, images }));
       const body = new Uint8Array(view.length + whole.length);
       body.set(view);
       body.set(whole, view.length);
-      if (body.length > 20 * 1024 * 1024) throw new Error('This deck is larger than 20 MB. Use smaller pictures, then try again.');
+      if (body.length > 20 * 1024 * 1024) throw new Error('This deck is larger than 20 MB. Use smaller pictures or shorter videos, then try again.');
       const about = { title: fields.title.value, about: fields.about.value, author: fields.author.value, slides: source.slides };
       localStorage.setItem('author', about.author);
       await account.api(`/store?path=${encodeURIComponent(path)}`, { method: 'PUT', body, headers: { 'X-Split': String(view.length), 'X-About': encodeURIComponent(JSON.stringify(about)) } });
@@ -186,7 +186,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
         author: make('input', { required: true, maxLength: 40, value: now?.author || localStorage.getItem('author') || '' }),
       };
       form = make('form', { onsubmit: e => { e.preventDefault(); send(fields)(); } }, label('Title', fields.title), label('About', fields.about), label('Your name, shown to everyone', fields.author),
-        make('label', { className: 'agree' }, make('input', { type: 'checkbox', required: true }), make('span', { textContent: 'This deck and its pictures are mine to give. Anyone may use and change them, without crediting me. I cannot take that back for copies people already have.' })),
+        make('label', { className: 'agree' }, make('input', { type: 'checkbox', required: true }), make('span', { textContent: 'This deck and its pictures and videos are mine to give. Anyone may use and change them, without crediting me. I cannot take that back for copies people already have.' })),
         make('div', { className: 'row' }, make('button', { className: 'main', textContent: 'Send for approval' }), make('button', { type: 'button', textContent: 'Cancel', onclick: () => { form = null; wrong = ''; render(); } })));
       render();
       fields.title.focus();

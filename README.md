@@ -105,7 +105,7 @@ Bardi is not registered with Apple or Microsoft yet, so your computer warns you 
 - Slides are built for laptops and projectors. There is no phone layout: a phone shows the whole slide, small, and you tap to move on.
 - The server only listens on your own computer.
 - **Share a deck** from the desktop app: open it, press **Share**, and send the link or show the round code. It opens in any browser, phones too.
-- **Send a deck as a file** from the desktop app: **Share**, then **Save as a file**. A `.bardi` file holds the slides, pictures and your notes. A double-click opens it in Bardi, where you can watch it before you add it to your decks.
+- **Send a deck as a file** from the desktop app: **Share**, then **Save as a file**. A `.bardi` file holds the slides, pictures, videos and your notes. A double-click opens it in Bardi, where you can watch it before you add it to your decks.
 - **The deck store** in the desktop app has decks other people made. Add one to yours, or use it as a reference. To offer your own, open it and press **Share**.
 - **Open decks only from people you trust.** A deck is a web page and can run code. The desktop app stops decks from sending anything to the internet, and a `.bardi` file can reach nothing until you add it. Once added, a deck could still change your other decks.
 - To put your decks online, host the repo on any static site, such as GitHub Pages. Visitors get them ready to watch, and their edits stay in their own browser.
