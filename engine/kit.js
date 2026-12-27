@@ -1103,7 +1103,7 @@
       setSave('saved', `to ${fileName}`);
       return known;
     } catch (err) {
-      setSave('error', `${err.message}. Is serve.py still running?`);
+      setSave('error', `${err.message}.${err instanceof TypeError ? ' Is serve.py still running?' : ''}`); // no answer at all is a TypeError
       return version;
     }
   };

@@ -7,6 +7,7 @@ import http.server
 import os
 import sys
 import threading
+import time
 import webbrowser
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -65,13 +66,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         with SAVING:
-            # an agent or another tab changed the file since this tab loaded it: keep that version
-            if self.headers.get("If-Match") != etag(target.stat()):
-                self.send_error(412, "The deck changed outside this tab")
-                return
             tmp = target.with_suffix(".html.tmp")
-            tmp.write_bytes(body)
-            os.replace(tmp, target)  # all or nothing: a crash never leaves half a file
+            try:
+                for wait in (.1, .2, .3, .4, 0):
+                    # an agent or another tab changed the file since this tab loaded it: keep that version
+                    if self.headers.get("If-Match") != etag(target.stat()):
+                        self.send_error(412, "The deck changed outside this tab")
+                        return
+                    try:
+                        tmp.write_bytes(body)
+                        os.replace(tmp, target)  # all or nothing: a crash never leaves half a file
+                        break
+                    except PermissionError:  # Windows: another program has the deck open, often only for a moment
+                        time.sleep(wait)
+                else:
+                    self.send_error(423, "The deck is open in another program or read-only")
+                    return
+            finally:
+                tmp.unlink(missing_ok=True)
             version = etag(target.stat())
         self.send_response(204)
         self.send_header("ETag", version)
