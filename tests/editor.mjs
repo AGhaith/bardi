@@ -152,6 +152,9 @@ try {
   assert.equal(await page.locator('.slide').last().locator('h2').innerText(), 'Next year', 'typing replaces its heading');
   await page.waitForTimeout(1200);
   assert.ok(await page.evaluate(() => { const t = document.querySelector('.kit-strip .is-current').getBoundingClientRect(), s = document.querySelector('.kit-strip').getBoundingClientRect(); return t.left >= s.left && t.right <= s.right + 1; }), 'its thumbnail is in view');
+  await page.locator('.kit-strip .kit-tile').nth(1).getByRole('button', { name: 'Duplicate slide' }).click();
+  const labels = await page.evaluate(() => [...document.querySelectorAll('.slide')].map(s => s.getAttribute('aria-label')));
+  assert.ok(labels.every((l, k) => l.startsWith(`Slide ${k + 1}: `)), 'the slide numbers a screen reader says follow the order');
 
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');

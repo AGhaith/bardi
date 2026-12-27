@@ -56,6 +56,13 @@
     return root;
   };
   const htmlOf = s => clean(s.cloneNode(true)).outerHTML;
+  // "Slide 3: ..." is what a screen reader says. The number follows the slide's place, and alone it does not make a slide a changed one.
+  const LABEL = /^(<section\b[^>]*?\saria-label="Slide )(\d+)/;
+  const unnumbered = html => html.replace(LABEL, '$1');
+  const number = () => slidesNow().forEach((s, k) => {
+    const was = s.getAttribute('aria-label'), now = was?.replace(/^Slide \d+/, `Slide ${k + 1}`);
+    if (now !== was) s.setAttribute('aria-label', now);
+  });
   // the look belongs to the deck, so it is part of every snapshot: undo, saving and the presenter view all get it
   const LOOK = /^<!--look:([\w-]*)-->/;
   const slidesText = () => slidesNow().map(htmlOf).join('\n');
@@ -684,7 +691,7 @@
     if (!sel.has(el)) select([el]);
     drag(e);
   });
-  addEventListener('resize', () => { positionBox(); build(); });
+  addEventListener('resize', () => { positionBox(); build(); strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 
   // ---------- slide thumbnails: overview (O) and the strip along the bottom in edit mode ----------
   const tileFor = (s, edit) => {
@@ -731,7 +738,7 @@
     const old = [...grid.children], at = cur();
     // a slide that did not change keeps its thumbnail; building one copies the whole slide
     slidesNow().forEach((s, k) => {
-      const html = htmlOf(s), hit = old.findIndex(t => t.html === html);
+      const html = unnumbered(htmlOf(s)), hit = old.findIndex(t => t.html === html);
       const tile = hit > -1 ? old.splice(hit, 1)[0] : Object.assign(tileFor(s, edit), { html });
       tile.dataset.i = k;
       tile.setAttribute('aria-label', `Slide ${k + 1}`);
@@ -814,6 +821,7 @@
   const keepActive = fn => {
     const active = slidesNow()[cur()];
     const result = fn();
+    number();
     const n = slidesNow().indexOf(active);
     go(n > -1 ? n : Math.min(result ?? 0, slidesNow().length - 1));
     commit();
@@ -1014,7 +1022,7 @@
   const noteless = h => h.replace(NOTE, '').replace(/\s*<\/section>$/, '</section>');
   // the author's text of a slide whose only change is its note, with the new note put in
   const withNote = h => {
-    const written = source.bare.get(noteless(h));
+    const written = source.bare.get(unnumbered(noteless(h)));
     if (written === undefined) return h;
     const note = h.match(NOTE)?.[0].replace(' hidden=""', ' hidden');
     return note ? written.replace(/\s*<\/section>$/, end => `\n  ${note}${end}`) : written;
@@ -1034,8 +1042,8 @@
     });
     if (!at.length || html.join('\n') !== orig.replace(LOOK, '')) return; // slides built some other way: save the page itself
     source = {
-      slides: new Map(html.map((h, k) => [h, written[k]])),
-      bare: new Map(html.map((h, k) => [noteless(h), written[k].replace(/\s*<aside class="notes"[^>]*>[\s\S]*?<\/aside>/, '')])),
+      slides: new Map(html.map((h, k) => [unnumbered(h), written[k]])),
+      bare: new Map(html.map((h, k) => [unnumbered(noteless(h)), written[k].replace(/\s*<aside class="notes"[^>]*>[\s\S]*?<\/aside>/, '')])),
       gaps: at.slice(1).map(([a], k) => text.slice(at[k][1], a)),
       head: text.slice(0, at[0][0]),
       tail: text.slice(at.at(-1)[1]),
@@ -1048,7 +1056,7 @@
     const tail = now.length === source.count ? source.tail : source.tail.replace(/(id="tot">)\d+/, (_, id) => id + String(now.length).padStart(2, '0'));
     const look = document.documentElement.dataset.look;
     const head = source.head.replace(/<html\b[^>]*>/, tag => tag.replace(/\s+data-look="[^"]*"/, '').replace(/>$/, look ? ` data-look="${look}">` : '>'));
-    return head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(h) ?? withNote(h))).join('') + tail;
+    return head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(unnumbered(h)) ?? withNote(h)).replace(LABEL, (_, words) => words + h.match(LABEL)[2])).join('') + tail;
   };
   const fileName = decodeURIComponent(location.pathname.split('/').pop()) || 'deck.html';
 
