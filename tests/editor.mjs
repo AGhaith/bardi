@@ -1,0 +1,96 @@
+// The editor's behaviour, on a copy of the project in a temporary folder. Needs Playwright, like check-slides.mjs.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const copy = mkdtempSync(join(tmpdir(), 'bardi-editor-'));
+for (const name of ['engine', 'decks', 'index.html', 'serve.py']) cpSync(join(root, name), join(copy, name), { recursive: true });
+
+// serve.py without its fixed port and without opening a browser
+const server = spawn('python3', ['-c', `
+import http.server, serve
+serve.Handler.log_message = lambda *a: None
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), serve.Handler)
+serve.HOSTS.add(f'127.0.0.1:{server.server_port}')
+print(server.server_port, flush=True)
+server.serve_forever()`], { cwd: copy, stdio: ['ignore', 'pipe', 'inherit'] });
+const port = await new Promise((resolve, reject) => {
+  server.stdout.once('data', d => resolve(Number(d)));
+  server.once('exit', () => reject(new Error('serve.py did not start')));
+});
+const deck = `http://127.0.0.1:${port}/decks/welcome.html`;
+const file = async () => (await fetch(deck)).text();
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(deck + '#5');
+  await page.locator('.kit-strip .kit-tile').first().waitFor();
+
+  const slide = () => page.evaluate(() => [...document.querySelectorAll('.slide')].findIndex(s => s.classList.contains('is-active')) + 1);
+  const title = page.locator('.slide.is-active :is(h1, h2)[data-kit]').first();
+  const moved = () => title.evaluate(el => el.style.translate);
+  const box = await title.boundingBox(), x = box.x + 30, y = box.y + box.height / 2;
+  const drag = async (dx, dy) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  await drag(2, 1);
+  assert.equal(await moved(), '', 'a click with an unsteady hand moves nothing');
+  await drag(60, 40);
+  const there = await moved();
+  assert.notEqual(there, '', 'a drag moves the item');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('End');
+  assert.notEqual(await slide(), 5);
+  await page.keyboard.press('Control+z');
+  assert.equal(await slide(), 5, 'undo shows the slide it changed');
+  assert.equal(await moved(), '');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Control+Shift+z');
+  assert.equal(await slide(), 5, 'redo shows the slide it changed');
+  assert.equal(await moved(), there);
+
+  const saved = async words => {
+    for (let n = 0; n < 40; n++) {
+      if ((await file()).includes(words)) return true;
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+  };
+  await page.locator('.kit-notes textarea').click();
+  await page.keyboard.type('remember the numbers');
+  assert.ok(await saved('remember the numbers'), 'a note is saved while it is being typed');
+  await page.keyboard.type(' twice');
+  assert.match(await page.locator('.kit-notes textarea').inputValue(), /remember the numbers twice$/, 'the caret stays in the notes');
+  await page.keyboard.press('Escape');
+  assert.ok(await saved('numbers twice'));
+
+  await title.dblclick();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' again');
+  assert.ok(await saved(' again</h'), 'words are saved while they are being typed');
+  await page.keyboard.type(' and on');
+  assert.match(await title.innerText(), / again and on$/, 'typing goes on after a save');
+  await page.keyboard.press('Escape');
+  assert.ok(await saved(' again and on</h'));
+
+  assert.doesNotMatch(await file(), /contenteditable|kit-sel|data-kit=/, 'nothing of the editor is in the file');
+  assert.deepEqual(errors, []);
+  console.log('The editor behaves.');
+} finally {
+  await browser.close();
+  server.removeAllListeners('exit');
+  server.kill();
+  rmSync(copy, { recursive: true });
+}

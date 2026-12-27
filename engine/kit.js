@@ -103,7 +103,11 @@
     select([]);
     to.push(last);
     last = from.pop();
-    load(last, cur());
+    const was = slidesNow().map(htmlOf), at = cur();
+    load(last, at);
+    // show the slide that changed, or the change happens out of sight
+    const now = slidesNow().map(htmlOf), k = now.findIndex((h, n) => h !== was[n]);
+    if (k > -1 && (now[at] === was[at] || now.length !== was.length)) go(k);
     persist();
     build();
   };
@@ -241,6 +245,13 @@
     el.textContent = field.value;
   });
   field.addEventListener('focusout', () => commit());
+  // words are saved at every pause, not only on leaving the box
+  let pause;
+  body.addEventListener('input', e => {
+    if (e.target !== field && e.target !== typing?.el) return;
+    clearTimeout(pause);
+    pause = setTimeout(commit, 1200);
+  });
 
   const toast = (msg, ms = 2400) => {
     body.querySelector('.kit-toast')?.remove(); // two at once would sit on top of each other
@@ -395,8 +406,15 @@
   document.addEventListener('focusout', e => { if (typing && e.target === typing.el) stopTyping(); });
 
   const track = (onMove, onUp) => {
+    const end = () => {
+      removeEventListener('pointermove', onMove);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      onUp();
+    };
     addEventListener('pointermove', onMove);
-    addEventListener('pointerup', () => { removeEventListener('pointermove', onMove); onUp(); }, { once: true });
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
   };
 
   // ---------- box select ----------
@@ -490,6 +508,7 @@
     box.style.display = 'none';
     track(ev => {
       let dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved && Math.hypot(dx, dy) < 4) return; // a click with an unsteady hand
       let gx = null, gy = null;
       const equal = { x: false, y: false };
       if (!ev.ctrlKey && !ev.metaKey) {

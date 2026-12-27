@@ -20,3 +20,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Check slides fit their frames
         run: node tests/check-slides.mjs
+      - name: Check the editor
+        run: node tests/editor.mjs
