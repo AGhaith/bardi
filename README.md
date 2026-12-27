@@ -61,6 +61,7 @@ A deck opens in edit mode. Click to select, drag to move, double-click to change
 | `P` | Present in full screen |
 | `←` `→` | Previous or next slide |
 | `D` | Switch between light and dark |
+| `/` | In the menu: search your decks, once there are seven or more |
 | `O` | See and reorder all slides |
 | `S` | Open the presenter view in a second window |
 | `L` | Laser pointer, while presenting |

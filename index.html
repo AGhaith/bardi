@@ -74,6 +74,12 @@
   .keys { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 22px; font: 400 .8rem "JetBrains Mono", monospace; color: var(--muted); }
   kbd { font: inherit; color: var(--accent); margin-right: 8px; }
 
+  .find { display: block; width: min(340px, 100%); height: 44px; margin-top: 28px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; transition: border-color .15s, box-shadow .15s; }
+  .find[hidden], .grid li[hidden] { display: none; }
+  .find::placeholder { color: var(--muted); opacity: 1; }
+  .find::-webkit-search-cancel-button { display: none; } /* Escape clears it */
+  .find:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 40px 32px; margin-top: 56px; list-style: none; padding: 0; }
   .deck { display: block; color: inherit; text-decoration: none; animation: rise .8s var(--ease) both; animation-delay: calc(var(--i) * 70ms + 150ms); }
   @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
@@ -134,8 +140,9 @@
   <h1><img class="on-dark" src="engine/bardi-on-dark.svg" alt="Bardi" width="750" height="241"><img class="on-light" src="engine/bardi-on-light.svg" alt="Bardi" width="750" height="241"></h1>
   <button class="theme" id="theme" title="Light or dark (D)" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button>
   <button class="new" id="new" hidden>New deck</button>
-  <p class="sub" id="count"></p>
+  <p class="sub" id="count" role="status"></p>
   <p class="keys"><span><kbd>P</kbd>present</span><span><kbd>E</kbd>edit</span><span><kbd>M</kbd>menu</span><span><kbd>D</kbd>light or dark</span></p>
+  <input class="find" id="find" type="search" placeholder="Search your decks" aria-label="Search your decks" autocomplete="off" spellcheck="false" hidden>
   <ul class="grid" id="grid"></ul>
 </main>
 
@@ -150,9 +157,29 @@
   grid.innerHTML = decks.map((d, i) => `
     <li><a class="deck" href="${esc(d.file)}" style="--i:${i}">
       <div class="thumb"></div>
-      <div class="meta"><h2>${esc(d.title || d.file)}</h2><span>${[esc(d.session), d.slides && `${esc(d.slides)} slide${d.slides === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span></div>
-      <p>${esc(d.about)}</p>
+      <div class="meta"><h2 dir="auto">${esc(d.title || d.file)}</h2><span>${[esc(d.session), d.slides && `${esc(d.slides)} slide${d.slides === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span></div>
+      <p dir="auto">${esc(d.about)}</p>
     </a></li>`).join('');
+
+  // search, once there are more decks than fit on a screen
+  const find = document.getElementById('find'), count = document.getElementById('count'), all = count.textContent, items = [...grid.children];
+  // capital letters and accents do not matter
+  const plain = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(), texts = decks.map(d => plain([d.title || d.file, d.about, d.session].join(' ')));
+  const search = () => {
+    const words = plain(find.value).split(/\s+/).filter(Boolean);
+    items.forEach((li, i) => { li.hidden = !words.every(w => texts[i].includes(w)); });
+    const n = items.filter(li => !li.hidden).length;
+    count.textContent = !words.length ? all : n ? `${n} of ${decks.length} decks` : `No deck matches “${find.value.trim()}”.`;
+  };
+  find.hidden = decks.length < 7;
+  find.oninput = () => { document.documentElement.classList.add('returned'); search(); }; // the cards do not arrive again
+  find.onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === 'Escape') { if (find.value) { find.value = ''; search(); } else find.blur(); }
+    if (e.key === 'Enter' && find.value.trim()) items.find(li => !li.hidden)?.firstElementChild.click();
+  };
+  if (!find.hidden) document.querySelector('.keys').insertAdjacentHTML('beforeend', '<span><kbd>/</kbd>search</span>');
+  if (find.value) search(); // the browser fills it in again after going back
 
   // the desktop app asks the questions and changes the files; this page only says which deck (app/ui/manage.js)
   if (window.parent !== window && !window.frameElement) {
@@ -232,7 +259,11 @@
 
   document.getElementById('theme').onclick = toggleTheme;
   document.getElementById('theme').hidden = window.parent !== window; // the desktop app has one in its top bar
-  addEventListener('keydown', e => { if (e.key.toLowerCase() === 'd' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleTheme(); });
+  addEventListener('keydown', e => {
+    if (e.target === find || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.toLowerCase() === 'd') toggleTheme();
+    if (e.key === '/' && !find.hidden) { e.preventDefault(); find.focus(); find.select(); }
+  });
 </script>
 </body>
 </html>
