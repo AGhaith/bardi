@@ -11,7 +11,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, body) => invoke('write_file', body, { headers: { path: encodeURIComponent(path) } });
   const list = async change => { const now = text.decode(await read(LIST)), next = change(now); if (next !== now) await write(LIST, bytes(next)); };
-  const taken = async () => new Set((await invoke('list_files')).map(f => f.path));
+  const taken = async () => new Set(await invoke('taken_names'));
   const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
   const button = (textContent, onclick, className = '') => make('button', { type: 'button', textContent, onclick, className });
 
@@ -88,7 +88,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, fr
     await list(now => { const cut = takeOut(now, file); gone = cut.text; return cut.list; });
     refresh();
     toast(`“${title}” was deleted.`, body && ['Undo', async () => {
-      if ((await taken()).has(file)) throw new Error('A new deck has that file name now. The old one is in the folder “deleted”.');
+      if ((await invoke('list_files')).some(f => f.path === file)) throw new Error('A new deck has that file name now. The old one is in the folder “deleted”.');
       await write(file, body);
       if (gone) await list(now => putBack(now, gone));
       refresh();

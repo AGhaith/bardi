@@ -99,7 +99,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   const fetchSource = async (path, init) => JSON.parse(text.decode(await unpack('deck.html', new Uint8Array(await (await path(init)).arrayBuffer()))));
   const add = (deck, after) => act('Adding it to your decks', async () => {
     const source = await fetchSource(() => account.open(`/store/source?id=${encodeURIComponent(deck.id)}`));
-    const { path, files } = await arrange(source, deck.title, new Set((await invoke('list_files')).map(f => f.path)), read);
+    const { path, files } = await arrange(source, deck.title, new Set(await invoke('taken_names')), read);
     for (const file of files) await write(file.path, file.bytes);
     await write(LIST, new TextEncoder().encode(listMissing(text.decode(await read(LIST)), [{ path, title: deck.title, about: deck.about, slides: deck.slides, date: new Date().toISOString().slice(0, 10) }])));
     play('done');

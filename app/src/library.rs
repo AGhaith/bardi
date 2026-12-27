@@ -178,6 +178,19 @@ fn remove(root: &Path, path: &str) -> io::Result<()> {
     fs::rename(file, to)
 }
 
+/// Names a new deck may not take. A deleted deck keeps its own: its share link, its place in the store and its backup go by it.
+fn taken(root: &Path) -> io::Result<Vec<String>> {
+    let (mut files, mut gone) = (Vec::new(), Vec::new());
+    walk(&root.join("decks"), root, &mut files)?;
+    let bin = root.join("deleted");
+    if bin.is_dir() { walk(&bin, &bin, &mut gone)?; }
+    files.extend(gone.iter().map(|f| Path::new("decks").join(f)));
+    Ok(files.iter().map(|f| f.to_string_lossy().replace('\\', "/")).collect())
+}
+
+#[tauri::command(async)]
+pub fn taken_names(library: State<Library>) -> Result<Vec<String>, String> { taken(&library.0).map_err(text) }
+
 #[tauri::command(async)]
 pub fn delete_deck(library: State<Library>, path: String) -> Result<(), String> { remove(&library.0, &path).map_err(text) }
 
@@ -348,6 +361,7 @@ mod tests {
     fn a_deleted_deck_is_kept() {
         let root = std::env::temp_dir().join(format!("bardi-deleted-{}", std::process::id()));
         fs::create_dir_all(root.join("decks/img")).unwrap();
+        assert!(taken(&root).unwrap().is_empty());
         for body in ["one", "two"] {
             fs::write(root.join("decks/a b.html"), body).unwrap();
             remove(&root, "decks/a b.html").unwrap();
@@ -356,6 +370,8 @@ mod tests {
         assert_eq!(fs::read(root.join("deleted/a b 2.html")).unwrap(), b"two");
         fs::write(root.join("index.html"), "menu").unwrap();
         fs::write(root.join("decks/list.js"), "list").unwrap();
+        let names = taken(&root).unwrap();
+        for yes in ["decks/a b.html", "decks/a b 2.html", "decks/list.js"] { assert!(names.iter().any(|n| n == yes), "{yes}"); }
         for no in ["index.html", "decks/list.js", "decks/../index.html", "decks/none.html"] { assert!(remove(&root, no).is_err(), "{no}"); }
         fs::remove_dir_all(root).unwrap();
     }

@@ -49,7 +49,7 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
     draw();
     const { title, slides } = deck;
     try {
-      const { path, files } = await arrange(deck, title, new Set((await invoke('list_files')).map(f => f.path)), read);
+      const { path, files } = await arrange(deck, title, new Set(await invoke('taken_names')), read);
       for (const file of files) await write(file.path, file.bytes);
       await write(LIST, new TextEncoder().encode(listMissing(text.decode(await read(LIST)), [{ path, title, about: '', slides, date: new Date().toISOString().slice(0, 10) }])));
       busy = false;
