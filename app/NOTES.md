@@ -18,6 +18,8 @@
 
 - It knows what you selected on the slide, so you can say "make this bigger".
 - **Undo changes** no longer touches decks you made or renamed since, and works for an answer you stopped.
+- It says why it waits, and what to do when something fails.
+- Bardi starts with the assistant you have installed. If you have none, it shows you where to get one.
 
 ### Fixed
 
