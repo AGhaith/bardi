@@ -48,15 +48,22 @@ function takeMorph(from, to) {
       a.el.animate({ opacity: [0, 0] }, 900);
       // its own entrance would fight with the move
       for (const own of el.getAnimations()) if (own.effect.getComputedTiming().endTime !== Infinity) own.finish();
+    }
+    // all are measured before one moves: each measure after a change lays the whole page out again
+    const moves = pairs.map(([a, el]) => {
       const b = look(el), style = getComputedStyle(el), own = style.transform === 'none' ? '' : style.transform;
       const text = el.textContent.trim() !== '', s = a.size / b.size;
       const sx = text ? s : a.box.width / b.box.width, sy = text ? s : a.box.height / b.box.height;
       const start = (x, y) => `translate(${x}px, ${y}px) scale(${sx}, ${sy}) ${own}`;
       // text keeps its proportions and stays on its own edge; anything else stretches from its centre
       const side = !text || b.textAlign === 'center' ? .5 : ['right', 'end'].includes(b.textAlign) ? 1 : 0;
-      const probe = el.animate({ transform: [start(0, 0), start(0, 0)] }, 1000), p = el.getBoundingClientRect();
-      probe.cancel();
-      const unit = k * (parseFloat(style.scale) || 1);
+      return { a, el, b, style, text, sx, sy, start, side };
+    });
+    const probes = moves.map(({ el, start }) => el.animate({ transform: [start(0, 0), start(0, 0)] }, 1000));
+    moves.forEach(m => { m.p = m.el.getBoundingClientRect(); m.scale = parseFloat(m.style.scale) || 1; });
+    probes.forEach(probe => probe.cancel());
+    for (const { a, el, b, text, sx, sy, start, side, p, scale } of moves) {
+      const unit = k * scale;
       const x = (a.box.left + a.box.width * side - p.left - p.width * side) / unit, y = (a.box.top + a.box.height / 2 - p.top - p.height / 2) / unit;
       const frames = [{ transform: start(x, y), color: a.color, backgroundColor: a.backgroundColor, opacity: 1 }, { transform: start(0, 0).replace(/scale\([^)]*\)/, 'scale(1, 1)'), color: b.color, backgroundColor: b.backgroundColor, opacity: 1 }];
       // corners are stretched with the shape, so they start at the radius that looks right after stretching
