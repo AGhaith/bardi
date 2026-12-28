@@ -195,7 +195,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-edit .slide.is-active [data-kit].kit-sel { outline: 2px solid var(--kit-accent); }
 .kit-edit .slide.is-active [data-kit][contenteditable] { cursor: text; outline: 2px solid var(--kit-fg); }
 /* not on the body: every slide in the strip would inherit it, and be styled again at each click */
-.kit-dragging :is(.stage, .kit-side, .kit-bar, .kit-box), .kit-dragging :is(.stage, .kit-side, .kit-bar, .kit-box) * { cursor: grabbing !important; user-select: none; }
+.kit-dragging :is(.stage:not(.kit-thumb), .kit-side, .kit-bar, .kit-box), .kit-dragging :is(.stage:not(.kit-thumb), .kit-side, .kit-bar, .kit-box) * { cursor: grabbing !important; user-select: none; }
 .kit-dragging [data-kit] { transition: none !important; } /* with reduced motion every change is a very short transition, and sizes would be read one frame late */
 
 /* free text boxes added in edit mode */
