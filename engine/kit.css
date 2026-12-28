@@ -303,7 +303,8 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 /* deck shown as a menu thumbnail */
 .kit-embed:not(.kit-look) *, .kit-embed:not(.kit-look) *::before, .kit-embed:not(.kit-look) *::after { animation-delay: -60s !important; animation-play-state: paused !important; transition: none !important; }
 /* zoom, not a transform: a transform paints the whole 1920x1080 slide and then shrinks it */
-.kit-embed .stage { transform: none; zoom: var(--stage-k, 1); left: 0; top: 0; box-shadow: none; }
+.kit-embed .stage { box-shadow: none; }
+.kit-embed:not(.kit-rides) .stage { transform: none; zoom: var(--stage-k, 1); left: 0; top: 0; }
 :is(.kit-embed, .kit-stage) .aurora i { animation: none !important; will-change: auto; }
 .kit-stage { contain: paint; } /* keeps what is position: fixed inside its own picture */
 .kit-stage .aurora i { width: 336px; height: 336px; margin: 504px; }

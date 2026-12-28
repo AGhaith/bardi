@@ -135,6 +135,7 @@
   h2 { font-size: 84px; margin-bottom: 48px; }
   h3 { font: 600 32px/1.2 var(--body); margin-bottom: .4em; }
   p { max-width: 62ch; color: var(--muted); text-wrap: pretty; }
+  p:has(br) { text-wrap: wrap; } /* WebKit breaks a line too early when "pretty" meets a <br> */
   .lead { font-size: 34px; color: var(--fg); }
   .hl { color: var(--accent); }
   /* sand text is unreadable on a light page, so headings get a marker stroke instead */

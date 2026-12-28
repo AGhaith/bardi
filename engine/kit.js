@@ -12,7 +12,9 @@
 (() => {
   // thumbnail inside the menu: no tools, and the slide shows finished instead of mid-animation
   // (the desktop app also shows decks in a frame, but from another origin, where frameElement is null)
-  if (window.frameElement) { document.documentElement.classList.add('kit-embed'); return; }
+  // WebKit forgets a motion path inside a drawing once the drawing is zoomed. Those slides are scaled instead, which costs more memory
+  const rides = !!document.querySelector('[style*="offset-path"]') || [...document.querySelectorAll('style')].some(s => s.textContent.includes('offset-path'));
+  if (window.frameElement) { document.documentElement.classList.add('kit-embed'); if (rides) document.documentElement.classList.add('kit-rides'); return; }
 
   // the second window of the presenter view: no editor, and nothing in it ever saves
   if (new URLSearchParams(location.search).has('presenter')) return void import('./present.js').then(m => m.presenterView());
@@ -862,7 +864,8 @@
   window.markSlide = (list, word) => { worked = list; doing = word === 'Checking' ? word : 'Editing'; document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i))); };
   const fitThumbs = grid => {
     const all = [...grid.querySelectorAll('.kit-thumb')], wide = all.map(t => t.clientWidth / 1920);
-    all.forEach((t, k) => { t.firstElementChild.style.zoom = wide[k]; });
+    if (rides) all.forEach(t => { t.rides ??= [...t.querySelectorAll('svg *')].some(e => getComputedStyle(e).offsetPath !== 'none'); });
+    all.forEach((t, k) => { t.firstElementChild.style[t.rides ? 'scale' : 'zoom'] = wide[k]; });
   };
   const fill = (grid, edit) => {
     const old = [...grid.children], at = cur();
