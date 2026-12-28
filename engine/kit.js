@@ -970,7 +970,7 @@
     const from = cur();
     deckShow?.(n);
     const at = cur();
-    if (at !== from) { commit(); extra?.clear(); report(); wearAccent(); }
+    if (at !== from) { if (mode === 'edit') commit(); extra?.clear(); report(); wearAccent(); }
     if (extra?.active() === 'black') extra.leave(); // the next slide is there to be seen
     syncNote();
     extra?.send();
