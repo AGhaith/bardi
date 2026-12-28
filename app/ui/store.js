@@ -52,7 +52,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     const cover = make('div', { className: 'cover' });
     cover.src = `${deck.view}/deck#cover`;
     near.observe(cover);
-    return make('li', {}, make('button', { className: 'card', onclick: () => { play('tap'); choose(deck, cover); } }, cover, make('b', { textContent: deck.title, dir: 'auto' }), make('span', { textContent: `${by(deck)} · ${count(deck.slides, 'slide')}${deck.update ? ' · new version' : ''}` })));
+    return make('li', {}, make('button', { className: 'card', onclick: () => { play('tap'); choose(deck, cover); } }, cover, make('b', { textContent: deck.title, dir: 'auto' }), make('span', { textContent: `${by(deck)} · ${count(deck.slides, 'slide').replace(' ', '\u00a0')}${deck.update ? ' · new version' : ''}` })));
   };
 
   // ---------- from the list to a deck and back: its picture grows into the stage ----------
@@ -156,11 +156,17 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
 
   // ---------- all decks ----------
   const grid = make('ul', { className: 'grid' });
-  const fill = () => {
+  const sift = () => { // cards that do not match are hidden, so the others keep their pictures
     const simple = s => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(); // as in the deck menu (index.html)
-    const words = simple(find).split(/\s+/).filter(Boolean), shown = decks.filter(d => words.every(w => simple(`${d.title} ${d.about} ${d.author}`).includes(w)));
-    grid.replaceChildren(...(shown.length ? shown.map((d, k) => { const el = card(d); el.style.setProperty('--k', Math.min(k, 12)); return el; }) : [decks.length ? make('li', { className: 'none' }, p(`No deck matches “${find}”.`)) : make('li', { className: 'none first' },
+    const words = simple(find).split(/\s+/).filter(Boolean);
+    decks.forEach((d, k) => { grid.children[k].hidden = !words.every(w => simple(`${d.title} ${d.about} ${d.author}`).includes(w)); });
+    grid.querySelector('.none:not(.first)')?.remove();
+    if (decks.length && [...grid.children].every(el => el.hidden)) grid.append(make('li', { className: 'none' }, p(`No deck matches “${find}”.`)));
+  };
+  const fill = () => {
+    grid.replaceChildren(...(decks.length ? decks.map((d, k) => { const el = card(d); el.style.setProperty('--k', Math.min(k, 12)); return el; }) : [make('li', { className: 'none first' },
       make('h2', { textContent: 'Be the first' }), p('Open one of your decks, press Share, and put it in the store for others to use.'), make('button', { className: 'main', textContent: 'Choose a deck', onclick: () => { play('tap'); own(); } }))]));
+    sift();
   };
   function draw() {
     if (root.hidden) return;
@@ -172,7 +178,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     const head = make('div', { className: 'top' }, make('div', {}, make('h1', { textContent: 'Deck store' }), p('Decks other people made. Add one to yours, or use it as a reference.')));
     if (failed) return root.replaceChildren(head, problem(failed), button('Try again', load, 'again'));
     if (!decks) return root.replaceChildren(head, p('Loading the store', 'wait'));
-    const search = make('input', { type: 'search', placeholder: 'Search', ariaLabel: 'Search the store', value: find, oninput: e => { find = e.target.value; near.disconnect(); grid.classList.remove('fresh'); fill(); } });
+    const search = make('input', { type: 'search', placeholder: 'Search', ariaLabel: 'Search the store', value: find, oninput: e => { find = e.target.value; grid.classList.remove('fresh'); sift(); } });
     if (decks.length) head.append(search);
     grid.classList.add('fresh');
     fill();
