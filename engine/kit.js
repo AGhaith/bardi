@@ -1457,9 +1457,13 @@
   // opened through serve.py: the server writes this very file, no dialog needed
   const web = location.protocol.startsWith('http');
   const served = web && ['127.0.0.1', 'localhost'].includes(location.hostname);
-  const forgetDraft = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(BASE); } catch {} };
+  const forgetDraft = () => { try { for (const key of [KEY, BASE, SENT]) localStorage.removeItem(key); } catch {} };
   // which version of the file a draft was made from. An older draft must not replace what somebody wrote since
   const BASE = `${KEY}:of`;
+  // what a page was still sending when it was left: that version of the file is this tab's own, and the draft already holds it
+  const SENT = `${KEY}:sent`;
+  let sending = null;
+  const wasSent = slides => { try { return slides === localStorage.getItem(SENT); } catch { return false; } };
   let known = null, inFile = null, filed = []; // the slides in the file, at the version this tab knows
   // said now, and again by the page that the app loads in a moment
   const MISSED = 'The same slide was just changed by somebody else. Your last change to it was not kept.';
@@ -1496,10 +1500,13 @@
     if (conflict) return version;
     setSave('saving');
     const sent = last, body = deckText(), slides = slidesNow().map(htmlOf);
+    sending = sent;
     try {
       const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body, keepalive: leaving && body.length < 20000 });
+      sending = null; // not after an error: the file may have it all the same
       const newer = res.status === 412 && await fetch(location.pathname).then(async r => ({ text: await r.text(), tag: r.headers.get('ETag') })).catch(() => null);
       const now = newer && slidesIn(newer.text).snapshot === sent && newer.tag; // this very edit, saved while the page was loading
+      if (newer && !now && wasSent(slidesIn(newer.text).snapshot)) return put(newer.tag);
       if (newer && !now && !leaving && join(newer.text, newer.tag)) return put(newer.tag);
       if (res.status === 412 && !now) {
         conflict = true;
@@ -1580,7 +1587,7 @@
       try { base = localStorage.getItem(BASE); } catch {}
       opened.then(version => {
         if (last === inFile) return forgetDraft(); // saved after this page was loaded
-        if (!base || !version || base === version) return write();
+        if (!base || !version || base === version || wasSent(inFile)) return write();
         load(orig, cur());
         last = orig;
         past.length = 0;
@@ -1590,7 +1597,7 @@
       });
     }
     // leaving right after an edit: do not wait for the timer
-    addEventListener('pagehide', () => { leaving = true; stopTyping(); commit(); if (saveTimer) write(); });
+    addEventListener('pagehide', () => { leaving = true; stopTyping(); commit(); if (sending) try { localStorage.setItem(SENT, sending); } catch {} if (saveTimer) write(); });
     addEventListener('pageshow', () => { leaving = false; });
     window.settle = () => { stopTyping(); commit(); return saveTimer ? write() : opened; }; // before the app loads this deck again (theme.js)
   } else {
