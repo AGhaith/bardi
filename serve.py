@@ -103,9 +103,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # on Windows, reusing the address lets a second start share the port instead of failing
+    allow_reuse_address = os.name != "nt"
+
+
 def main():
     try:
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        server = Server(("127.0.0.1", PORT), Handler)
     except OSError:
         # already running from an earlier start: just open it
         webbrowser.open(URL)
