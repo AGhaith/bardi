@@ -216,6 +216,32 @@ try {
     assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
   }
 
+  // lines typed or pasted into a text are line breaks: on the slide, in the file, and also while it is still typed
+  await page.goto(`http://127.0.0.1:${port}/decks/lock.html#3`);
+  await page.locator('.kit-side').waitFor({ state: 'attached' });
+  if (!await page.evaluate(() => document.body.classList.contains('kit-edit'))) await page.keyboard.press('e');
+  const lines = page.locator('.slide.is-active h2').first(), tall = () => lines.evaluate(e => e.offsetHeight);
+  await lines.dblclick();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('one');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('two');
+  const two = await tall();
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(async () => (await (await fetch(location.pathname, { cache: 'no-store' })).text()).includes('>one<br>two<')); // saved while it is typed
+  await page.keyboard.press('Escape');
+  assert.equal(await tall(), two, 'the second line stays');
+  assert.equal(await lines.innerHTML(), 'one<br>two');
+  await lines.dblclick();
+  await lines.evaluate(e => { e.innerHTML = 'one<div>two</div><div><br></div><div>three</div>'; }); // what WebKit makes of pasted lines
+  await page.keyboard.press('Escape');
+  assert.equal(await lines.innerHTML(), 'one<br>two<br><br>three');
+  const as = await lines.evaluate(e => { e.innerHTML = 'one\n      line'; return e.innerHTML; });
+  await lines.dblclick();
+  assert.equal(await lines.innerText(), 'one line', 'spacing in the file does not show while typing');
+  await page.keyboard.press('Escape');
+  assert.equal(await lines.innerHTML(), as, 'and a text that was not changed stays as the author wrote it');
+
   // undo puts back the one slide that changed, in its place, and leaves every other slide as it is
   await page.goto(`http://127.0.0.1:${port}/decks/dot.html#3`);
   await page.locator('.kit-side').waitFor({ state: 'attached' });
@@ -229,6 +255,10 @@ try {
   assert.deepEqual(await all(), text, 'the slide is back in its place');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map((s, k) => s === kept[k])), text.map((_, k) => k !== 2), 'only that slide is new');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.getAttribute('aria-label').match(/\d+/)[0])), text.map((_, k) => String(k + 1)));
+
+  // a browser that takes no new address for now (Safari, after 100 in 10 seconds) must not stop the deck
+  await page.evaluate(() => { History.prototype.replaceState = () => { throw new DOMException('too many', 'SecurityError'); }; show(0); show(2); });
+  assert.match(await page.locator('.kit-strip .is-current').getAttribute('aria-label'), /^Slide 3/, 'the strip follows');
 
   // the file changes while the page is loading: the page must not keep the old slides, and never write them over the new ones
   const lock = `http://127.0.0.1:${port}/decks/lock.html`;
