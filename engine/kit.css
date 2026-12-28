@@ -318,14 +318,22 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 
 .kit-bar button:disabled { opacity: .5; cursor: wait; }
 
-/* low windows: every button stays in sight without scrolling */
-@media (max-height: 745px) {
+/* low windows: every button stays in sight without scrolling. In a browser the panel has two rows more, so it starts earlier there */
+@media (max-height: 760px) {
   .kit-side a, .kit-side button { min-height: 28px; }
   .kit-side h4 { margin-top: 9px; }
   .kit-sel-info { display: none; }
 }
-@media (max-height: 625px) {
+@media (max-height: 840px) {
+  .kit-side:not(.kit-in-app) :is(a, button):not(.kit-save, .kit-looks *, .kit-style *) { min-height: 28px; }
+  .kit-side:not(.kit-in-app) h4 { margin-top: 9px; }
+  .kit-side:not(.kit-in-app) .kit-sel-info { display: none; }
+}
+@media (max-height: 645px) {
   .kit-side h4 { height: 0; margin: 4px 0 0; overflow: hidden; }
+}
+@media (max-height: 710px) {
+  .kit-side:not(.kit-in-app) h4 { height: 0; margin: 4px 0 0; overflow: hidden; }
 }
 
 /* phones: people come to watch, so only what helps there, in finger size */
