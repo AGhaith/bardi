@@ -47,7 +47,11 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 /* light and dark cross-fade, started by theme.js */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
-:is(.kit-ov-head, .kit-side) :where(h2, h4, p) { all: unset; display: block; } /* a deck may style every h2 and p */
+/* a deck may style every p, b or svg: that stops at the editor's own parts */
+:is(.kit-bar, .kit-side, .kit-notes, .kit-ov-head, .kit-tile-foot, .kit-toast) :where(h2, h4, p, a, b, i, small, span, kbd, button, svg) { all: revert; box-sizing: border-box; }
+:is(.kit-bar, .kit-side, .kit-tile-foot, .kit-toast) :where(svg) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:is(.kit-bar, .kit-side, .kit-tile-foot, .kit-toast) :where(svg *) { fill: inherit; stroke: inherit; stroke-width: inherit; }
+:is(.kit-bar, .kit-side) svg [fill] { fill: currentColor; }
 .kit-bar svg, .kit-side svg, .kit-tile-foot svg { width: 16px; height: 16px; flex: none; }
 .kit-bar :focus-visible, .kit-side :focus-visible, .kit-overview button:focus-visible { outline: 2px solid var(--kit-accent); outline-offset: 2px; }
 .kit-side kbd, .kit-ov-head kbd { margin-left: auto; font: 400 .7rem var(--kit-mono); color: var(--kit-muted); border: 1px solid var(--kit-line); border-radius: 5px; padding: 1px 5px; background: transparent; }
