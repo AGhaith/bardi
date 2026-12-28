@@ -314,6 +314,18 @@ try {
   await dots.first().click();
   assert.equal(await ground(), own);
 
+  // a changed slide gets a new thumbnail; the ones behind it stay where they are
+  await page.goto(`http://127.0.0.1:${port}/decks/own.html#1`);
+  await page.waitForSelector('.kit-strip .kit-tile:nth-child(3)');
+  await page.evaluate(() => {
+    window.put = 0;
+    new MutationObserver(all => all.forEach(m => { put += m.addedNodes.length; })).observe(document.querySelector('.kit-strip'), { childList: true });
+    document.querySelector('.stage > .slide :is(h1, h2)').style.color = 'red';
+    document.querySelector('.kit-notes textarea').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  });
+  await page.waitForFunction(() => put > 0);
+  assert.equal(await page.evaluate(() => put), 1, 'only the changed thumbnail is put in');
+
   // a window that is almost 16:9 is filled in a talk: no thin dark line at the edge
   await page.goto(`http://127.0.0.1:${port}/decks/dot.html#1`);
   await page.setViewportSize({ width: 1366, height: 768 });

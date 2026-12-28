@@ -895,16 +895,18 @@
   const fill = (grid, edit) => {
     const old = [...grid.children], at = cur();
     // a slide that did not change keeps its thumbnail; building one copies the whole slide
-    slidesNow().forEach((s, k) => {
+    const now = slidesNow().map(s => {
       const html = unnumbered(htmlOf(s)), hit = old.findIndex(t => t.html === html);
-      const tile = hit > -1 ? old.splice(hit, 1)[0] : Object.assign(tileFor(s, edit), { html });
+      return hit > -1 ? old.splice(hit, 1)[0] : Object.assign(tileFor(s, edit), { html });
+    });
+    old.forEach(t => t.remove()); // first: with one still there, all behind it would be taken out and put back
+    now.forEach((tile, k) => {
       tile.dataset.i = k;
       label(tile, k);
       tile.classList.toggle('is-current', k === at);
       tile.querySelector('.kit-tile-foot span').textContent = String(k + 1).padStart(2, '0');
       if (grid.children[k] !== tile) grid.insertBefore(tile, grid.children[k] || null);
     });
-    old.forEach(t => t.remove());
     requestAnimationFrame(() => fitThumbs(grid));
   };
   const buildOverview = () => {
