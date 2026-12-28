@@ -65,6 +65,31 @@ class SaveTest(unittest.TestCase):
             self.assertEqual((response.status, response.read()), (status, body))
         self.assertEqual(self.ask("GET", "/decks/a.mp4", Range="bytes=10-")[0], 416)
 
+    def test_waits_for_a_program_that_has_the_deck_open(self):
+        _, version = self.ask("GET")
+        with mock.patch.object(serve.os, "replace", side_effect=[PermissionError, mock.DEFAULT], wraps=serve.os.replace):
+            self.assertEqual(self.ask("PUT", body="second", If_Match=version)[0], 204)
+        self.assertEqual(self.deck.read_text(), "second")
+
+    def test_locked_deck_is_reported_and_kept(self):
+        _, version = self.ask("GET")
+        with mock.patch.object(serve.os, "replace", side_effect=PermissionError):
+            self.assertEqual(self.ask("PUT", body="second", If_Match=version)[0], 423)
+        self.assertEqual(self.deck.read_text(), "first")
+        self.assertEqual(list(serve.DECKS.iterdir()), [self.deck])
+
+    def test_does_not_overwrite_what_the_other_program_wrote(self):
+        _, version = self.ask("GET")
+
+        def busy(*_):
+            self.deck.write_text("agent's work")
+            raise PermissionError
+
+        with mock.patch.object(serve.os, "replace", side_effect=busy):
+            self.assertEqual(self.ask("PUT", body="second", If_Match=version)[0], 412)
+        self.assertEqual(self.deck.read_text(), "agent's work")
+        self.assertEqual(list(serve.DECKS.iterdir()), [self.deck])
+
     def test_only_decks_from_this_computer(self):
         self.assertEqual(self.ask("PUT", "/index.html", "x")[0], 403)
         self.assertEqual(self.ask("PUT", "/decks/new.html", "x")[0], 403)
