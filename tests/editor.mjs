@@ -263,6 +263,8 @@ try {
   await page.waitForSelector('.kit-overview .kit-tile:nth-child(3) svg.art', { state: 'attached' });
   const art = await page.evaluate(() => getComputedStyle(document.querySelector('.kit-overview .kit-tile:nth-child(3) svg.art')).width);
   assert.ok(parseFloat(art) > 1900, `the drawing in "All slides" is ${art} wide`);
+  const words = q => page.evaluate(q => { const c = getComputedStyle(document.querySelector(q)); return [c.fontSize, c.fontFamily, c.color]; }, q);
+  assert.deepEqual(await words('.kit-overview .kit-tile:nth-child(3) svg.art'), await words('.stage > .slide:nth-of-type(3) svg.art'), 'the slides keep their own letters and colour there');
 
   // a look that is picked wins over the colours a deck brings along, and the first dot gives those back
   const copyOf = readFileSync(join(copy, 'decks/blocks.html'), 'utf8');

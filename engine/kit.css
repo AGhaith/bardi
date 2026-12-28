@@ -48,7 +48,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 /* light and dark cross-fade, started by theme.js */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
 .kit-bar svg, .kit-side svg, .kit-tile-foot svg { width: 16px; height: 16px; flex: none; }
-.kit-bar :focus-visible, .kit-side :focus-visible, .kit-overview :focus-visible { outline: 2px solid var(--kit-accent); outline-offset: 2px; }
+.kit-bar :focus-visible, .kit-side :focus-visible, .kit-overview button:focus-visible { outline: 2px solid var(--kit-accent); outline-offset: 2px; }
 .kit-side kbd, .kit-ov-head kbd { margin-left: auto; font: 400 .7rem var(--kit-mono); color: var(--kit-muted); border: 1px solid var(--kit-line); border-radius: 5px; padding: 1px 5px; background: transparent; }
 
 /* ---------- present mode: floating pill ---------- */
@@ -232,13 +232,12 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 /* ---------- slide overview ---------- */
 .kit-overview {
   position: fixed; inset: 0; z-index: 30; overflow-y: auto;
-  background: var(--kit-page); color: var(--kit-fg); font: 400 .9rem/1.4 var(--kit-font);
-  padding: 32px 40px 56px; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent;
+  background: var(--kit-page); padding: 32px 40px 56px; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent;
   animation: kitOv .25s var(--kit-ease) both;
 }
 .kit-overview[hidden] { display: none; }
 @keyframes kitOv { from { opacity: 0; } }
-.kit-ov-head { display: flex; align-items: center; gap: 16px; max-width: 1400px; margin: 0 auto 28px; }
+.kit-ov-head { color: var(--kit-fg); font: 400 .9rem/1.4 var(--kit-font); /* not on the whole view: the slides in it would inherit them */ display: flex; align-items: center; gap: 16px; max-width: 1400px; margin: 0 auto 28px; }
 .kit-ov-head h2 { font: 700 1.6rem/1 var(--kit-font); letter-spacing: -.02em; margin: 0; text-transform: none; color: var(--kit-fg); }
 .kit-ov-head > span { white-space: nowrap; font: 400 .8rem var(--kit-mono); color: var(--kit-muted); }
 .kit-ov-head p { margin: 0 auto 0 16px; color: var(--kit-muted); font-size: .85rem; max-width: none; }
