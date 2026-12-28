@@ -107,6 +107,10 @@
   @keyframes driftC { to { transform: translate(-14vw, -24vh) scale(4.6); } }
 
   html, .stage, .stage * { touch-action: pan-y pinch-zoom; } /* a sideways swipe belongs to deck.js, also on a slide, which scrolls by itself */
+  /* deck.js sets these on the stage for every new window size. They stay there: inherited, each step would restyle every slide */
+  @property --stage-k { syntax: '*'; inherits: false; } /* no type: a typed number is rounded, and a thin line shows at the edge */
+  @property --stage-x { syntax: '*'; inherits: false; }
+  @property --stage-y { syntax: '*'; inherits: false; }
   .stage {
     font-variant-ligatures: no-contextual; /* the mono font would draw != and <= as other signs */
     position: fixed; left: 0; top: 0; width: 1920px; height: 1080px;

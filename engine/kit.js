@@ -272,7 +272,7 @@
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
   const selInfo = side.querySelector('.kit-sel-info'), said = side.querySelector('.kit-said');
   // screen pixels map to stage pixels through the deck's single scale
-  const K = () => parseFloat(document.documentElement.style.getPropertyValue('--stage-k')) || 1;
+  const K = () => parseFloat(document.querySelector('.stage').style.getPropertyValue('--stage-k')) || 1;
   const marquee = document.createElement('div');
   marquee.className = 'kit-marquee';
   const guideX = document.createElement('div'), guideY = document.createElement('div');
@@ -1221,6 +1221,9 @@
     b.classList.remove('kit-edit', 'kit-idle', 'kit-dragging', 'kit-ov-open', 'kit-play');
     if (!b.classList.length) b.removeAttribute('class');
     doc.removeAttribute('style');
+    const stage = doc.querySelector('.stage');
+    for (const n of 'kxy') stage.style.removeProperty(`--stage-${n}`); // set by fitStage()
+    if (!stage.getAttribute('style')) stage.removeAttribute('style');
     doc.removeAttribute('data-theme'); // the viewer's choice, not part of the deck
     doc.querySelectorAll('#aurora, #bar').forEach(n => n.removeAttribute('style'));
     return '<!doctype html>\n' + doc.outerHTML;

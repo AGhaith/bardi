@@ -4,7 +4,7 @@ function fitStage() {
   const wide = w / 1920, high = h / 1080;
   // almost 16:9, such as 1366x768 or a preview in the menu: fill it, or a thin dark line stays at the edge
   const k = !window.stageArea && Math.abs(wide / high - 1) < .01 ? Math.max(wide, high) : Math.min(wide, high);
-  const style = document.documentElement.style;
+  const { style } = document.querySelector('.stage');
   style.setProperty('--stage-k', k);
   style.setProperty('--stage-x', x + (w - 1920 * k) / 2 + 'px');
   style.setProperty('--stage-y', y + (h - 1080 * k) / 2 + 'px');
@@ -36,7 +36,7 @@ function takeMorph(from, to) {
   const pairs = [...to.querySelectorAll('[data-morph]')].filter(el => old.has(el.dataset.morph)).map(el => [old.get(el.dataset.morph), el]);
   if (!pairs.length) return;
   return () => {
-    const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-k')) || 1;
+    const k = parseFloat(document.querySelector('.stage').style.getPropertyValue('--stage-k')) || 1;
     const time = { duration: 850, easing: 'cubic-bezier(.6, 0, .1, 1)' };
     // the new slide is there at once; what is new on it fades in around the moving things
     to.animate({ opacity: [1, 1], transform: ['none', 'none'] }, 900);
