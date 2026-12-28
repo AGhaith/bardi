@@ -28,6 +28,10 @@
       if (e.data === 'where') tell();
       if (e.data === 'theme' || e.data === 'theme-hidden') window.toggleTheme(e.data === 'theme'); // a hidden page never gets to fade
       if (e.data === 'reload') location.reload();
+      if (typeof e.data?.water === 'number' && !document.fullscreenElement) { // the assistant works on this deck
+        if (e.data.slide && !document.activeElement?.isContentEditable && document.querySelectorAll('.stage > .slide')[e.data.slide - 1]?.matches(':not(.is-active)')) window.show(e.data.slide - 1);
+        import('./water.js').then(m => m.water(e.data.water, e.data.from));
+      }
     });
   }
   system.addEventListener('change', apply);

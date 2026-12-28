@@ -1,7 +1,8 @@
 // What the three agents print, turned into the few events the chat needs. No page or app code here: agents.test.mjs runs it in node.
 //   { session }          the id to continue this chat with
 //   { text, key, full }  part of an answer; `full` replaces what `key` had so far
-//   { doing, on }        what it does now: in words, and as { kind, file, text, line }. `text` is what an edit replaces, `line` where reading starts
+//   { doing, on }        what it does now: in words, and as { kind, file, text, line, count }. `text` is what an edit replaces, `line` where reading starts,
+//                        `count` how many slides of a new file are written so far
 //   { used: [paths] }    a step that names these decks started or finished; one that is stopped never finishes
 //   { failed }           why it stopped
 
@@ -27,9 +28,28 @@ const doing = (name, value) => {
   return step(/command|bash/i.test(name) ? 'Running a command' : 'Looking through the decks', 'other');
 };
 
+// an edit takes a while to write, and its step is only complete at the end. The file, the words it replaces and the slides written so far are known earlier
+const early = name => {
+  let json = '', file = '', at = 0, count = 0;
+  const value = key => { const m = new RegExp(`"${key}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(json); try { return m && JSON.parse(m[1]); } catch { return null; } };
+  let edit = /edit/i.test(name);
+  return piece => {
+    json += piece;
+    const before = file + count, input = {};
+    if (!file) { if (!(file = decksIn(value('file_path') || '')[0] || '')) return []; }
+    input.file_path = file;
+    if (edit) { const text = value('old_string'); if (text) { input.old_string = text; edit = false; } else if (before === file + count) return []; }
+    else for (let k; (k = json.indexOf('<section', at)) >= 0; at = k + 8) count++;
+    if (before === file + count && !input.old_string) return [];
+    const step = doing(name, input);
+    if (count) step.on.count = count;
+    return [{ used: [file] }, step];
+  };
+};
+
 const claude = () => {
   const open = new Map();
-  let block = 0;
+  let block = 0, writing = null;
   return e => {
     const out = e.session_id ? [{ session: e.session_id }] : [];
     if (e.parent_tool_use_id) return out; // a helper's inner steps
@@ -38,6 +58,8 @@ const claude = () => {
       const { type, delta, content_block: start } = e.event;
       if (type === 'message_start') out.push(THINK);
       if (type === 'content_block_start' && start?.type === 'text') block++;
+      if (type === 'content_block_start') writing = start?.type === 'tool_use' && /edit|write/i.test(start.name) ? early(start.name) : null;
+      if (type === 'content_block_delta' && delta?.type === 'input_json_delta' && writing) out.push(...writing(delta.partial_json || ''));
       if (type === 'content_block_delta' && delta?.type === 'text_delta') out.push({ text: delta.text, key: block });
     } else if (e.type === 'assistant') {
       for (const part of e.message.content) if (part.type === 'tool_use') { open.set(part.id, decksIn(part.input)); out.push({ used: decksIn(part.input) }, doing(part.name, part.input)); }

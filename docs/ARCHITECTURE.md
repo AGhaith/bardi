@@ -22,6 +22,7 @@ engine/             What every deck and the menu run on.
   kit.js, kit.css   The editor. Every class and variable starts with kit-.
   present.js        Presenter view, laser, spotlight and pen. kit.js imports it on first use.
   picture.js        Takes a small picture of a deck's first slide for the menu, and keeps it in the browser.
+  water.js          Waves over the slide the assistant is working on, in the desktop app. Only a picture of the slide is bent, never the slide.
   look.html, look.js  Pictures of slides at several moments of their animation, for the assistant in the desktop app.
   scene.js          3D scenes: clock, rendering, thumbnails. Only decks with 3D load it.
   three.js          three.js in one file. Do not edit.

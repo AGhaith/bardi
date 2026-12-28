@@ -38,8 +38,9 @@ const about = () => {
 addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow) return;
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
-  if (e.data?.picked) { at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); return about(); }
+  if (e.data?.picked) { at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== sea.slide && at.slide !== sea.from)) sea.free = true; return about(); }
   if (typeof e.data?.bardi !== 'string') return;
+  requestAnimationFrame(() => stir(true)); // a deck that was loaded again shows its water again
   const url = new URL(e.data.bardi, origin);
   const was = at.path.startsWith('/decks/');
   at = { path: decodeURIComponent(url.pathname).replace(/^\/index\.html$/, '/'), slide: parseInt(url.hash.slice(1), 10) || 1, picked: at.path === decodeURIComponent(url.pathname) ? at.picked : [] };
@@ -369,7 +370,22 @@ async function ready() {
   return state === 'ready';
 }
 
+// ---------- where the assistant works, shown in the deck ----------
+// `sea` is there while a message is answered: { file, slide, mode, from, free }. The deck follows the assistant from slide to slide until the person goes somewhere themself (`free`)
+var sea = null; // `var`: the deck may speak before this line is reached
+const DEEP = { think: .34, read: .34, say: .12, saved: .34 };
+function stir(loaded = false) {
+  if (!sea?.file || at.path !== '/' + sea.file) return;
+  const { mode, slide } = sea, seen = !sea.free && slide || at.slide;
+  sea.from = at.slide;
+  say({ water: mode === 'change' ? !slide ? .7 : seen === slide ? 1 : .34 : DEEP[mode] || 0, from: loaded && sea.fresh ? 1 : 0, slide: sea.free ? 0 : slide });
+  if (loaded) sea.fresh = false;
+}
+const works = ({ file, slide = 0, mode }) => { if (!sea) return; Object.assign(sea, { file, mode, slide: slide || (file === sea.file ? sea.slide : 0) }); if (mode === 'change') sea.slide = slide; if (mode === 'saved') sea.fresh = true; else stir(); };
+const took = JSON.parse(localStorage.getItem('took') || '{}'); // seconds the last answers took, for each assistant and kind of work
+
 // ---------- one message ----------
+const idle = () => at.path === '/' && !store?.open && !file?.open; // the page with all decks
 const stamps = async () => new Map((await invoke('list_files')).map(f => [f.path, f.stamp]));
 let glances = ''; // where the pictures are that the assistant looks at
 let stopped = false, blocked = false; // blocked: a message waits for another chat's answer
@@ -390,7 +406,9 @@ async function ask(message, given = []) {
   add(you({ text: message, given }));
   log.scrollTop = log.scrollHeight;
   const el = answer(turn), body = el.querySelector('.body'), open = at.path.startsWith('/decks/') ? at.path.slice(1) : '', source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path })));
-  const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, slide: at.slide - 1 });
+  const pace = `${agent} ${open ? 'change' : 'new'}`, start = Date.now();
+  sea = { slide: 0, from: at.slide };
+  const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, took: took[pace], tell: works });
   el.append(wait.el);
   add(own.live = el);
   const answered = new Map(), named = new Set(), olds = new Map(); // olds: decks as they were when the assistant last saw them
@@ -408,8 +426,9 @@ async function ask(message, given = []) {
       play('change', edits++);
       const files = own.turns.flatMap(t => t.given || []);
       if (files.length) for (const [from, to] of used(files, await source(file))) await invoke('place_attached', { from, to }).catch(() => {});
-      wait.saved(file);
+      await wait.saved(file);
       if (at.path === '/' + file) say('reload'); // the change appears as soon as it is written
+      else if (file !== LIST && !first.has(file) && here() && idle()) openDeck(file); // and so does a new deck
     }
     before = now;
   }).catch(() => {});
@@ -487,6 +506,8 @@ async function ask(message, given = []) {
   }
   paint();
   wait.end();
+  sea = null;
+  if (turn.files.length && !stopped && !turn.failed) { took[pace] = [...took[pace] || [], Math.round((Date.now() - start) / 1000)].slice(-12); localStorage.setItem('took', JSON.stringify(took)); }
   if (glances) { glances = ''; if (!lost) tidy(); } // the pictures were only for the assistant
   if (cut) { turn.stopped = true; delete turn.failed; }
   else if (!turn.text && !turn.failed) turn.failed = `${name} stopped without an answer.`;

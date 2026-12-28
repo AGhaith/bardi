@@ -59,4 +59,9 @@ assert.deepEqual(play('claude', retry(1, null), retry(2, null), retry(3, 529), {
 for (const [agent, why, words] of [['claude', 'API Error: Unable to connect to API (ECONNREFUSED)', /^Claude cannot be reached/], ['codex', 'Error: Not logged in. Run `codex login` or set CODEX_API_KEY.', /^Codex could not sign you in/],
   ['agy', 'authentication failed or timed out', /^Antigravity CLI could not sign you in/], ['claude', 'API Error: 529 {"type":"error","error":{"type":"overloaded_error"}}', /overloaded right now/]]) assert.match(plain(agent, why), words);
 for (const why of ['You’ve hit your limit · resets 3pm', 'Claude stopped without an answer.', 'The last message is still being answered.']) assert.equal(plain('claude', why), why);
+// Claude writes an edit for a while before the step itself is there
+const writes = (name, input) => { const json = JSON.stringify(input), on = e => ({ type: 'stream_event', event: e }); return play('claude', on({ type: 'content_block_start', content_block: { type: 'tool_use', name } }), ...json.match(/[\s\S]{1,7}/g).map(partial_json => on({ type: 'content_block_delta', delta: { type: 'input_json_delta', partial_json } }))).filter(e => e.on).map(e => e.on); };
+assert.deepEqual(writes('Edit', { replace_all: false, file_path: '/x/decks/a.html', old_string: '<h1 class="a">\n"Tea"</h1>', new_string: 'b' }), [{ kind: 'change', file: 'decks/a.html' }, { kind: 'change', file: 'decks/a.html', text: '<h1 class="a">\n"Tea"</h1>' }]);
+assert.deepEqual(writes('Write', { file_path: '/x/decks/a.html', content: '<section a></section><section b></section>' }).map(o => o.count), [undefined, 1, 2]);
+assert.deepEqual(writes('Read', { file_path: '/x/decks/a.html' }), []);
 console.log('agents ok');
