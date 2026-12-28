@@ -134,8 +134,26 @@ assert.equal((await put(ann, 3, 'x'))[0], 413);
 assert.deepEqual(await call('PUT', '/file?path=decks/m.html', { token: bob, body: 'm', headers: { 'If-Match': '0', 'X-Mark': 'ab12' } }), [200, { rev: 1 }]);
 assert.equal((await call('GET', '/files', { token: bob }))[1].find(f => f.path === 'decks/m.html').mark, 'ab12');
 await put(bob, 0, 'n', '/file?path=decks/n.html');
+// chats
+const chat = (token, rev, body, id = 'c1') => call('PUT', `/chat?id=${id}`, { token, body, headers: { 'If-Match': String(rev), ...(!body && { 'Content-Length': '0' }) } }), talk = '{"title":"T","turns":[]}';
+assert.deepEqual(await chat(ann, 0, talk), [200, { rev: 1 }]);
+assert.equal((await chat(ann, 0, talk))[0], 412, 'made on two computers');
+assert.deepEqual(await chat(ann, 1, talk), [200, { rev: 2 }]);
+assert.equal((await chat(ann, 1, talk))[0], 412);
+assert.deepEqual(await call('GET', '/chat?id=c1', { token: ann }), [200, { title: 'T', turns: [] }]);
+assert.deepEqual([(await call('GET', '/chat?id=c1', { token: bob }))[0], (await call('GET', '/chats', { token: bob }))[1], (await chat(bob, 2, talk))[0]], [404, [], 412], 'nobody else can reach it');
+for (const [body, id] of [['{}', 'c2'], ['no', 'c2'], ['', 'c2'], [talk, 'a/b'], [talk, '']]) assert.equal((await chat(ann, 0, body, id))[0], 400, body + id);
+assert.equal((await chat(ann, 0, JSON.stringify({ turns: ['x'.repeat(1000000)] }), 'c2'))[0], 413);
+assert.deepEqual(await chat(ann, 2, ''), [200, { rev: 3 }]);
+assert.deepEqual([await call('GET', '/chats', { token: ann }), (await call('GET', '/chat?id=c1', { token: ann }))[0]], [[200, [{ id: 'c1', rev: 3, gone: true }]], 404]);
+assert.equal((await call('GET', '/chats'))[0], 401);
+assert.equal((await call('POST', '/chat?id=c1', { token: ann }))[0], 405);
+await chat(bob, 0, talk);
+
 assert.equal((await call('POST', '/delete', { token: 'junk' }))[0], 401);
 assert.equal((await call('POST', '/delete', { token: bob }))[0], 200);
+assert.deepEqual((await sql`select owner from public.chats`).map(r => r.owner), [ANN], 'chats go with the account, and only that one');
+assert.equal((await chat(bob, 0, talk))[0], 401, 'and do not come back');
 assert.deepEqual([...store.keys()].map(k => k.split('/')[0]), [ANN]);
 assert.deepEqual((await db.query('select distinct owner from public.files')).rows, [{ owner: ANN }]);
 assert.deepEqual((await db.query('select id from neon_auth."user"')).rows, [{ id: ANN }]);

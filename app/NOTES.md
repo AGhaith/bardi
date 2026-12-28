@@ -15,6 +15,7 @@
 - **Water runs over the slides being changed**, and the thinking bar takes the colours of your deck.
 - **Keep typing while it works.** Messages wait in a queue, and `/btw` answers a question on the side.
 - Every deck has its own chats, and opening a deck opens its chat.
+- **Chats on every computer.** If you sign in, you can turn on chat sync under Account and go on with a chat on another computer. It is off until you do. Attached files stay where you added them.
 
 ### Editing and presenting
 

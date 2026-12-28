@@ -169,6 +169,8 @@ app/tests/          Tests of the window's scripts.
 
 **Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup. Videos, sounds and AVIF pictures are not backed up yet, because the service refuses them, and Account says how many are left out. `pack.js` compresses decks and shrinks large pictures in the uploaded copy only. A fingerprint of the original goes with it, so the smaller copy is not taken for a different picture.
 
+**Chat sync.** Off until the person turns it on, apart from the backup. `app/ui/chatsync.js` uses the same `plan` on the chats: one row per chat in `public.chats`. If one side only has more messages, that side wins; if a chat went on differently on two computers, both are kept. Attached files, undo and the assistants' own sessions stay on the computer: an assistant without a session gets the earlier messages with the next one. A deleted chat leaves an empty row, so other computers delete it too.
+
 **Google sign-in.** The app asks the service to start, keeps a secret half called `challenge`, and opens Google's page in the browser. Google returns through the service to `http://127.0.0.1:<port>/signed-in` with the other half. `server.rs` passes that to the window, and only both halves together give a session. To see the welcome screens again, remove `welcomed` from the app's local storage.
 
 Tests: `cargo test` and `node tests/<name>.test.mjs` for each file there, all in `app/`. `npm test` in `service/` checks the service.

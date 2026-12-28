@@ -4,6 +4,7 @@ import { startProfile } from './profile.js';
 import { mark, pack, unpack } from './pack.js';
 import { listAll } from './list.js';
 import { copyName, plan } from './sync.js';
+import { syncChats } from './chatsync.js';
 
 // The service everyone's app uses. Your own (service/README.md) goes here; without one, the panel asks for an address.
 const SERVICE = 'https://bardi-backup.bardi-backup.workers.dev';
@@ -12,8 +13,8 @@ const LIST = 'decks/list.js', TAKES = /\.(html|js|png|jpe?g|gif|webp|svg)$/i; //
 const load = name => { try { return JSON.parse(localStorage.getItem(name)); } catch { return null; } };
 const keep = (name, value) => value ? localStorage.setItem(name, JSON.stringify(value)) : localStorage.removeItem(name);
 
-export function startBackup({ show, play, updates, invoke, listen, port, make, privacy, root, dot, onPulled }) {
-  let service = load('service') || SERVICE, user = load('user'), running = null, message = '', apart = [], left = 0, pass = null;
+export function startBackup({ show, play, updates, invoke, listen, port, make, privacy, root, dot, onPulled, chats }) {
+  let service = load('service') || SERVICE, user = load('user'), running = null, message = '', apart = [], left = 0, pass = null, told = ''; // `message` is about the backup, `told` about the chats
   const face = make('div', { className: 'me' }), rest = make('div', { className: 'rest' }); // apart, so a backup that ends does not disturb somebody typing
   root.append(face, rest);
 
@@ -38,8 +39,8 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
   const post = async (path, body) => (await ask('/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
   const signIn = data => {
     pass = null;
-    message = '';
-    keep('user', user = { id: data.id, email: data.email, session: data.session, backup: false }); // nothing is uploaded until they turn it on
+    message = told = '';
+    keep('user', user = { id: data.id, email: data.email, session: data.session, backup: false, chats: false }); // nothing is uploaded until they turn it on
     draw();
     profile.draw();
     profile.refresh();
@@ -75,7 +76,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     } catch (why) { throw why instanceof TypeError ? new Error('The server cannot be reached. You can continue as a guest.') : why; }
   };
   google.stop = () => {};
-  const forget = () => { user = pass = null; message = ''; apart = []; keep('user'); light(''); draw(); profile.draw(); };
+  const forget = () => { user = pass = null; message = told = ''; apart = []; keep('user'); light(''); draw(); profile.draw(); };
 
   // ---------- one backup run ----------
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
@@ -131,6 +132,21 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
       draw();
     })();
   };
+  // the chats have a switch of their own
+  let talking = null;
+  const sync = () => {
+    if (!user?.chats || !service || !chats.ready()) return;
+    return talking ||= (async () => {
+      const memory = `chats:${user.id}`, owner = user.id;
+      try {
+        const { long } = await syncChats({ api, box: chats, known: load(memory) || {}, save: known => { if (user?.id === owner) keep(memory, known); } });
+        told = `Synced at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.${long ? ` ${long === 1 ? 'One chat is' : `${long} chats are`} too long to sync.` : ''}`;
+      } catch (why) { told = `Not synced. ${why instanceof TypeError ? 'The server cannot be reached.' : why.message || why}`; }
+      talking = null;
+      draw();
+    })();
+  };
+  const syncOn = () => { keep('user', user = { ...user, chats: true }); draw(); sync(); };
   const light = name => { dot.className = `dot ${name}`; };
 
   // ---------- panel ----------
@@ -181,14 +197,15 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     const erase = make('div', { className: 'erase' });
     const ready = () => erase.replaceChildren(make('button', { className: 'link', textContent: 'Delete my account and backup', onclick: () => {
       const no = make('button', { textContent: 'Keep it', onclick: ready });
-      erase.replaceChildren(p('This removes your account and every deck on our server. It cannot be undone. The decks on this computer stay.'),
+      erase.replaceChildren(p('This removes your account and every deck and chat on our server. It cannot be undone. What is on this computer stays.'),
         make('div', { className: 'row' }, make('button', { className: 'danger', textContent: 'Delete everything', onclick: async e => {
           e.target.disabled = no.disabled = true;
           try {
-            await running; // a backup that is under way must not add files again
-            keep('user', user = { ...user, backup: false });
+            await Promise.all([running, talking]); // a run that is under way must not add anything again
+            keep('user', user = { ...user, backup: false, chats: false });
             await api('/delete', { method: 'POST' });
             keep(`known:${user.id}`);
+            keep(`chats:${user.id}`);
             forget();
           } catch (why) { ready(); erase.prepend(p(`Not deleted. ${why instanceof TypeError ? 'The server cannot be reached.' : why.message}`, 'error')); }
         } }), no));
@@ -204,12 +221,16 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
         delete known[f.path];
         keep(memory, known);
         backUp();
-      } }))))] : []), make('div', { className: 'foot' }, notes, version, erase));
+      } }))))] : []),
+      h(user.chats ? 'Chat sync is on' : 'Chat sync is off'), p(user.chats ? told || 'Checking your chats.' : 'Your chats are only on this computer. Turn this on to go on with them on another one. We then keep your messages on our server. Attached files stay here.'),
+      make('div', { className: 'row' }, make('button', { className: user.chats ? '' : 'main', textContent: user.chats ? 'Stop syncing chats' : 'Sync my chats', onclick: () => { if (!user.chats) return syncOn(); keep('user', user = { ...user, chats: false }); told = ''; draw(); } })),
+      make('div', { className: 'foot' }, notes, version, erase));
   }
   draw();
   profile.draw();
   profile.refresh();
   backUp();
-  setInterval(() => { if (!document.hidden) backUp(); }, 60000);
-  return { google, turnOn, api, open: ask, user: () => user };
+  setTimeout(sync); // the chats are ready once the app has started
+  setInterval(() => { if (!document.hidden) { backUp(); sync(); } }, 60000);
+  return { google, turnOn, syncOn, api, open: ask, user: () => user };
 }
