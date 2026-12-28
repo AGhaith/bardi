@@ -256,6 +256,14 @@ try {
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map((s, k) => s === kept[k])), text.map((_, k) => k !== 2), 'only that slide is new');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.getAttribute('aria-label').match(/\d+/)[0])), text.map((_, k) => String(k + 1)));
 
+  // all slides: a drawing keeps its size, the icon rules stop at the buttons
+  await page.goto(`http://127.0.0.1:${port}/decks/dot.html?all#3`);
+  await page.waitForSelector('.kit-side [data-act="slides"]', { state: 'attached' });
+  await page.evaluate(() => document.querySelector('.kit-side [data-act="slides"]').click());
+  await page.waitForSelector('.kit-overview .kit-tile:nth-child(3) svg.art', { state: 'attached' });
+  const art = await page.evaluate(() => getComputedStyle(document.querySelector('.kit-overview .kit-tile:nth-child(3) svg.art')).width);
+  assert.ok(parseFloat(art) > 1900, `the drawing in "All slides" is ${art} wide`);
+
   // a look that is picked wins over the colours a deck brings along, and the first dot gives those back
   const copyOf = readFileSync(join(copy, 'decks/blocks.html'), 'utf8');
   writeFileSync(join(copy, 'decks/own.html'), copyOf.replace('</head>', '<style>:root { --bg: #2e2a27; --accent: #f39a6b; } [data-theme="light"] { --bg: #dcd8d0; --accent: #943510; }</style></head>'));
