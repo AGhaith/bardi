@@ -349,6 +349,17 @@ try {
   assert.match(twice.says, /was not kept/);
   await page.keyboard.press('ControlOrMeta+z');
   assert.match(await page.evaluate(() => document.querySelector('.stage').textContent), /Theirs/, 'undo never takes their change out');
+  // a page that loads while the joined slides are being saved must see which version of the file they belong to
+  const saves = [];
+  await page.route('**/decks/joint.html', async route => {
+    if (route.request().method() === 'PUT') saves.push([route.request().headers()['if-match'], await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find(k => k.includes('joint') && k.endsWith(':of'))))]);
+    await route.continue();
+  });
+  await both(edit, t => t.replace('>Three<', '>Theirs<'));
+  assert.ok(saves.length > 1);
+  assert.equal(saves.at(-1)[1], saves.at(-1)[0], 'the draft names its version');
+  await page.unroute('**/decks/joint.html');
+  assert.equal(await page.evaluate(() => { document.body.append(Object.assign(document.createElement('canvas'), { className: 'kit-water', ariaHidden: 'true' })); document.querySelector('.kit-side [data-act="slides"]').click(); return document.querySelectorAll('.kit-overview .kit-water').length; }), 0, 'thumbnails leave the water out');
   // while a word is being typed the cursor stays
   writeFileSync(joint, four);
   await page.goto('about:blank');

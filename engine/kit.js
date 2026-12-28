@@ -854,7 +854,7 @@
     c.querySelectorAll('[autoplay]').forEach(n => n.removeAttribute('autoplay'));
     Object.assign(c.style, { display: cs.display, alignContent: cs.alignContent, padding: cs.padding });
     // fixed 16:9 stage, with the deck's background decor (glows, logo) behind the slide
-    const decor = [...document.querySelectorAll('body > [aria-hidden="true"]:not(.slide), .stage > [aria-hidden="true"]:not(.slide)')].map(n => {
+    const decor = [...document.querySelectorAll('body > [aria-hidden="true"]:not(.slide, .kit-water), .stage > [aria-hidden="true"]:not(.slide)')].map(n => {
       const d = n.cloneNode(true);
       d.removeAttribute('id');
       return d;
@@ -1282,7 +1282,7 @@
     return { slides, missed };
   };
   let restyled = false; // their version has other styles or scripts, which only a reload brings. The app reloads by itself
-  const join = text => {
+  const join = (text, tag) => {
     if (!source) return false;
     commit(); // what is being typed right now
     const look = last.match(LOOK)?.[0] ?? '', mine = slidesNow().map(htmlOf), theirs = slidesIn(text), both = blend(filed, mine, theirs.html);
@@ -1295,6 +1295,8 @@
     if (!at.isConnected) select([]);
     last = snapshot();
     past.length = future.length = 0; // a step back would take their change out too
+    known = tag;
+    dateDraft(); // first: a page that loads now must not take the draft for one of an unknown version
     try { localStorage.setItem(KEY, last); } catch {}
     onCommit();
     if (both.missed) miss();
@@ -1483,7 +1485,7 @@
       const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body, keepalive: leaving && body.length < 20000 });
       const newer = res.status === 412 && await fetch(location.pathname).then(async r => ({ text: await r.text(), tag: r.headers.get('ETag') })).catch(() => null);
       const now = newer && slidesIn(newer.text).snapshot === sent && newer.tag; // this very edit, saved while the page was loading
-      if (newer && !now && !leaving && join(newer.text)) return put(known = newer.tag);
+      if (newer && !now && !leaving && join(newer.text, newer.tag)) return put(newer.tag);
       if (res.status === 412 && !now) {
         conflict = true;
         forgetDraft(); // or a reload would bring this tab's older copy back
