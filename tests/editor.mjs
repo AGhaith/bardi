@@ -324,6 +324,46 @@ try {
   assert.ok(landed);
   await page.unroute(lock);
 
+  // the assistant writes the file while a slide is changed here: both changes stay
+  const joint = join(copy, 'decks/joint.html'), four = readFileSync(join(copy, 'decks/lock.html'), 'utf8').replace(/<section[\s\S]*<\/section>/, () => ['One', 'Two', 'Three', 'Four'].map((w, k) => `<section class="slide" aria-label="Slide ${k + 1}: ${w}">\n  <h2>${w}</h2>\n</section>`).join('\n\n'));
+  const both = async (mine, theirs) => {
+    writeFileSync(joint, four);
+    await page.goto('about:blank');
+    await page.goto(`http://127.0.0.1:${port}/decks/joint.html#2`);
+    await page.waitForSelector('.kit-strip .is-current');
+    await page.evaluate(() => window.settle());
+    writeFileSync(joint, theirs(readFileSync(joint, 'utf8')));
+    await page.evaluate(mine);
+    await page.evaluate(() => window.settle());
+    const words = html => [...html.matchAll(/<h2[^>]*>([^<]*)/g)].map(m => m[1]).join(' ');
+    return { file: words(readFileSync(joint, 'utf8')), page: await page.evaluate(() => [...document.querySelectorAll('.stage > .slide h2')].map(h => h.textContent).join(' ')), says: await page.evaluate(() => document.querySelector('.kit-toast')?.textContent || '') };
+  };
+  const edit = () => { document.querySelectorAll('.stage > .slide h2')[1].textContent = 'Mine'; };
+  const agree = words => ({ file: words, page: words, says: '' });
+  assert.deepEqual(await both(edit, t => t.replace('>Three<', '>Theirs<')), agree('One Mine Theirs Four'), 'another slide');
+  assert.deepEqual(await both(edit, t => t.replace('<section', '<section class="slide" aria-label="Slide 1: New"><h2>New</h2></section>\n<section')), agree('New One Mine Three Four'), 'they added a slide');
+  assert.deepEqual(await both(() => document.querySelectorAll('.stage > .slide')[0].remove(), t => t.replace('>Three<', '>Theirs<')), agree('Two Theirs Four'), 'a slide deleted here');
+  const twice = await both(() => document.querySelectorAll('.stage > .slide h2').forEach((h, k) => { if (k) h.textContent = `Mine${k}`; }), t => t.replace('>Three<', '>Theirs<'));
+  assert.equal(twice.file, 'One Mine1 Theirs Mine3', 'the same slide: the file wins, the others stay');
+  assert.equal(twice.page, twice.file);
+  assert.match(twice.says, /was not kept/);
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.match(await page.evaluate(() => document.querySelector('.stage').textContent), /Theirs/, 'undo never takes their change out');
+  // while a word is being typed the cursor stays
+  writeFileSync(joint, four);
+  await page.goto('about:blank');
+  await page.goto(`http://127.0.0.1:${port}/decks/joint.html#1`);
+  await page.waitForSelector('.kit-strip .is-current');
+  await page.locator('.stage > .is-active h2').dblclick();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' and');
+  writeFileSync(joint, four.replace('>Three<', '>Theirs<'));
+  await page.waitForTimeout(2600); // the pause that saves
+  await page.keyboard.type(' more');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.settle());
+  assert.match(readFileSync(joint, 'utf8'), /One and more[\s\S]*Theirs/, 'typing goes on through a join');
+
   // the picture for the menu shows the whole slide: nothing of this title reaches the right edge
   const spread = await page.evaluate(async () => {
     const f = Object.assign(document.createElement('iframe'), { src: '/decks/blocks.html?picture', width: 960, height: 540 });

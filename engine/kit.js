@@ -1250,10 +1250,11 @@
     const look = /<html\b[^>]*\sdata-look="([\w-]*)"/.exec(text)?.[1];
     return { at, written, html, snapshot: (look ? `<!--look:${look}-->` : '') + html.join('\n') };
   };
-  const readSource = text => {
+  const readSource = (text, newer = false) => {
     const { at, written, html, snapshot } = slidesIn(text);
-    if (!at.length || ![orig, saved].some(s => s?.replace(LOOK, '') === html.join('\n'))) return; // slides built some other way: save the page itself
+    if (!at.length || !newer && ![orig, saved].some(s => s?.replace(LOOK, '') === html.join('\n'))) return; // slides built some other way: save the page itself
     inFile = snapshot;
+    filed = html;
     source = {
       slides: new Map(html.map((h, k) => [unnumbered(h), written[k]])),
       bare: new Map(html.map((h, k) => [unnumbered(noteless(h)), written[k].replace(/\s*<aside class="notes"[^>]*>[\s\S]*?<\/aside>/, '')])),
@@ -1262,6 +1263,42 @@
       tail: text.slice(at.at(-1)[1]),
       count: at.length,
     };
+  };
+  // Somebody else (the assistant) wrote the file while slides were changed here. Both sides changed `base`: gives the slides
+  // with both changes, and `missed` if one slide was changed twice, where theirs stays. Nothing if both added or removed slides
+  const blend = (base, mine, theirs) => {
+    const same = (a, b) => a !== undefined && unnumbered(a) === unnumbered(b), few = mine.length === base.length;
+    if (!few && theirs.length !== base.length) return null;
+    const [edits, into] = few ? [mine, theirs] : [theirs, mine], slides = [...into], used = new Set();
+    let missed = false;
+    for (const [k, was] of base.entries()) {
+      if (same(edits[k], was) || same(into[k], edits[k])) continue;
+      const at = same(into[k], was) && !used.has(k) ? k : into.findIndex((h, n) => same(h, was) && !used.has(n));
+      if (at < 0 && !few) return null;
+      if (at < 0) { missed = true; continue; }
+      used.add(at);
+      slides[at] = edits[k];
+    }
+    return { slides, missed };
+  };
+  let restyled = false; // their version has other styles or scripts, which only a reload brings. The app reloads by itself
+  const join = text => {
+    if (!source) return false;
+    commit(); // what is being typed right now
+    const look = last.match(LOOK)?.[0] ?? '', mine = slidesNow().map(htmlOf), theirs = slidesIn(text), both = blend(filed, mine, theirs.html);
+    if (!both) return false;
+    const newLook = look === (inFile.match(LOOK)?.[0] ?? '') ? theirs.snapshot.match(LOOK)?.[0] ?? '' : look;
+    const was = source.head + source.tail, at = slidesNow()[cur()];
+    readSource(text, true);
+    restyled ||= was !== source.head + source.tail;
+    load(newLook + both.slides.join('\n'), cur());
+    if (!at.isConnected) select([]);
+    last = snapshot();
+    past.length = future.length = 0; // a step back would take their change out too
+    try { localStorage.setItem(KEY, last); } catch {}
+    onCommit();
+    if (both.missed) miss();
+    return true;
   };
   const deckText = () => {
     if (!source) return serialize();
@@ -1420,7 +1457,11 @@
   const forgetDraft = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(BASE); } catch {} };
   // which version of the file a draft was made from. An older draft must not replace what somebody wrote since
   const BASE = `${KEY}:of`;
-  let known = null, inFile = null; // the slides in the file when this tab asked for its version
+  let known = null, inFile = null, filed = []; // the slides in the file, at the version this tab knows
+  // said now, and again by the page that the app loads in a moment
+  const MISSED = 'The same slide was just changed by somebody else. Your last change to it was not kept.';
+  const miss = () => { toast(MISSED, 7000); if (window.parent !== window) try { sessionStorage.setItem('bardi-missed', location.pathname); } catch {} };
+  try { if (served && sessionStorage.getItem('bardi-missed') === location.pathname) { sessionStorage.removeItem('bardi-missed'); toast(MISSED, 7000); } } catch {}
   const dateDraft = () => { try { localStorage.setItem(BASE, known || ''); } catch {} };
   // the version of the file this tab has open; the server refuses a save made from any other
   let opened = served ? fetch(location.pathname).then(async res => {
@@ -1437,21 +1478,27 @@
   const put = async version => {
     if (conflict) return version;
     setSave('saving');
-    const sent = last, body = deckText();
+    const sent = last, body = deckText(), slides = slidesNow().map(htmlOf);
     try {
       const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body, keepalive: leaving && body.length < 20000 });
-      const now = res.status === 412 && await fetch(location.pathname).then(async r => slidesIn(await r.text()).snapshot === sent && r.headers.get('ETag')).catch(() => ''); // this very edit, saved while the page was loading
+      const newer = res.status === 412 && await fetch(location.pathname).then(async r => ({ text: await r.text(), tag: r.headers.get('ETag') })).catch(() => null);
+      const now = newer && slidesIn(newer.text).snapshot === sent && newer.tag; // this very edit, saved while the page was loading
+      if (newer && !now && !leaving && join(newer.text)) return put(known = newer.tag);
       if (res.status === 412 && !now) {
         conflict = true;
         forgetDraft(); // or a reload would bring this tab's older copy back
         setSave('conflict');
         toast('This deck was changed outside this tab. Saving is off here.');
+        if (window.parent !== window) try { sessionStorage.setItem('bardi-missed', location.pathname); } catch {}
         return version;
       }
       if (!res.ok && !now) throw new Error(`${res.status} ${res.statusText}`);
       known = now || res.headers.get('ETag');
+      inFile = sent;
+      filed = slides;
       if (last === sent && !leaving) forgetDraft(); else dateDraft(); // the file has it now. The next page may have loaded before that, and needs the draft
       setSave('saved', `to ${fileName}`);
+      if (restyled && last === sent && !typing && window.parent === window) location.reload();
       return known;
     } catch (err) {
       setSave('error', `${err.message}.${err instanceof TypeError ? ' Is serve.py still running?' : ''}`); // no answer at all is a TypeError
