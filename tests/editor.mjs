@@ -360,6 +360,25 @@ try {
   assert.equal(saves.at(-1)[1], saves.at(-1)[0], 'the draft names its version');
   await page.unroute('**/decks/joint.html');
   assert.equal(await page.evaluate(() => { document.body.append(Object.assign(document.createElement('canvas'), { className: 'kit-water', ariaHidden: 'true' })); document.querySelector('.kit-side [data-act="slides"]').click(); return document.querySelectorAll('.kit-overview .kit-water').length; }), 0, 'thumbnails leave the water out');
+  // changed here and by the assistant before the page knew its version of the file: the file is never overwritten, and the deck says so
+  writeFileSync(joint, four);
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  let early = false;
+  await page.route('**/decks/joint.html', async route => {
+    if (route.request().resourceType() === 'fetch' && !early) {
+      early = true;
+      await page.evaluate(() => { document.querySelectorAll('.stage > .slide h2')[1].textContent = 'Mine'; document.querySelector('.kit-notes textarea').dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+      writeFileSync(joint, four.replace('>Three<', '>Theirs<'));
+    }
+    await route.continue();
+  });
+  await page.goto('about:blank');
+  await page.goto(`http://127.0.0.1:${port}/decks/joint.html#1`);
+  await page.locator('.kit-toast', { hasText: 'was changed since' }).waitFor();
+  assert.ok(early);
+  await page.waitForTimeout(1200);
+  assert.match(readFileSync(joint, 'utf8'), /Theirs/, 'an early edit never takes their change out');
+  await page.unroute('**/decks/joint.html');
   // while a word is being typed the cursor stays
   writeFileSync(joint, four);
   await page.goto('about:blank');

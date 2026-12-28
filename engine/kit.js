@@ -1472,6 +1472,8 @@
     // these slides are not the file's: a save landed while the page was loading. Load it again, once for each version, as a deck may also build its slides itself
     if (!source && sessionStorage.getItem('bardi-again') !== location.pathname + known) {
       sessionStorage.setItem('bardi-again', location.pathname + known);
+      known = 'older'; // what was changed here meanwhile is not from this version, and must not be written over it
+      dateDraft();
       location.reload();
       await new Promise(() => {}); // nothing is saved from here
     }
