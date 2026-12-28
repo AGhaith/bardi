@@ -126,7 +126,7 @@ const look = async p => {
 };
 
 // ---------- only on the slide that is being changed, and only while it is on screen ----------
-let work = { slide: 0, wet: false }, hands = null; // hands: the slide the person took hold of
+let work = { slides: [], wet: false }, hands = null; // hands: the slide the person took hold of
 const active = () => document.querySelector('.stage > .slide.is-active'), number = () => [...document.querySelectorAll('.stage > .slide')].indexOf(active()) + 1;
 const begin = full => {
   if (pool) return;
@@ -135,7 +135,7 @@ const begin = full => {
 };
 const check = () => {
   if (pool && pool.slide !== active()) stop(); // another slide is there to be read
-  const wet = work.wet && number() === work.slide && active() !== hands;
+  const wet = work.wet && work.slides.includes(number()) && active() !== hands;
   if (wet) begin();
   if (pool) pool.want = wet ? 1 : 0;
 };
@@ -143,13 +143,13 @@ const watch = new MutationObserver(check);
 // whoever works on the slide meanwhile gets to see it as it is
 addEventListener('pointerdown', e => { if (pool && e.isTrusted && e.target.closest('.stage')) { hands = pool.slide; check(); } }, true);
 
-/** `slide` is being changed, `wet` while that goes on. `from`: it was just saved, so the new one comes out of the water. */
-export const water = ({ slide = 0, wet = false, from = false }) => {
+/** `slides` are being changed or checked, `wet` while that goes on. `from`: they were just saved, so the new ones come out of the water. */
+export const water = ({ slides = [], wet = false, from = false }) => {
   if (calm.matches) return;
-  if (wet && !work.wet || slide !== work.slide) hands = null;
-  work = { slide, wet };
+  if (wet && !work.wet || !slides.some(n => work.slides.includes(n))) hands = null;
+  work = { slides, wet };
   watch.disconnect();
   if (wet || pool) watch.observe(document.querySelector('.stage'), { subtree: true, attributeFilter: ['class'] });
-  if (from && number() === slide) begin(true);
+  if (from && slides.includes(number())) begin(true);
   check();
 };

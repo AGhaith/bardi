@@ -802,15 +802,16 @@
     const k = slidesNow().indexOf(s);
     document.querySelectorAll(`.kit-tile[data-i="${k}"]`).forEach(tile => copyCanvases(s, tile));
   };
-  // the slide the assistant is changing says so (theme.js)
-  let worked = 0;
+  // the slides the assistant is changing or checking say so (theme.js)
+  let worked = [], doing = 'Editing';
   const label = (tile, k) => {
-    const on = k + 1 === worked, sign = tile.querySelector('.kit-work');
-    tile.setAttribute('aria-label', `Slide ${k + 1}${on ? ', editing' : ''}`);
+    const on = worked.includes(k + 1), sign = tile.querySelector('.kit-work');
+    tile.setAttribute('aria-label', `Slide ${k + 1}${on ? `, ${doing.toLowerCase()}` : ''}`);
     if (on && !sign) tile.firstElementChild.insertAdjacentHTML('beforeend', '<div class="kit-work" aria-hidden="true"><i></i><i></i><b>Editing</b></div>');
-    if (!on) sign?.remove();
+    if (!on) return sign?.remove();
+    tile.querySelector('.kit-work b').textContent = doing;
   };
-  window.markSlide = n => { worked = n; document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i))); };
+  window.markSlide = (list, word) => { worked = list; doing = word === 'Checking' ? word : 'Editing'; document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i))); };
   const fill = (grid, edit) => {
     const old = [...grid.children], at = cur();
     // a slide that did not change keeps its thumbnail; building one copies the whole slide

@@ -128,6 +128,24 @@ export const models = (agent, raw) => {
   return [{ ...own, now: read.find(m => m.id === 'default')?.name }, ...read.filter(m => m.id !== 'default')];
 };
 
+/** An answer without the questions in it, and the questions: { text, asks: [{ ask, options, best }] }. They come as a code block called ask; one that is still being written is left out. */
+export const questions = raw => {
+  const m = /```ask\b([\s\S]*?)(```|$)/.exec(raw);
+  if (!m) return { text: raw, asks: [] };
+  let list = [];
+  try { list = [JSON.parse(m[1])].flat(); } catch { /* not complete, or not readable */ }
+  const words = (v, most) => typeof v === 'string' ? v.trim().slice(0, most) : '';
+  const asks = list.slice(0, 4).map(q => ({ ask: words(q?.ask, 300), options: (Array.isArray(q?.options) ? q.options : []).map(o => words(o, 160)).filter(Boolean).slice(0, 4), best: 'ABCD'.indexOf(words(q?.best, 1).toUpperCase() || '-') })).filter(q => q.ask);
+  if (!asks.length && m[2]) return { text: raw, asks }; // then at least it can be read
+  return { text: (raw.slice(0, m.index) + raw.slice(m.index + m[0].length)).trim(), asks };
+};
+
+/** Said in front of a /grill-me message. */
+export const GRILL = `[The person typed /grill-me: before anything is made, interview them until you both see the same plan. Change no file yet.
+See it as a tree: every decision opens the ones that hang on it. Ask in rounds, with an ask block. Each round holds the questions that can be answered now, four at most, each with the answer you recommend; one that depends on an open answer waits for the next round. Be thorough: who watches, what they should remember, the story and its order, what goes in and what stays out, the look, the animation, the time they have.
+Look up yourself what the decks or attached files can tell you. The decisions are theirs.
+When nothing is open any more, say the whole plan in a few lines, and ask in a last ask block if you should make it. Start only after a yes.]\n\n`;
+
 /** Splits an answer into blocks: { tag: 'p' | 'h' | 'ul' | 'ol' | 'pre', text or items }. */
 export const blocks = raw => {
   const out = [];

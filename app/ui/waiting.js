@@ -1,6 +1,7 @@
 // What a person sees while the assistant works: what it does, how long it has been at it, and about how much is left, on water that rises to the
 // right. The deck itself shows where it works (engine/water.js); `tell` says so. Everything comes from the assistant's steps and the deck's file.
 // Time left is only shown while a deck of a known number of slides is written: how long a change takes cannot be told in advance.
+import { touched } from './look.js';
 const plain = s => s.replace(/<[^>]*>/g, ' ').replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, n) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' })[n]).replace(/\s+/g, ' ').trim();
 /** The slides in a deck's file: { title, lines, picture, source, line }. `line` is where it starts. */
 export const slidesOf = html => [...html.matchAll(/<section\b([^>]*\bclass="[^"]*\bslide\b[^>]*)>([\s\S]*?)<\/section>/g)].map(m => {
@@ -93,10 +94,10 @@ export function waiting({ make, load, name, path = '', asked = '', tell = () => 
     /** A deck's file was changed. */
     saved: file => later(async () => {
       writes = false;
-      const old = file === open ? slides : [];
+      const old = file === open ? slides : [], was = html;
       await show(file);
-      const news = changed(old, slides);
-      tell({ file, slide: old.length && news.length ? news[0] + 1 : 0, mode: 'saved' });
+      const news = old.length ? touched(was, html).map(n => n - 1) : []; // a changed style counts for the slides that use it
+      tell({ file, slide: news.length ? news[0] + 1 : 0, slides: news.map(k => k + 1), mode: 'saved' });
       const drop = make('i', { className: 'drop' });
       sea.append(drop);
       drop.onanimationend = () => drop.remove();
@@ -104,6 +105,8 @@ export function waiting({ make, load, name, path = '', asked = '', tell = () => 
     }),
     /** What the assistant has written to the person so far: it may say how many slides it plans. */
     heard: words => later(() => { if (!begun.length) total = planned(words) || total; }),
+    /** It looks at these slides now. */
+    check: (file, slides, words) => later(() => { tell({ file, slides, mode: 'check' }); swap(now, words); }),
     say: words => later(() => { tell({ file: open, mode: 'say' }); swap(now, words); }),
     end() {
       over = true;

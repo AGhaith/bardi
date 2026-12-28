@@ -1,6 +1,6 @@
 // node app/tests/agents.test.mjs
 import assert from 'node:assert/strict';
-import { blocks, models, picked, reader, where, plain } from '../ui/agents.js';
+import { blocks, models, picked, questions, reader, where, plain } from '../ui/agents.js';
 
 const THINK = { doing: 'Thinking', on: { kind: 'think' } };
 const play = (agent, ...events) => { const read = reader(agent); return events.flatMap(e => read(typeof e === 'string' ? e : JSON.stringify(e))); };
@@ -68,3 +68,11 @@ assert.deepEqual(writes('Write', { file_path: '/x/decks/a.html', content: '<sect
 assert.deepEqual(writes('Read', { file_path: '/x/decks/a.html' }), []);
 assert.deepEqual(writes('Edit', { file_path: '/x/decks/a.html', old_string: '<section "old">', new_string: '<section "old"></section><section new>' }).map(o => [o.text, o.count]), [[undefined, undefined], ['<section "old">', undefined], ['<section "old">', 1], ['<section "old">', 2]]); // the slides in the old words are not written
 console.log('agents ok');
+
+{ // questions
+  const { questions } = await import('../ui/agents.js'), q = '[{"ask":"Who?","options":["A class","Experts"],"best":"B"}]';
+  for (const raw of ['Hi.\n```ask\n' + q + '\n```', 'Hi. ```ask ' + q + ' ```']) assert.deepEqual(questions(raw), { text: 'Hi.', asks: [{ ask: 'Who?', options: ['A class', 'Experts'], best: 1 }] });
+  assert.deepEqual(questions('Hi.\n```ask\n[{"ask":"Wh'), { text: 'Hi.', asks: [] }); // still being written
+  assert.equal(questions('```ask\nnot json\n```').text, '```ask\nnot json\n```');
+  assert.deepEqual(questions('```ask\n[{"ask":"Why?","options":[1,"x"]},{"options":["y"]},null]\n```').asks, [{ ask: 'Why?', options: ['x'], best: -1 }]);
+}

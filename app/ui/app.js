@@ -1,4 +1,4 @@
-import { AGENTS, STILL, blocks, models, picked, plain, reader, where, STARTED } from './agents.js';
+import { AGENTS, GRILL, STILL, blocks, models, picked, plain, questions, reader, where, STARTED } from './agents.js';
 import { startBackup } from './backup.js';
 import { LARGEST, MOST, prepare, tell, used, fromPaths } from './attach.js';
 import { PEN, dropChat, keepChat, nameFor, newest, readChats, startList } from './chats.js';
@@ -186,7 +186,7 @@ const you = turn => {
 };
 const answer = turn => {
   const body = make('div', { className: 'body' });
-  write(body, turn.text);
+  write(body, questions(turn.text).text);
   return make('div', { className: 'answer' }, make('div', { className: 'by', textContent: 'Bardi', title: `With ${AGENTS[turn.who]?.name || turn.who}` }), body);
 };
 const LIST = 'decks/list.js', readList = async () => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path: LIST })));
@@ -214,7 +214,45 @@ const undoRow = turn => {
   fill();
   return row;
 };
-const finish = (el, turn) => {
+// the questions of an answer, one after another: pick with A to D, the arrows, or own words. What was picked is sent as a message
+const card = asks => {
+  const el = make('div', { className: 'card', role: 'group', ariaLabel: 'Questions from Bardi' }), given = [];
+  let k = 0;
+  el.asks = asks;
+  const pick = words => {
+    if (el.sent) return;
+    given[k] = words;
+    play('tap');
+    if (++k < asks.length) return fill(true);
+    el.sent = true;
+    submit(asks.map((q, n) => `${q.ask}\n${given[n]}`).join('\n\n'), true).then(yes => { if (!yes) { el.sent = false; k--; } });
+  };
+  const fill = focus => {
+    const { ask, options, best } = asks[k], own = make('input', { placeholder: 'Or write your own answer', ariaLabel: 'Your own answer', autocomplete: 'off', value: options.includes(given[k]) || given[k] === 'You decide' ? '' : given[k] || '' });
+    const go = make('button', { type: 'submit', title: 'Answer', ariaLabel: 'Answer' });
+    go.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+    el.replaceChildren(make('p', { className: 'ask' }, ...(asks.length > 1 ? [make('small', { textContent: `${k + 1} of ${asks.length}` })] : []), make('b', { textContent: ask })),
+      ...options.map((words, n) => make('button', { type: 'button', className: 'choice', onclick: () => pick(words) }, make('kbd', { textContent: 'ABCD'[n] }), make('span', { textContent: words }), ...(n === best ? [make('small', { textContent: 'Recommended' })] : []))),
+      make('form', { onsubmit: e => { e.preventDefault(); if (own.value.trim()) pick(own.value.trim()); } }, own, go),
+      make('div', { className: 'foot' }, ...(k ? [make('button', { type: 'button', textContent: 'Back', onclick: () => { k--; play('tap'); fill(true); } })] : []), make('button', { type: 'button', textContent: 'You decide', onclick: () => pick('You decide') })));
+    [...el.querySelectorAll('.choice')].forEach((b, n) => b.setAttribute('aria-pressed', given[k] === options[n]));
+    if (!calm.matches && focus) el.animate([{ opacity: .2, transform: 'translateX(10px)' }, {}], { duration: 200, easing: EASE });
+    if (focus) el.focusFirst();
+  };
+  el.focusFirst = () => (el.querySelector('.choice') || el.querySelector('input')).focus({ preventScroll: true });
+  el.onkeydown = e => {
+    if (e.target.tagName === 'INPUT' && !['ArrowUp', 'ArrowDown'].includes(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
+    const all = [...el.querySelectorAll('.choice, input')], n = 'abcd'.indexOf(e.key.toLowerCase()), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) { e.preventDefault(); all[(all.indexOf(e.target) + step + all.length) % all.length].focus(); }
+    else if (n >= 0 && all[n]?.matches('.choice')) { e.preventDefault(); all[n].click(); }
+  };
+  fill(false);
+  return el;
+};
+const asked = asks => make('ul', { className: 'asked' }, ...asks.map(q => make('li', { textContent: q.ask })));
+const finish = (el, turn, last = true, next = '') => { // `next`: what was said after it
+  const { asks } = questions(turn.text), open = last && !turn.failed && !turn.stopped;
+  if (asks.length && (open || !next.startsWith(asks[0].ask))) el.append(open ? card(asks) : asked(asks));
   if (turn.files?.length) el.append(make('div', { className: 'files' }, ...turn.files.map(fileRow)), ...(turn.version ? [undoRow(turn)] : []));
   if (turn.mended) el.append(make('p', { className: 'quiet', textContent: 'A change to Bardi itself was undone. Chat can only change your decks.' }));
   if (turn.failed) el.append(make('p', { className: 'error', textContent: plain(turn.who, turn.failed), title: turn.failed }));
@@ -223,7 +261,7 @@ const finish = (el, turn) => {
 const draw = () => {
   mark();
   if (chat.turns.length) {
-    log.replaceChildren(...chat.turns.map(turn => { if (turn.who === 'you') return you(turn); const el = answer(turn); finish(el, turn); return el; }), ...(chat.live ? [chat.live] : []));
+    log.replaceChildren(...chat.turns.map((turn, k, all) => { if (turn.who === 'you') return you(turn); const el = answer(turn); finish(el, turn, k === all.length - 1 && !chat.live, all[k + 1]?.text); return el; }), ...(chat.live ? [chat.live] : []));
     log.scrollTop = log.scrollHeight;
   } else hello();
 };
@@ -404,21 +442,23 @@ async function ready() {
 }
 
 // ---------- where the assistant works, shown in the deck ----------
-// `sea` is there while a message is answered: { file, mode, edit, free }. `edit` is the slide being changed: only that one is under water, and marked in the strip.
+// `sea` is there while a message is answered: { file, mode, edit, slides, free }. `edit` is the slide being changed. `slides` are changed or checked now: they are under water and marked in the strip until others are, or the answer is there.
 // The deck goes to it until the person goes to a slide themself (`free`)
 var sea = null; // `var`: the deck may speak before this line is reached
 function stir(loaded = false) {
   if (!sea?.file || at.path !== '/' + sea.file) return;
-  const { mode, edit } = sea;
-  say({ work: { slide: edit, mark: !!edit && mode !== 'say', wet: !!edit && mode === 'change', from: loaded && !!sea.fresh, go: !!edit && !sea.free } });
+  const { mode, edit, slides } = sea;
+  say({ work: { slide: edit, slides, word: mode === 'check' ? 'Checking' : 'Editing', wet: !!slides.length, from: loaded && !!sea.fresh, go: !!edit && !sea.free } });
   if (loaded) sea.fresh = false;
 }
-const works = ({ file, slide = 0, mode }) => {
+const works = ({ file, slide = 0, slides = slide ? [slide] : [], mode }) => {
   if (!sea) return;
-  if (file !== sea.file || mode === 'end') sea.edit = 0;
+  if (file !== sea.file || mode === 'end') Object.assign(sea, { edit: 0, slides: [] });
+  if (['think', 'say'].includes(mode) && sea.mode === 'check') mode = 'check'; // it thinks about what it sees
   Object.assign(sea, { file, mode });
-  if (mode === 'change') sea.edit = slide; // 0 if the assistant does not say which
-  if (mode === 'saved') { sea.edit = slide || sea.edit; sea.fresh = true; } else stir();
+  if (mode === 'check' && slides.length) sea.slides = slides;
+  if (mode === 'change') Object.assign(sea, { edit: slide, slides: slides.length ? slides : sea.slides }); // 0 if the assistant does not say which
+  if (mode === 'saved') { sea.edit = slide || sea.edit; if (slides.length) sea.slides = slides; sea.fresh = true; } else stir();
 };
 localStorage.removeItem('took'); // earlier versions guessed the time left from it
 
@@ -441,9 +481,9 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   remember();
   mark();
   play('send');
-  if (here()) { add(you({ text: message, given })); log.scrollTop = log.scrollHeight; }
+  if (here()) { log.querySelectorAll('.card').forEach(c => { if (message.startsWith(c.asks[0].ask)) c.remove(); else c.replaceWith(asked(c.asks)); }); add(you({ text: message, given })); log.scrollTop = log.scrollHeight; }
   const el = answer(turn), body = el.querySelector('.body'), open = spot.deck, source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path })));
-  sea = { edit: 0 };
+  sea = { edit: 0, slides: [] };
   const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, asked: message, tell: works });
   el.append(wait.el);
   own.live = el;
@@ -454,7 +494,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   if (open) recall(open);
   const version = await invoke('keep_version').catch(() => null), first = await stamps(), listed = names = await readList().catch(() => '');
   let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
-  const paint = () => { queued = false; const stay = here() && pinned(); write(body, turn.text = [...answered.values()].join('\n\n')); if (stay) log.scrollTop = log.scrollHeight; };
+  const paint = () => { queued = false; const stay = here() && pinned(); write(body, questions(turn.text = [...answered.values()].join('\n\n')).text); if (stay) log.scrollTop = log.scrollHeight; };
   // an agent names a deck when it reads one too, so only a changed file counts
   const compare = () => checking = checking.then(async () => {
     const now = await stamps();
@@ -473,7 +513,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   const hear = line => {
     for (const e of read(line)) {
       if (e.session) session = e.session;
-      if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); wait.say('Writing'); wait.heard([...parts.values()].join('\n')); if (!queued) { queued = true; requestAnimationFrame(paint); } }
+      if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); wait.say('Writing'); wait.heard(questions([...parts.values()].join('\n')).text); if (!queued) { queued = true; requestAnimationFrame(paint); } }
       if (e.doing) e.on ? wait.step(e.on, e.doing) : wait.say(e.doing);
       if (e.used?.length) { e.used.forEach(f => { named.add(f); recall(f); }); compare(); }
       if (e.failed) turn.failed = e.failed;
@@ -497,7 +537,8 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
       jobs.push([file, slides.slice(0, 12 - jobs.reduce((n, [, s]) => n + s.length, 0))]);
     }
     const all = jobs.flatMap(([, slides]) => slides);
-    if (all.length) wait.say(looking(all));
+    const [file, slides] = jobs.find(([f, s]) => s.length && '/' + f === at.path) || jobs.find(([, s]) => s.length) || [];
+    if (all.length) wait.check(file, slides, looking(all));
     glances = id;
     for (const [file, slides] of jobs) if (slides.length) for (const { slide, picture } of await pictures({ make, home, file, slides, theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', stopped: () => stopped })) {
       const path = `${id}/${shots.length + 1}-slide-${slide}.jpg`;
@@ -562,7 +603,9 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   if (turn.failed) ready(); // signed out meanwhile: the way back appears
   if (at.path === '/' && (turn.files.length || found)) say('reload');
   mark();
-  own.paused = !own.gone && !!(turn.stopped || turn.failed); // what waits may depend on this answer
+  const asks = questions(turn.text).asks.length;
+  own.paused = !own.gone && !!(turn.stopped || turn.failed || asks); // what waits may depend on this answer
+  if (asks && here() && showing === 'chat' && !text.value && [text, document.body].includes(document.activeElement)) log.querySelector('.card')?.focusFirst();
   drawQueue();
   next();
   if (!$('chats').hidden && !$('chats').querySelector('form')) { const on = $('chats').contains(document.activeElement); chats.draw(); if (on && document.activeElement === document.body) chats.focus(); }
@@ -687,9 +730,14 @@ async function btw(question) {
     if (!failed) play('done');
   })().finally(() => { mine.over = true; });
 }
-const hint = () => { const v = text.value.toLowerCase(); $('command').hidden = !(v && '/btw'.startsWith(v) || /^\/btw\s/.test(v)); };
-const complete = () => { if (!/^\/btw\s/i.test(text.value)) text.value = '/btw '; grow(); hint(); text.focus(); };
-$('command').onclick = complete;
+// ---------- commands ----------
+const COMMANDS = { '/btw': 'Ask something while Bardi works. Nothing is changed', '/grill-me': 'Bardi asks you questions until the plan is clear, then builds' };
+const complete = name => { text.value = `${name} `; grow(); hint(); text.focus(); };
+const hint = () => {
+  const v = text.value.toLowerCase(), fit = v[0] === '/' ? Object.keys(COMMANDS).filter(c => c.startsWith(v)) : [];
+  $('command').hidden = !fit.length;
+  $('command').replaceChildren(...fit.map((c, k) => make('button', { type: 'button', className: k ? '' : 'on', onclick: () => complete(c) }, make('b', { textContent: c }), make('span', { textContent: COMMANDS[c] }))));
+};
 
 const look = async () => { // what is on screen
   if (!at.path.startsWith('/decks/')) return { deck: '' };
@@ -698,9 +746,10 @@ const look = async () => { // what is on screen
   return { deck: at.path.startsWith('/decks/') ? at.path.slice(1) : '', slide: at.slide, picked: at.picked };
 };
 let sending = false; // while files are read
-const submit = async message => {
+const submit = async (message, picked = false) => { // `picked`: from a card, so what is typed stays. Gives true once it is sent
+  if (picked && sending) return false;
   const own = chat, side = /^\/btw(?:\s+([^]*))?$/i.exec(message);
-  if (sending || !message && !adding.length || side && !side[1] || !await ready() || sending) return;
+  if (sending || !message && !adding.length && !picked || side && !side[1] || !await ready() || sending) return;
   if (side) { text.value = ''; hint(); grow(); return btw(side[1]); }
   sending = true;
   const spot = await look();
@@ -711,24 +760,26 @@ const submit = async message => {
   clearTimeout(slow);
   sending = false;
   if (own.gone || !message && !adding.length) return;
-  const given = [...adding.map(a => a.given), ...found.given];
-  adding = [];
-  text.value = '';
+  const given = [...picked ? [] : adding.map(a => a.given), ...found.given];
+  if (!picked) { adding = []; text.value = ''; hint(); }
   drawAdding();
-  hint();
   own.paused = false;
-  const m = { own, message, given, aside: found.aside, spot };
-  if (!busy) return ask(m);
+  const m = { own, message, given, aside: (/^\/grill-me(\s|$)/i.test(message) ? GRILL : '') + found.aside, spot };
+  if (!busy) { ask(m); return true; }
   line.push(m);
   own.title ||= nameFor(message || given[0].name);
   own.deck ||= spot.deck;
   if (!kept.includes(own)) kept.push(own);
   play('tap');
   mark();
+  return true;
 };
 text.addEventListener('input', () => { grow(); hint(); });
 text.addEventListener('keydown', e => {
-  if (['Enter', 'Tab'].includes(e.key) && !e.shiftKey && !e.isComposing && !$('command').hidden && !/^\/btw\s/i.test(text.value)) { e.preventDefault(); return complete(); }
+  const all = $('command').hidden || e.isComposing ? [] : [...$('command').children], now = all.findIndex(b => b.className);
+  if (all.length && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); all[now].className = ''; return void (all[(now + 1) % all.length].className = 'on'); }
+  if (all.length && !e.shiftKey && ['Enter', 'Tab'].includes(e.key) && text.value.toLowerCase() !== '/grill-me') { e.preventDefault(); return all[now].click(); }
+  if (all.length && e.key === 'Escape') { e.preventDefault(); return void ($('command').hidden = true); }
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(text.value.trim()); }
   if (e.key === 'Escape' && !$('btw').hidden) { e.preventDefault(); return closeSide(); }
   if (e.key === 'Escape' && busy === chat) { e.preventDefault(); stopped = true; invoke('chat_stop'); }

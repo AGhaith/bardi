@@ -29,10 +29,10 @@
       if (e.data === 'theme' || e.data === 'theme-hidden') window.toggleTheme(e.data === 'theme'); // a hidden page never gets to fade
       if (e.data === 'reload') location.reload();
       if (e.data?.work && !document.fullscreenElement) { // the assistant works on this deck
-        const { slide, mark, go, wet, from } = e.data.work;
-        window.markSlide?.(mark ? slide : 0);
+        const { slide, slides, go, wet, from, word } = e.data.work;
+        window.markSlide?.(slides, word);
         if (go && !document.activeElement?.isContentEditable && document.querySelectorAll('.stage > .slide')[slide - 1]?.matches(':not(.is-active)')) window.show?.(slide - 1);
-        import('./water.js').then(m => m.water({ slide, wet, from }));
+        import('./water.js').then(m => m.water({ slides, wet, from }));
       }
     });
   }
