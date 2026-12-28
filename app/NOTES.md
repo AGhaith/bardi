@@ -1,3 +1,13 @@
+### New since 1.1.0
+
+- **You and the assistant can change a deck at the same moment.** Changes on different slides are both kept. If both of you changed the same slide, the assistant's version stays and Bardi says so.
+- **A look from the side panel** now works on every deck, also on one with its own colours.
+- **Small pictures of slides** show drawings and texts as they are on the slide.
+- **While you edit,** centred titles stay where they are, and headings with freely placed words no longer look empty.
+- **No water during a talk.**
+- By @ahmeddshaban: on Windows, the app waits for a deck that another program has open.
+- Morphs start without a stutter, and typed or pasted lines keep their breaks.
+
 ### Your decks
 
 - **New deck.** Give it a title, pick a look, and fill in five slides or let the chat write it. The chat then opens next to your first slide, and its model menu shows versions and what each model is for.
