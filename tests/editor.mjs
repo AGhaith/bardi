@@ -144,6 +144,13 @@ try {
 
   await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?n#11`);
   await page.locator('.kit-strip .kit-tile').first().waitFor();
+  // every press on the slide sets this class. Restyling all thumbnails with it cost a frame in a deck of 40 slides
+  assert.notEqual(await page.locator('.kit-thumb .kit-stage > *').first().evaluate(el => {
+    document.body.classList.add('kit-dragging');
+    const cursor = getComputedStyle(el).cursor;
+    document.body.classList.remove('kit-dragging');
+    return cursor;
+  }), 'grabbing', 'a press leaves the thumbnails alone');
   const count = await page.locator('.stage > .slide').count();
   await page.keyboard.press('End');
   await page.keyboard.press('n');
