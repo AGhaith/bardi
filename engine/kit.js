@@ -93,6 +93,7 @@
     try { last === orig ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, last); } catch {}
     onPersist();
     extra?.send();
+    steps();
   };
   // call after any change to the slides
   const commit = () => {
@@ -182,7 +183,7 @@
     <button data-act="full" title="Full screen (F)" aria-label="Full screen">${icon(I.present)}</button>`;
   const key = k => `<kbd>${keys(k)}</kbd>`;
   const side = document.createElement('aside');
-  side.className = 'kit-side';
+  side.className = parent !== window && !frameElement ? 'kit-side kit-in-app' : 'kit-side'; // the app's top bar has the way back and light or dark
   side.innerHTML = `
     <a class="kit-back" href="../index.html">${icon(I.grid)}Decks</a>
     <div class="kit-seg">
@@ -193,6 +194,7 @@
     <button class="kit-row" data-act="presenter" title="A second window with your notes, the next slide and a timer">${icon(I.screens)}<span>Presenter view</span>${key('S')}</button>
     <button class="kit-row" data-act="play">${icon(I.play)}<span>Play animations</span>${key('A')}</button>
     <button class="kit-row" data-act="theme">${icon(I.theme)}<span>Light or dark</span>${key('D')}</button>
+    <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
     <h4>Look</h4>
     <div class="kit-looks" role="group" aria-label="Look">${LOOKS.map(l => `<button data-look-name="${l}" aria-pressed="false" title="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}" aria-label="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}"></button>`).join('')}</div>
     <h4>History</h4>
@@ -212,9 +214,10 @@
     </div>
     <button class="kit-row" data-act="dup" disabled>${icon(I.copy)}<span>Duplicate</span>${key('Ctrl D')}</button>
     <button class="kit-row" data-act="delete" disabled>${icon(I.trash)}<span>Delete</span>${key('Del')}</button>
-    <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
     <div class="kit-status" role="status" aria-live="polite"></div>
     <button class="kit-save" data-act="save">${icon(I.save)}<span>Save to file</span> ${key('Ctrl S')}</button>`;
+  const steps = () => [['undo', past], ['redo', future]].forEach(([act, list]) => side.querySelector(`[data-act="${act}"]`).setAttribute('aria-disabled', !list.length));
+  steps();
   const drawLooks = () => side.querySelectorAll('[data-look-name]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lookName === (document.documentElement.dataset.look || '')));
   drawLooks();
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
