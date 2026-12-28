@@ -1,13 +1,3 @@
-### New since 1.1.0
-
-- **You and the assistant can change a deck at the same moment.** Changes on different slides are both kept. If both of you changed the same slide, the assistant's version stays and Bardi says so.
-- **A look from the side panel** now works on every deck, also on one with its own colours.
-- **Small pictures of slides** show drawings and texts as they are on the slide.
-- **While you edit,** centred titles stay where they are, and headings with freely placed words no longer look empty.
-- **No water during a talk.**
-- By @ahmeddshaban: on Windows, the app waits for a deck that another program has open.
-- Morphs start without a stutter, and typed or pasted lines keep their breaks.
-
 ### Your decks
 
 - **New deck.** Give it a title, pick a look, and fill in five slides or let the chat write it. The chat then opens next to your first slide, and its model menu shows versions and what each model is for.
@@ -21,6 +11,7 @@
 - **Much better looking.** The assistant now plans a deck like a director: its own colours, drawings that fill the slide, and no two slides alike.
 - **It looks at its work.** Bardi shows it pictures of the slides, and it repairs what is weak.
 - **It asks.** Questions come as cards you answer with a click or your own words. Type `/grill-me` to be asked everything first.
+- **Work at the same moment.** You and the assistant can change different slides at once, and both changes are kept. If both of you change the same slide, the assistant's version stays and Bardi says so.
 - **Attach files.** Drop pictures, videos, PDF, Word and PowerPoint files on the chat, or give it the path of a folder.
 - **Water runs over the slides being changed**, and the thinking bar takes the colours of your deck.
 - **Keep typing while it works.** Messages wait in a queue, and `/btw` answers a question on the side.
@@ -51,6 +42,8 @@
 ### Fixed
 
 - By @ahmeddshaban: a half-typed year in the date field, sharing a deck with an emoji at the end of a long title, and on Windows a second start and saving a deck that another program has open.
+- A look from the side panel now works on every deck, also on one with its own colours.
+- Morphs start without a stutter, and typed or pasted lines keep their breaks.
 - The code for a shared deck is easier to scan. Click it to show it large.
 - A swipe turns every slide on a phone. For a deck you shared before, press "Update shared deck" once.
 - Some pictures were missing from `.bardi` files and store decks. If you sent one with 1.0.1, save or send it again.
