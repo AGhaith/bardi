@@ -3,6 +3,16 @@
 // copy faithfully is an error, and that deck stays a live preview.
 const W = 960, H = 540;
 
+// a worker's timer: the ones of a page run seconds late once its window has been out of sight for a while
+let clock = null;
+export const wait = ms => new Promise(done => {
+  try { clock ||= new Worker(URL.createObjectURL(new Blob(['onmessage = e => setTimeout(() => e.ports[0].postMessage(0), e.data)'], { type: 'text/javascript' }))); }
+  catch { return void setTimeout(done, ms); }
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); done(); };
+  clock.postMessage(ms, [port2]);
+});
+
 const files = new Map(); // address: its content as a data: address, shared by all decks
 const inline = url => {
   if (!files.has(url)) files.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.blob(); }).then(blob => new Promise((done, fail) => {
@@ -31,8 +41,33 @@ const styles = async doc => {
     // only the fonts this slide uses
     return inlineAll(text.replace(/@font-face\s*\{[^}]*\}/g, face => fonts.includes(`${own(face, 'font-family')}|${own(face, 'font-style') || 'normal'}|${own(face, 'unicode-range') || 'u+0-10ffff'}`) ? face : ''), e.href || doc.baseURI);
   }));
-  return sheets.join('\n').replace(/(^|[\s,>+~(}])canvas(?=[\s,>+~:.[#){])/g, '$1:is(canvas, canvas-copy)')
+  return sheets.join('\n').replace(/(^|[\s,>+~(}])(canvas|video)(?=[\s,>+~:.[#){])/g, '$1:is($2, $2-copy)')
     .replace(/:root\b/g, ':is(html, .root)'); // in the picture the root is the SVG; this weighs the same
+};
+
+/** A copy of the page as it is at this moment. `also` gets it while every element still has its place. */
+export const copy = (doc, also) => {
+  const page = doc.documentElement.cloneNode(true), live = doc.querySelector('.stage > .slide.is-active'), slide = page.querySelector('.stage > .slide.is-active');
+  also?.(page);
+  const drawn = live.querySelectorAll('canvas, video');
+  // a copied canvas is empty: put its picture in a stand-in that the deck's `canvas` styles also reach. The same for a video
+  slide.querySelectorAll('canvas, video').forEach((c, k) => {
+    let from = drawn[k];
+    const look = doc.defaultView.getComputedStyle(from), stand = doc.createElement(`${c.localName}-copy`), img = doc.createElement('img');
+    for (const a of c.attributes) if (a.name !== 'src') stand.setAttribute(a.name, a.value);
+    Object.assign(stand.style, { width: look.width, height: look.height });
+    if (look.display === 'inline') stand.style.display = 'inline-block';
+    if (c.localName === 'video') {
+      const still = Object.assign(doc.createElement('canvas'), { width: from.videoWidth, height: from.videoHeight });
+      if (from.readyState > 1) still.getContext('2d').drawImage(from, 0, 0); else stand.style.background = '#777';
+      from = still;
+    }
+    if (from.width && from.height) img.setAttribute('src', from.toDataURL());
+    img.setAttribute('style', `display:block;width:100%;height:100%;max-width:none;object-fit:${look.objectFit}`);
+    stand.append(img);
+    c.replaceWith(stand);
+  });
+  return page;
 };
 
 export const picture = async frame => {
@@ -43,19 +78,12 @@ export const picture = async frame => {
     await new Promise(r => setTimeout(r, 200));
   }
   await doc.fonts.ready;
-  const page = doc.documentElement.cloneNode(true), live = doc.querySelector('.stage > .slide.is-active'), slide = page.querySelector('.stage > .slide.is-active');
-  const canvases = live.querySelectorAll('canvas');
-  // a copied canvas is empty: put its picture in a stand-in that the deck's `canvas` styles also reach
-  slide.querySelectorAll('canvas').forEach((c, k) => {
-    const from = canvases[k], look = doc.defaultView.getComputedStyle(from), stand = doc.createElement('canvas-copy'), img = doc.createElement('img');
-    for (const a of c.attributes) stand.setAttribute(a.name, a.value);
-    Object.assign(stand.style, { width: look.width, height: look.height });
-    if (look.display === 'inline') stand.style.display = 'inline-block';
-    if (from.width && from.height) img.setAttribute('src', from.toDataURL());
-    img.setAttribute('style', 'display:block;width:100%;height:100%;max-width:none');
-    stand.append(img);
-    c.replaceWith(stand);
-  });
+  const img = await image(copy(doc), doc, true), canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  return settled(canvas, g => { g.clearRect(0, 0, W, H); g.drawImage(img, 0, 0); }, 'image/webp');
+};
+
+/** The copy as a picture of 960 by 540. A copy that cannot be faithful is an error if `strict`. */
+export const image = async (page, doc, strict, more = '') => {
   page.querySelectorAll('script, link, style, meta, title, noscript, iframe, video, audio, .notes, .stage > .slide:not(.is-active)').forEach(e => e.remove());
   await Promise.all([...page.querySelectorAll('img[src]')].map(async img => {
     const src = img.getAttribute('src');
@@ -68,25 +96,29 @@ export const picture = async frame => {
   }));
   await Promise.all([...page.querySelectorAll('[style*="url("]')].map(async e => e.setAttribute('style', await inlineAll(e.getAttribute('style'), doc.baseURI))));
   const css = doc.createElement('style');
-  css.textContent = await styles(doc) + `\nhtml, body { width: ${W}px; height: ${H}px; margin: 0; overflow: hidden; }`;
+  css.textContent = await styles(doc) + `\n${more}\nhtml, body { width: ${W}px; height: ${H}px; margin: 0; overflow: hidden; }`;
   page.querySelector('head').append(css);
   // a big background would silently be missing from the picture
-  if ([css.textContent, ...[...page.querySelectorAll('[style]')].map(e => e.getAttribute('style'))].some(t => /url\(["']?data:image\/(?!svg)/.test(t))) throw new Error('it has a background picture');
+  if (strict && [css.textContent, ...[...page.querySelectorAll('[style]')].map(e => e.getAttribute('style'))].some(t => /url\(["']?data:image\/(?!svg)/.test(t))) throw new Error('it has a background picture');
   page.style.setProperty('--stage-k', W / 1920);
   page.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(page)}</foreignObject></svg>`;
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   await img.decode();
-  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = canvas.getContext('2d');
+  return img;
+};
+
+/** Draws until nothing changes any more, and gives the file. */
+export const settled = async (canvas, draw, type) => {
+  const g = canvas.getContext('2d');
   // WebKit reports the picture ready before its fonts and pictures are: draw until two in a row are the same
   let before = '';
   for (let k = 0; k < 12; k++) {
-    await new Promise(r => setTimeout(r, 150));
-    g.clearRect(0, 0, W, H);
-    g.drawImage(img, 0, 0);
-    const now = canvas.toDataURL('image/webp', .9);
-    if (now === before && k > 1) return new Promise(done => canvas.toBlob(done, 'image/webp', .9));
+    await wait(150);
+    draw(g);
+    const now = canvas.toDataURL(type, .9);
+    if (now === before && k > 1) return new Promise(done => canvas.toBlob(done, type, .9));
     before = now;
   }
   throw new Error('the picture never settled');

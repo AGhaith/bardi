@@ -1,4 +1,4 @@
-// The first launch: three short screens, then sign in or go on as a guest.
+// The first launch: three short screens, then sign in or go on as a guest, and last the assistant that answers in the chat.
 import { desert } from './desert.js';
 
 // One flat picture that tells one story: ask for a deck, get it, fix it by hand, keep it. The dot is every full stop.
@@ -8,10 +8,10 @@ const PICTURE = `<svg viewBox="0 0 640 520">
   <rect class="paper" x="30" y="50" width="580" height="363" rx="20"/>
   <g class="scene s0" aria-hidden="true"><text class="hello" x="72" y="180">Hello</text>
     <rect class="col c1" x="330" y="296" width="58" height="76" rx="7"/><rect class="col c2" x="404" y="236" width="58" height="136" rx="7"/><rect class="col c3" x="478" y="150" width="58" height="222" rx="7"/><path class="floor" d="M72 373H568"/></g>
-  <g class="scene s1 s2" aria-hidden="true"><g transform="translate(-12 96)"><g class="cat">${CAT}</g><path class="purr" d="M206 246q-14-20 0-40M182 256q-20-30 0-60M484 236q14-20 0-40M508 246q20-30 0-60"/></g></g>
+  <g class="scene s1 s2 s6" aria-hidden="true"><g transform="translate(-12 96)"><g class="cat">${CAT}</g><path class="purr" d="M206 246q-14-20 0-40M182 256q-20-30 0-60M484 236q14-20 0-40M508 246q20-30 0-60"/></g></g>
   <g class="scene s2" aria-hidden="true"><path class="guide gx" d="M320 30V433"/><path class="guide gy" d="M10 116H630"/></g>
-  <g class="scene s1 s2"><g class="drag"><rect class="pick" y="82" height="64" rx="5"/><text class="name" y="132">Why cats purr</text><path class="hand" d="M0 0l12 46 11-16 20-3z"/></g></g>
-  <g class="scene s1" aria-hidden="true"><g class="say"><path d="M30 440h404a18 18 0 0 1 18 18v36a18 18 0 0 1-18 18H30a18 18 0 0 1-18-18v-36a18 18 0 0 1 18-18z"/><text x="36" y="485">Make a deck about why cats purr</text></g></g>
+  <g class="scene s1 s2 s6"><g class="drag"><rect class="pick" y="82" height="64" rx="5"/><text class="name" y="132">Why cats purr</text><path class="hand" d="M0 0l12 46 11-16 20-3z"/></g></g>
+  <g class="scene s1 s6" aria-hidden="true"><g class="say"><path d="M30 440h404a18 18 0 0 1 18 18v36a18 18 0 0 1-18 18H30a18 18 0 0 1-18-18v-36a18 18 0 0 1 18-18z"/><text x="36" y="485">Make a deck about why cats purr</text></g></g>
   <g class="scene s3 s4" aria-hidden="true"><path class="base" d="M14 424h612l-20 30a16 16 0 0 1-13 7H47a16 16 0 0 1-13-7z"/>
     <path class="room" d="M65 254h142a10 10 0 0 1 10 10v82a10 10 0 0 1-10 10H65a10 10 0 0 1-10-10v-82a10 10 0 0 1 10-10zM249 254h142a10 10 0 0 1 10 10v82a10 10 0 0 1-10 10H249a10 10 0 0 1-10-10v-82a10 10 0 0 1 10-10zM433 254h142a10 10 0 0 1 10 10v82a10 10 0 0 1-10 10H433a10 10 0 0 1-10-10v-82a10 10 0 0 1 10-10z"/>
     <g class="deck d1"><rect x="55" y="126" width="162" height="102" rx="10"/><path d="M76 156h78M76 180h48"/></g>
@@ -27,7 +27,7 @@ const STEPS = [
 ];
 
 /** With `ask`, a title and a form, it shows only that page. Returns how to close it. */
-export function welcome({ make, google, turnOn, privacy, play, shown, done, ask }) {
+export function welcome({ make, google, turnOn, privacy, play, shown, done, ask, helpers }) {
   const art = make('div', { className: 'art' });
   art.innerHTML = PICTURE;
   const { root, text, show, paint: turn, close: leave, button, h, p, say } = desert({ make, art, done });
@@ -83,12 +83,12 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask 
     move(x + step[0], y + step[1]);
   });
   const paint = (step, ...kids) => {
-    if (step === 1) { hits = 'xy'; x = LEFT + wide / 2 - 320; y = 0; place(); } // the assistant put it on the left
+    if (step === 1 || step === 6) { hits = 'xy'; x = LEFT + wide / 2 - 320; y = 0; place(); } // the assistant put it on the left
     title.toggleAttribute('tabindex', false);
     if (step === 2) { title.setAttribute('tabindex', '0'); title.setAttribute('role', 'application'); title.setAttribute('aria-label', 'Title on a sample slide. Drag it, or move it with the arrow keys.'); }
     turn(step, step > 2, ...kids);
   };
-  const close = () => { removeEventListener('keydown', keys); leave(); };
+  const close = () => { removeEventListener('keydown', keys); removeEventListener('focus', again); leave(); };
   let at = 0;
   const go = step => { play('tap'); page(step); };
   const keys = e => {
@@ -123,7 +123,7 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask 
       cancel.hidden = true;
     } });
     const cancel = make('button', { textContent: 'Cancel', hidden: true, onclick: () => google.stop() });
-    const guest = button('Continue as a guest', () => { google.stop(); play('tap'); close(); }, 'guest');
+    const guest = button('Continue as a guest', () => { google.stop(); play('tap'); assistant(); }, 'guest');
     const row = (name, ...words) => make('div', {}, make('dt', { textContent: name }), make('dd', {}, ...words));
     paint(3, h('Your decks are yours'), p('You can use Bardi without giving us anything. No ads, no tracking. We never sell your data or train AI with it.', 'say-it'),
       make('dl', {},
@@ -149,8 +149,43 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask 
     return ask ? close : () => {};
   };
   const signedIn = user => paint(4, h('You are signed in'), p(user.email, 'who'), p('Should Bardi keep a copy of your decks? You can then restore them, or open them on another computer. Change this at any time under Account.', 'say-it'),
-    make('div', { className: 'row' }, button('Turn backup on', () => { turnOn(); close(); }, 'main big'), button('Not now', () => { play('tap'); close(); })));
-  if (ask) { at = 3; root.className = 'calm'; root.dataset.step = 5; }
+    make('div', { className: 'row' }, button('Turn backup on', () => { turnOn(); assistant(); }, 'main big'), button('Not now', () => { play('tap'); assistant(); })));
+
+  // ---------- who answers in the chat ----------
+  let states = null, scan = null, picked = '', went = false; // went: to download one
+  const look = () => scan = helpers.look().then(found => { states = found; });
+  const again = async () => { // back from installing or signing in to one
+    if (root.dataset.step !== '6' || !states) return;
+    const before = JSON.stringify(states);
+    await look();
+    if (JSON.stringify(states) !== before) { went = false; assistant(); }
+    else if (went) text.querySelector('.page:last-child .still').textContent = helpers.still;
+  };
+  const assistant = async () => {
+    if (!states) {
+      paint(6, h('Looking for your assistant'), say('Bardi checks if Claude, Codex or Antigravity is on this computer.'), make('div', { className: 'row' }, button('Skip', close)));
+      await scan;
+      if (!root.isConnected || root.classList.contains('leaving')) return;
+    }
+    const all = Object.entries(helpers.all), here = all.filter(([id]) => states[id] !== 'missing'), some = here.length > 1;
+    if (here.length && !here.some(([id]) => id === picked)) helpers.choose(picked = (here.find(([id]) => states[id] === 'ready') || here[0])[0]);
+    const card = ([id, { name, maker, app, plan, get }]) => {
+      const missing = states[id] === 'missing', words = make('span', {}, make('b', { textContent: name }), make('small', { textContent: missing ? `Works with your ${plan}` : app === name ? maker : `${app}, ${maker}` }));
+      if (missing) return make('div', {}, words, make('button', { type: 'button', textContent: 'Download', ariaLabel: `Download ${app}`, onclick: () => { play('tap'); went = true; helpers.get(get); } }));
+      const state = make('em', { textContent: states[id] === 'ready' ? 'Signed in' : 'Sign in from the chat' });
+      return some ? make('label', {}, make('input', { type: 'radio', name: 'helper', checked: id === picked, onchange: () => { play('tap'); helpers.choose(picked = id); } }), words, state) : make('div', { className: 'only' }, words, state);
+    };
+    const list = make('div', { className: 'helpers' }, ...all.sort(([a], [b]) => (states[a] === 'missing') - (states[b] === 'missing')).map(card));
+    if (some) { list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-labelledby', 'welcome-title'); }
+    const more = here.length < all.length ? ' A plan alone is not enough: its assistant must be installed too.' : '';
+    const [title, words] = !here.length ? ['No assistant here yet', 'Do you pay for Claude, ChatGPT or Google AI? Download its assistant, and the chat can use your plan. You can also make decks by hand.']
+      : some ? ['Who should answer you?', `You can change this at any time in the chat.${more}`]
+      : [`${helpers.all[picked].name} will answer you`, `It is the only assistant on this computer. You can change this at any time in the chat.${more}`];
+    const still = p('', 'still');
+    still.setAttribute('role', 'status');
+    paint(6, h(title), say(words), list, still, make('div', { className: 'row' }, button(here.length ? 'Start' : 'Start without one', close, 'main big')));
+  };
+  if (ask) { at = 3; root.className = 'calm'; root.dataset.step = 5; } else { look(); addEventListener('focus', again); }
   show(shown).finally(() => { measure(); if (ask) question(...ask); else page(0); });
   return close;
 }

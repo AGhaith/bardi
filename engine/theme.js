@@ -27,7 +27,18 @@
       if (e.source !== window.parent) return;
       if (e.data === 'where') tell();
       if (e.data === 'theme' || e.data === 'theme-hidden') window.toggleTheme(e.data === 'theme'); // a hidden page never gets to fade
-      if (e.data === 'reload') location.reload();
+      // the app loads the new version behind this page and swaps when it is drawn: a plain reload flashes empty.
+      // First what was just typed is saved, and nobody is thrown out of full screen
+      if (e.data === 'reload') {
+        if (document.fullscreenElement) return void document.addEventListener('fullscreenchange', () => window.parent.postMessage({ again: true }, '*'), { once: true });
+        Promise.resolve(window.settle?.()).catch(() => {}).then(() => { try { sessionStorage.setItem('bardi-scroll', scrollY); } catch {} window.parent.postMessage({ renew: true }, '*'); });
+      }
+      if (e.data?.work && !document.fullscreenElement) { // the assistant works on this deck
+        const { slide, slides, go, wet, from, word } = e.data.work;
+        window.markSlide?.(slides, word);
+        if (go && !document.activeElement?.isContentEditable && document.querySelectorAll('.stage > .slide')[slide - 1]?.matches(':not(.is-active)')) window.show?.(slide - 1);
+        import('./water.js').then(m => m.water({ slides, wet, from }));
+      }
     });
   }
   system.addEventListener('change', apply);

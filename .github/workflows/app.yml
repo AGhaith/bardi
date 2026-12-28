@@ -36,6 +36,10 @@ jobs:
       - run: node tests/code.test.mjs
       - run: node tests/bundle.test.mjs
       - run: node tests/list.test.mjs
+      - run: node tests/chats.test.mjs
+      - run: node tests/attach.test.mjs
+      - run: node tests/waiting.test.mjs
+      - run: node tests/look.test.mjs
       - run: node tests/opened.test.mjs
       - run: node tests/starter.test.mjs
       - run: node tests/style.test.mjs

@@ -4,11 +4,11 @@ You are in a repo of HTML slide decks. Each deck is one file in `decks/`; what m
 
 ## Before you write
 
-Read [bardi.md](bardi.md) as well. It teaches how to plan a deck, what to animate, ready-made animations, and how to work quickly.
+Read [bardi.md](bardi.md) first. It holds how you work and talk, the plan, the compositions, the motion and ready-made animations. This file holds the format.
 
 1. Make sure you know the audience, the length, and the one thing people should remember. If the request does not say and you cannot reasonably infer it, ask once, briefly.
-2. Read [decks/blocks.html](decks/blocks.html) for the layout blocks. The other decks are long, so read only [the slides you need](bardi.md#read-little-know-a-lot). [decks/welcome.html](decks/welcome.html) shows how far animation can go. [decks/lock.html](decks/lock.html) is a whole short talk with one idea per slide and speaker notes. [decks/dot.html](decks/dot.html) shows flat 2D animation with HTML and CSS only: bounces, a line that draws itself, a crowd that forms a shape, moving type, layers that slide, a chain reaction. Copy their patterns.
-3. After editing a deck, tell the user to reload any open tab of it. That tab refuses to save until it is reloaded. Before you edit, read the file again: the user may have changed it in the editor.
+2. Look in [decks/blocks.html](decks/blocks.html) when you need one of its blocks. It is a parts list, not an example of a good deck. The other decks are long, so read only [the slides you need](bardi.md#read-little-know-a-lot). [decks/welcome.html](decks/welcome.html) shows how far animation can go. [decks/lock.html](decks/lock.html) is a whole short talk with one idea per slide and speaker notes. [decks/dot.html](decks/dot.html) shows flat 2D animation with HTML and CSS only: bounces, a line that draws itself, a crowd that forms a shape, moving type, layers that slide, a chain reaction. Copy their patterns.
+3. After editing a deck, tell the user to reload any open browser tab of it: that tab refuses to save until then. The Bardi app shows every change by itself. Before you edit, read the file again: the user may have changed it in the editor.
 
 ## Create a deck
 
@@ -92,9 +92,10 @@ In code, escape `<`, `>` and `&`. Colour it with spans: `.k` keyword, `.s` strin
 
 Animation is the main reason people use Bardi. A deck of headings, lists and tables is a failed deck, however correct it is.
 
+- **Follow the shot list from [bardi.md](bardi.md#1-plan-before-any-code).** Its compositions decide each slide.
 - **Open with a scene, not a title beside a picture.** The first slide fills the whole 1920 by 1080 canvas with something from the subject, moving, with the title set into it.
 - **Build two or three more big moments** for a deck of about ten slides: a process that plays out, a cutaway that comes apart, a camera that travels, a chart that grows. Draw them at 900px or larger, or edge to edge.
-- **At most one slide in three may be only text or a table.** For each of the others, ask what the audience should see happen, and draw that.
+- **At most one slide in five may be only text, a list or a table.** For each of the others, ask what the audience should see happen, and draw that.
 - **Give drawings depth:** several layers, light and shadow, small details and secondary movement. One flat shape in the middle of a slide looks unfinished.
 
 `welcome.html` shows the level to aim for. Read how the slide closest to your idea is built, then make something new for your subject instead of copying its scenes. The techniques:
@@ -207,7 +208,7 @@ Slides 1 and 4 of `welcome.html` show how far this goes: a desert, and an eclips
 
 - Use the variables at the top of `engine/theme.css`, never fixed colours. That is what makes a deck work in both light and dark.
 - `--accent` is for text and lines. `--accent-fill` is for filled areas, with `--on-accent` text on it.
-- `.hl` marks the key words in a heading. Use it at most once per slide.
+- `.hl` marks the key words in a heading. Use it at most once per slide, and not on every slide.
 - **Pick a look that fits the subject.** `<html lang="en" data-look="blueprint">` changes colours and headings together. `broadsheet` is a newspaper with serif headings, `blueprint` is technical, `glacier` is cold and clean, `fig` is warm and loud. Without the attribute a deck uses Papyrus, the sand look. All of them have a light and a dark version.
 - To give one deck its own colours, override the variables in that deck's `<style>`, for both the default (dark) and `[data-theme="light"]`.
 - Text contrast must meet WCAG AA in both themes.
@@ -219,7 +220,7 @@ Slides 1 and 4 of `welcome.html` show how far this goes: a desert, and an eclips
 - One idea per slide. The heading says the point, not the topic: "Cold water ruins espresso", not "Water temperature".
 - Slides support a speaker. Cut any sentence the speaker will say aloud.
 - Vary the layout. Three slides in a row with the same block feels like a form.
-- Fill the canvas. If the bottom third is empty, make the picture or the type bigger.
+- Fill the canvas: the main thing takes 60% of it, and something belongs below 900px on every slide.
 - Do not invent facts, figures or quotes. Ask, or mark them clearly as placeholders. When you finish, list every number and claim that came from your own knowledge, with its slide, so the user can check it.
 
 ### Other languages

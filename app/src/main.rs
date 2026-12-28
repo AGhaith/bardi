@@ -29,7 +29,7 @@ fn main() {
     }));
     builder
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(agents::Running::default())
+        .manage(agents::Both::default())
         .manage(update::Found::default())
         .manage(opened::Opened::default())
         .setup(|app| {
@@ -54,6 +54,8 @@ fn main() {
                 .title("Bardi")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(900.0, 600.0)
+                .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled) // the assistant goes on, and gets its pictures, while another window covers this one
+                .disable_drag_drop_handler() // else the page never hears of a file dropped on the chat
                 .visible(false) // ui/app.js shows it once it has something to show
                 // the presenter view is the only second window; its label is in no capability, so it cannot call the app
                 .on_new_window(move |url, features| {
@@ -79,6 +81,11 @@ fn main() {
             library::list_files,
             library::read_file,
             library::write_file,
+            library::attach_file,
+            library::attach_path,
+            library::read_attached,
+            library::place_attached,
+            library::keep_attached,
             library::taken_names,
             library::delete_deck,
             library::save_picture,
@@ -106,7 +113,7 @@ fn main() {
                     if let Some(file) = urls.iter().find_map(|u| u.to_file_path().ok()) { opened::open(app, file); }
                     if let Some(window) = app.get_webview_window("main").filter(|w| w.is_visible().unwrap_or(false)) { let _ = window.unminimize(); let _ = window.set_focus(); }
                 }
-                tauri::RunEvent::Exit => app.state::<agents::Running>().stop(),
+                tauri::RunEvent::Exit => app.state::<agents::Both>().stop(),
                 // a presenter window left open must not keep the app running
                 tauri::RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == "main" => app.exit(0),
                 _ => {}

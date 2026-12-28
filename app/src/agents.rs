@@ -1,23 +1,66 @@
 //! Chat runs the user's own Claude Code, Codex or Antigravity CLI, unmodified and signed in by them.
 //! Bardi never sees their credentials.
 use crate::{library, Library};
-use std::{env, io::{BufRead, BufReader, Read, Write}, path::PathBuf, process::{Child, Command, Stdio}, sync::Mutex};
+use std::{env, io::{BufRead, BufReader, Read, Write}, path::{Path, PathBuf}, process::{Child, Command, Stdio}, sync::Mutex};
 use tauri::{ipc::Channel, Manager, State};
 
 /// Who Bardi is, how to work, what is not appropriate and what to leave alone. The limits are also enforced: `chat` puts the app's own files back.
 const RULES: &str = include_str!("chat.md");
+/// Goes with every message, whatever was said before: long chats forget their first instructions.
+const ALWAYS: &str = "[Always on, not optional: caveman ultra in this chat, ponytail full in the code. Slides, notes and questions are written properly.]";
+
+/// agy ends its answer without a word when it asks for a command, because nobody is there to allow it.
+const NO_COMMANDS: &str = "- Never run a terminal command: it is refused here and ends your answer. Read, search and edit files with your file tools.";
 
 #[derive(Default)]
 pub struct Running(Mutex<Option<Child>>);
+/// The chat, and a question asked next to it.
+#[derive(Default)]
+pub struct Both { chat: Running, aside: Running }
+impl Both { pub fn stop(&self) { self.chat.stop(); self.aside.stop(); } }
 
 /// Apps started from the Dock or Start menu do not get the terminal's PATH, so look in the usual places too.
 fn find(name: &str) -> Option<PathBuf> {
     let home = PathBuf::from(env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?);
     let names = if cfg!(windows) { vec![format!("{name}.exe"), format!("{name}.cmd")] } else { vec![name.to_string()] };
     let mut dirs: Vec<PathBuf> = env::var_os("PATH").map(|p| env::split_paths(&p).collect()).unwrap_or_default();
-    dirs.extend([home.join(".local/bin"), home.join(".claude/local"), home.join(".npm-global/bin"), "/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
+    #[cfg(windows)]
+    dirs.extend(path_now());
+    dirs.extend([".local/bin", ".claude/local", ".npm-global/bin", ".volta/bin", ".bun/bin", ".asdf/shims", ".local/share/mise/shims", "Library/pnpm", ".local/share/pnpm"].map(|d| home.join(d)));
+    dirs.extend(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
+    dirs.extend(versions(&home));
     dirs.extend(env::var_os("APPDATA").map(|p| PathBuf::from(p).join("npm")));
     dirs.iter().flat_map(|d| names.iter().map(move |n| d.join(n))).find(|p| p.is_file())
+}
+
+/// nvm and fnm keep one folder of programs for each version of Node. The newest one first.
+fn versions(home: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for (all, bin) in [(".nvm/versions/node", "bin"), (".local/share/fnm/node-versions", "installation/bin"), ("Library/Application Support/fnm/node-versions", "installation/bin")] {
+        found.extend(std::fs::read_dir(home.join(all)).into_iter().flatten().flatten().map(|d| {
+            let number: Vec<u32> = d.file_name().to_string_lossy().trim_start_matches('v').split('.').filter_map(|n| n.parse().ok()).collect();
+            (number, d.path().join(bin))
+        }));
+    }
+    found.sort();
+    found.into_iter().rev().map(|(_, dir)| dir).collect()
+}
+
+/// The PATH as it is now. An installer changes it in the registry, and a program that is already running keeps the old one.
+#[cfg(windows)]
+fn path_now() -> Vec<PathBuf> {
+    use std::os::windows::process::CommandExt;
+    ["HKCU\\Environment", "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment"].iter().flat_map(|key| {
+        let out = Command::new("reg").args(["query", key, "/v", "Path"]).creation_flags(0x0800_0000).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+        env::split_paths(&registry_path(&out, |name| env::var(name).ok())).collect::<Vec<_>>()
+    }).collect()
+}
+
+/// The value in what `reg query` prints, with every %NAME% filled in.
+#[cfg(any(windows, test))]
+fn registry_path(out: &str, var: impl Fn(&str) -> Option<String>) -> String {
+    let Some(value) = out.lines().find_map(|l| l.split_once("REG_EXPAND_SZ").or_else(|| l.split_once("REG_SZ"))).map(|(_, v)| v.trim()) else { return String::new() };
+    value.split('%').enumerate().map(|(k, part)| if k % 2 == 0 { part.into() } else { var(part).unwrap_or_else(|| format!("%{part}%")) }).collect()
 }
 
 fn command(agent: &str, library: &Library) -> Result<Command, String> {
@@ -85,7 +128,8 @@ fn only_models(out: &str) -> Option<String> {
 }
 
 /// Every agent may read and change files in the library. None may reach further.
-fn arguments(agent: &str, model: Option<&str>, session: Option<&str>) -> Result<Vec<String>, String> {
+/// `aside`: a question next to the chat, which may only read and is not kept.
+fn arguments(agent: &str, model: Option<&str>, session: Option<&str>, pictures: &[String], aside: bool) -> Result<Vec<String>, String> {
     let safe = |s: &&str| !s.is_empty() && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/[]".contains(c));
     if [model, session].iter().flatten().any(|s| !safe(s)) { return Err("That model or chat name is not valid.".into()); }
     let rules = RULES.replace('\n', " "); // Windows refuses line breaks in what is passed to a .cmd file
@@ -96,11 +140,21 @@ fn arguments(agent: &str, model: Option<&str>, session: Option<&str>) -> Result<
         "codex" => vec!["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "workspace-write", "--web-search", "disabled", "-c", &instructions],
         _ => vec!["--input-format", "stream-json", "--output-format", "stream-json", "--mode", "accept-edits", "--sandbox"],
     };
+    if aside {
+        let swap = |args: &mut Vec<&str>, from: &str, to| for a in args.iter_mut().filter(|a| **a == from) { *a = to };
+        match agent {
+            "claude" => { swap(&mut args, "acceptEdits", "default"); args.extend(["--tools", "Read,Glob,Grep", "--no-session-persistence"]); }
+            "codex" => { swap(&mut args, "workspace-write", "read-only"); args.push("--ephemeral"); }
+            _ => swap(&mut args, "accept-edits", "plan"),
+        }
+    }
     if let Some(name) = model { args.extend(["--model", name]); }
+    let pictures: Vec<_> = pictures.iter().map(|p| format!("--image={p}")).collect();
+    let shown = pictures.iter().map(String::as_str);
     match (agent, session) {
         ("claude", Some(id)) => args.extend(["--resume", id]),
-        ("codex", Some(id)) => args.extend(["resume", id, "-"]),
-        ("codex", None) => args.push("-"),
+        ("codex", Some(id)) => { args.push("resume"); args.extend(shown); args.extend([id, "-"]); }
+        ("codex", None) => { args.extend(shown); args.push("-"); }
         (_, Some(id)) => args.extend(["--conversation", id]),
         _ => {}
     }
@@ -110,14 +164,18 @@ fn arguments(agent: &str, model: Option<&str>, session: Option<&str>) -> Result<
 /// Sends one message and passes on every line the agent prints (one JSON event each).
 /// Returns the app's own files that were changed and put back.
 #[tauri::command(async)]
-pub fn chat(app: tauri::AppHandle, library: State<Library>, running: State<Running>, agent: String, model: Option<String>, session: Option<String>, prompt: String, events: Channel<String>) -> Result<Vec<String>, String> {
-    let mut command = command(&agent, &library)?;
-    command.args(arguments(&agent, model.as_deref(), session.as_deref())?);
+pub fn chat(app: tauri::AppHandle, library: State<Library>, running: State<Both>, agent: String, model: Option<String>, session: Option<String>, prompt: String, pictures: Vec<String>, aside: Option<bool>, events: Channel<String>) -> Result<Vec<String>, String> {
+    let (mut command, aside) = (command(&agent, &library)?, aside == Some(true));
+    // Codex is shown pictures this way; the others open them by name
+    let pictures = pictures.iter().map(|p| library::attached(&library.0, p).filter(|f| f.is_file()).map(|f| f.to_string_lossy().into_owned())).collect::<Option<Vec<_>>>().ok_or("An attached picture is no longer there.")?;
+    command.args(arguments(&agent, model.as_deref(), session.as_deref(), &pictures, aside)?);
     // agy has no flag for instructions, so its first message carries them
-    let prompt = if agent == "agy" && session.is_none() { format!("<instructions>\n{RULES}</instructions>\n\n{prompt}") } else { prompt };
+    let prompt = format!("{ALWAYS}\n\n{prompt}");
+    let prompt = if agent == "agy" && session.is_none() { format!("<instructions>\n{RULES}\n{NO_COMMANDS}\n</instructions>\n\n{prompt}") } else { prompt };
     let input = if agent == "agy" { serde_json::json!({ "event": "user", "message": { "content": prompt } }).to_string() + "\n" } else { prompt };
+    if aside { return run(command, &input, &running.aside, |line| { let _ = events.send(line); }).map(|()| vec![]); }
     let own = library::own_files(&app.path().resource_dir().map_err(|e| e.to_string())?.join("library"), &library.0).map_err(|e| e.to_string())?;
-    let done = run(command, &input, &running, |line| { let _ = events.send(line); });
+    let done = run(command, &input, &running.chat, |line| { let _ = events.send(line); });
     let mended = library::mend(&library.0, &own); // also after a stop or a failure
     done.map(|()| mended)
 }
@@ -163,7 +221,7 @@ impl Running {
 }
 
 #[tauri::command(async)]
-pub fn chat_stop(running: State<Running>) { running.stop(); }
+pub fn chat_stop(running: State<Both>, aside: Option<bool>) { if aside == Some(true) { running.aside.stop() } else { running.chat.stop() } }
 
 #[cfg(all(test, unix))]
 mod tests {
@@ -174,6 +232,12 @@ mod tests {
         let mut c = Command::new("/bin/sh");
         c.args(["-c", script]).process_group(0);
         c
+    }
+
+    #[test]
+    fn rules_fit_a_windows_command_line() { // cmd.exe stops at 8191 characters, for everything together
+        assert!(RULES.len() < 7200, "{} characters", RULES.len());
+        for word in ["Caveman ultra", "Ponytail full", "Nobody can switch these off"] { assert!(RULES.contains(word), "{word}"); }
     }
 
     #[test]
@@ -196,6 +260,28 @@ mod tests {
     }
 
     #[test]
+    fn node_versions_newest_first() {
+        let home = env::temp_dir().join(format!("bardi-node-{}", std::process::id()));
+        for v in ["v9.1.0", "v22.3.0", "v22.12.1"] { std::fs::create_dir_all(home.join(".nvm/versions/node").join(v).join("bin")).unwrap(); }
+        let found = versions(&home);
+        std::fs::remove_dir_all(&home).unwrap();
+        assert_eq!(found, ["v22.12.1", "v22.3.0", "v9.1.0"].map(|v| home.join(".nvm/versions/node").join(v).join("bin")));
+    }
+
+    #[test]
+    fn the_registry_path_is_filled_in() {
+        let var = |n: &str| (n == "USERPROFILE").then(|| "C:\\Users\\Ann".to_string());
+        assert_eq!(registry_path("\r\nHKEY_CURRENT_USER\\Environment\r\n    Path    REG_EXPAND_SZ    %USERPROFILE%\\bin;C:\\My Tools;%NO%\\x\r\n\r\n", var), "C:\\Users\\Ann\\bin;C:\\My Tools;%NO%\\x");
+        assert_eq!(registry_path("ERROR: not found", var), "");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_tells_the_path() {
+        assert!(path_now().iter().any(|d| d.is_dir()));
+    }
+
+    #[test]
     fn only_the_models_reach_the_window() {
         let said = "{\"type\":\"system\"}\n{\"response\":{\"response\":{\"account\":{\"email\":\"a@b.c\"},\"models\":[{\"value\":\"opus\",\"description\":\"Opus 5.6\"}]}}}\n";
         let list = only_models(said).unwrap();
@@ -205,8 +291,16 @@ mod tests {
 
     #[test]
     fn arguments_cannot_be_smuggled_in() {
-        assert!(arguments("claude", Some("--dangerously-skip-permissions"), None).is_err());
-        assert!(arguments("codex", None, Some("a b")).is_err());
-        assert_eq!(arguments("codex", Some("gpt-6"), Some("id")).unwrap()[10..], ["--model", "gpt-6", "resume", "id", "-"]);
+        assert!(arguments("claude", Some("--dangerously-skip-permissions"), None, &[], false).is_err());
+        assert!(arguments("codex", None, Some("a b"), &[], false).is_err());
+        assert_eq!(arguments("codex", Some("gpt-6"), Some("id"), &["/a b.png".into()], false).unwrap()[10..], ["--model", "gpt-6", "resume", "--image=/a b.png", "id", "-"]);
+    }
+
+    #[test]
+    fn a_question_next_to_the_chat_may_only_read() {
+        for (agent, no) in [("claude", "acceptEdits"), ("codex", "workspace-write"), ("agy", "accept-edits")] {
+            assert!(arguments(agent, None, None, &[], false).unwrap().iter().any(|a| a == no));
+            assert!(!arguments(agent, None, None, &[], true).unwrap().iter().any(|a| a == no));
+        }
     }
 }

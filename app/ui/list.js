@@ -24,6 +24,9 @@ export function find(list, path) {
   return null;
 }
 
+/** A deck's title as the menu shows it, or ''. */
+export const titleIn = (list, path) => { const at = find(list, path)?.title; return at ? list.slice(at[0] + 1, at[1] - 1).replace(/\\(.)/g, '$1') : ''; };
+
 export function retitle(list, path, title) {
   const at = find(list, path);
   if (!at?.title) throw new Error('This deck’s entry in decks/list.js could not be read, so nothing was changed.');

@@ -1,4 +1,4 @@
-/* Shared present/edit toolkit for every deck. Uses the app's own palette (same as the menu), never the deck's. */
+/* Shared present/edit toolkit for every deck. Uses the app's own palette (same as the menu), with the deck's accent: kit.js sets --kit-accent, --kit-fill and --kit-ink. */
 @import url('fonts/fonts.css');
 
 :root {
@@ -20,6 +20,10 @@
   --kit-font: "Bricolage Grotesque", system-ui, sans-serif;
   --kit-mono: "JetBrains Mono", ui-monospace, monospace;
 }
+/* another deck or look: the colours glide */
+@property --kit-accent { syntax: '<color>'; inherits: true; initial-value: #ebbe70; }
+@property --kit-fill { syntax: '<color>'; inherits: true; initial-value: #ebbe70; }
+@property --kit-ink { syntax: '<color>'; inherits: true; initial-value: #191917; }
 [data-theme="light"] {
   --kit-page: #fdfcf9;
   --kit-bg: #fffefcf2;
@@ -112,6 +116,8 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 .kit-notes:focus-within textarea { height: 122px; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent; }
 
 /* laser, spotlight and pen: under the toolbar, over the slide */
+.kit-water { position: fixed; z-index: 18; pointer-events: none; }
+.kit-edit .kit-water { border-radius: 10px; }
 .kit-fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 19; cursor: none; touch-action: none; }
 .kit-fx[data-tool="pen"] { cursor: crosshair; }
 .kit-edit .kit-side { transform: none; opacity: 1; pointer-events: auto; }
@@ -155,7 +161,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
   .kit-bar button:not(.is-on):hover, .kit-bar a:hover,
   .kit-side a:hover, .kit-side button:not(.is-on, :disabled, .kit-save, [data-look-name], [data-color]):hover { background: var(--kit-hover); color: var(--kit-fg); }
   .kit-side :is(.kit-looks button, [data-color]:enabled):hover { border-color: var(--kit-fg); }
-  .kit-side .kit-save:hover { background: #f3d08f; }
+  .kit-side .kit-save:hover { background: color-mix(in oklab, var(--kit-fill), white 25%); }
 }
 
 /* ---------- toasts ---------- */
@@ -201,7 +207,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-box [data-h="e"] { right: -4px; }
 
 /* box select */
-.kit-marquee { display: none; position: fixed; z-index: 19; pointer-events: none; border: 1px solid var(--kit-accent); background: #ebbe7014; border-radius: 2px; }
+.kit-marquee { display: none; position: fixed; z-index: 19; pointer-events: none; border: 1px solid var(--kit-accent); background: color-mix(in srgb, var(--kit-accent) 8%, transparent); border-radius: 2px; }
 
 /* alignment guides */
 .kit-guide { display: none; position: fixed; z-index: 19; pointer-events: none; background: var(--kit-accent); opacity: .45; }
@@ -251,6 +257,21 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-stage *, .kit-stage *::before, .kit-stage *::after { animation-delay: -60s !important; animation-play-state: paused !important; transition: none !important; }
 .kit-stage .packet { display: none; }
 .kit-tile.is-current .kit-thumb { border-color: var(--kit-accent); }
+/* the slide the assistant is changing: water in its thumbnail, as on the slide itself */
+.kit-work { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: kitWork .3s ease both; }
+.kit-work i {
+  position: absolute; left: 0; bottom: 0; width: 200%; height: 62%; background: var(--kit-fg); opacity: .16;
+  -webkit-mask: var(--wave) 0 0 / 100% 100%; mask: var(--wave) 0 0 / 100% 100%; /* both waves in one picture: repeated, a seam shows */
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'%3E%3Cpath d='M0 8C35 8 65 0 100 0S165 8 200 8S265 0 300 0S365 8 400 8V60H0Z'/%3E%3C/svg%3E");
+  animation: kitWave 5s linear infinite;
+}
+.kit-work i + i { height: 52%; opacity: .2; animation-duration: 3.4s; animation-direction: reverse; }
+[data-theme="light"] .kit-work i { opacity: .07; } [data-theme="light"] .kit-work i + i { opacity: .1; }
+.kit-work b { position: absolute; left: 6px; bottom: 6px; padding: 3px 7px; border-radius: 5px; background: var(--kit-fill); color: var(--kit-ink); font: 600 .7rem/1.2 var(--kit-font); }
+.kit-ov-grid .kit-work b { left: 10px; bottom: 10px; font-size: .8rem; }
+@keyframes kitWork { from { opacity: 0; } }
+@keyframes kitWave { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .kit-work, .kit-work i { animation: none; } }
 .kit-tile:focus-visible .kit-thumb { box-shadow: 0 0 0 2px var(--kit-accent), 0 16px 32px -16px var(--kit-shadow); }
 .kit-tile.is-lifted { opacity: .4; }
 .kit-tile.is-target .kit-thumb { transform: scale(1.03); box-shadow: 0 0 0 2px var(--kit-accent), 0 16px 32px -16px var(--kit-shadow); }
@@ -269,7 +290,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-idle, .kit-idle * { cursor: none !important; }
 
 /* deck shown as a menu thumbnail */
-.kit-embed *, .kit-embed *::before, .kit-embed *::after { animation-delay: -60s !important; animation-play-state: paused !important; transition: none !important; }
+.kit-embed:not(.kit-look) *, .kit-embed:not(.kit-look) *::before, .kit-embed:not(.kit-look) *::after { animation-delay: -60s !important; animation-play-state: paused !important; transition: none !important; }
 /* zoom, not a transform: a transform paints the whole 1920x1080 slide and then shrinks it */
 .kit-embed .stage { transform: none; zoom: var(--stage-k, 1); left: 0; top: 0; box-shadow: none; }
 :is(.kit-embed, .kit-stage) .aurora i { animation: none !important; will-change: auto; }
