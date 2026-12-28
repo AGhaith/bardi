@@ -34,6 +34,8 @@ assert.deepEqual(models('codex', '{"models":[{"slug":"a","display_name":"A","vis
 assert.equal(models('codex', 'broken').length, 1);
 assert.deepEqual(models('claude', '{"models":[{"value":"default","description":"Opus 5.6 · For complex work"},{"value":"fable","description":"Fable 5.2 · For your toughest challenges · Requires usage credits"},{"value":"x"}]}'),
   [{ id: '', name: 'Default', now: 'Opus 5.6' }, { id: 'fable', name: 'Fable 5.2', about: 'For your toughest challenges. Requires usage credits' }, { id: 'x', name: 'x', about: '' }]);
+assert.deepEqual(models('claude', '{"models":[{"value":"opus","displayName":"Opus 5.6","description":"For complex work"}]}')[1], { id: 'opus', name: 'Opus 5.6', about: 'For complex work' });
+assert.deepEqual(models('agy', 'Fetching available models...\ngemini-4-hydrogen-low\tGemini Hydrogen (Low)\n')[1], { id: 'gemini-4-hydrogen-low', name: 'Gemini Hydrogen (Low)' });
 assert.deepEqual(models('claude', '').map(m => m.id), ['', 'opus', 'sonnet', 'haiku', 'fable']);
 assert.deepEqual(models('agy', 'Fetching available models...\ngemini-3.8-flash-high         Gemini 3.8 Flash (High)\n')[1], { id: 'gemini-3.8-flash-high', name: 'Gemini 3.8 Flash (High)' });
 

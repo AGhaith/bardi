@@ -12,6 +12,10 @@ const NO_COMMANDS: &str = "- Never run a terminal command: it is refused here an
 
 #[derive(Default)]
 pub struct Running(Mutex<Option<Child>>);
+/// The chat, and a question asked next to it.
+#[derive(Default)]
+pub struct Both { chat: Running, aside: Running }
+impl Both { pub fn stop(&self) { self.chat.stop(); self.aside.stop(); } }
 
 /// Apps started from the Dock or Start menu do not get the terminal's PATH, so look in the usual places too.
 fn find(name: &str) -> Option<PathBuf> {
@@ -122,7 +126,8 @@ fn only_models(out: &str) -> Option<String> {
 }
 
 /// Every agent may read and change files in the library. None may reach further.
-fn arguments(agent: &str, model: Option<&str>, session: Option<&str>, pictures: &[String]) -> Result<Vec<String>, String> {
+/// `aside`: a question next to the chat, which may only read and is not kept.
+fn arguments(agent: &str, model: Option<&str>, session: Option<&str>, pictures: &[String], aside: bool) -> Result<Vec<String>, String> {
     let safe = |s: &&str| !s.is_empty() && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/[]".contains(c));
     if [model, session].iter().flatten().any(|s| !safe(s)) { return Err("That model or chat name is not valid.".into()); }
     let rules = RULES.replace('\n', " "); // Windows refuses line breaks in what is passed to a .cmd file
@@ -133,6 +138,14 @@ fn arguments(agent: &str, model: Option<&str>, session: Option<&str>, pictures: 
         "codex" => vec!["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "workspace-write", "--web-search", "disabled", "-c", &instructions],
         _ => vec!["--input-format", "stream-json", "--output-format", "stream-json", "--mode", "accept-edits", "--sandbox"],
     };
+    if aside {
+        let swap = |args: &mut Vec<&str>, from: &str, to| for a in args.iter_mut().filter(|a| **a == from) { *a = to };
+        match agent {
+            "claude" => { swap(&mut args, "acceptEdits", "default"); args.extend(["--tools", "Read,Glob,Grep", "--no-session-persistence"]); }
+            "codex" => { swap(&mut args, "workspace-write", "read-only"); args.push("--ephemeral"); }
+            _ => swap(&mut args, "accept-edits", "plan"),
+        }
+    }
     if let Some(name) = model { args.extend(["--model", name]); }
     let pictures: Vec<_> = pictures.iter().map(|p| format!("--image={p}")).collect();
     let shown = pictures.iter().map(String::as_str);
@@ -149,16 +162,17 @@ fn arguments(agent: &str, model: Option<&str>, session: Option<&str>, pictures: 
 /// Sends one message and passes on every line the agent prints (one JSON event each).
 /// Returns the app's own files that were changed and put back.
 #[tauri::command(async)]
-pub fn chat(app: tauri::AppHandle, library: State<Library>, running: State<Running>, agent: String, model: Option<String>, session: Option<String>, prompt: String, pictures: Vec<String>, events: Channel<String>) -> Result<Vec<String>, String> {
-    let mut command = command(&agent, &library)?;
+pub fn chat(app: tauri::AppHandle, library: State<Library>, running: State<Both>, agent: String, model: Option<String>, session: Option<String>, prompt: String, pictures: Vec<String>, aside: Option<bool>, events: Channel<String>) -> Result<Vec<String>, String> {
+    let (mut command, aside) = (command(&agent, &library)?, aside == Some(true));
     // Codex is shown pictures this way; the others open them by name
     let pictures = pictures.iter().map(|p| library::attached(&library.0, p).filter(|f| f.is_file()).map(|f| f.to_string_lossy().into_owned())).collect::<Option<Vec<_>>>().ok_or("An attached picture is no longer there.")?;
-    command.args(arguments(&agent, model.as_deref(), session.as_deref(), &pictures)?);
+    command.args(arguments(&agent, model.as_deref(), session.as_deref(), &pictures, aside)?);
     // agy has no flag for instructions, so its first message carries them
     let prompt = if agent == "agy" && session.is_none() { format!("<instructions>\n{RULES}\n{NO_COMMANDS}\n</instructions>\n\n{prompt}") } else { prompt };
     let input = if agent == "agy" { serde_json::json!({ "event": "user", "message": { "content": prompt } }).to_string() + "\n" } else { prompt };
+    if aside { return run(command, &input, &running.aside, |line| { let _ = events.send(line); }).map(|()| vec![]); }
     let own = library::own_files(&app.path().resource_dir().map_err(|e| e.to_string())?.join("library"), &library.0).map_err(|e| e.to_string())?;
-    let done = run(command, &input, &running, |line| { let _ = events.send(line); });
+    let done = run(command, &input, &running.chat, |line| { let _ = events.send(line); });
     let mended = library::mend(&library.0, &own); // also after a stop or a failure
     done.map(|()| mended)
 }
@@ -204,7 +218,7 @@ impl Running {
 }
 
 #[tauri::command(async)]
-pub fn chat_stop(running: State<Running>) { running.stop(); }
+pub fn chat_stop(running: State<Both>, aside: Option<bool>) { if aside == Some(true) { running.aside.stop() } else { running.chat.stop() } }
 
 #[cfg(all(test, unix))]
 mod tests {
@@ -268,8 +282,16 @@ mod tests {
 
     #[test]
     fn arguments_cannot_be_smuggled_in() {
-        assert!(arguments("claude", Some("--dangerously-skip-permissions"), None, &[]).is_err());
-        assert!(arguments("codex", None, Some("a b"), &[]).is_err());
-        assert_eq!(arguments("codex", Some("gpt-6"), Some("id"), &["/a b.png".into()]).unwrap()[10..], ["--model", "gpt-6", "resume", "--image=/a b.png", "id", "-"]);
+        assert!(arguments("claude", Some("--dangerously-skip-permissions"), None, &[], false).is_err());
+        assert!(arguments("codex", None, Some("a b"), &[], false).is_err());
+        assert_eq!(arguments("codex", Some("gpt-6"), Some("id"), &["/a b.png".into()], false).unwrap()[10..], ["--model", "gpt-6", "resume", "--image=/a b.png", "id", "-"]);
+    }
+
+    #[test]
+    fn a_question_next_to_the_chat_may_only_read() {
+        for (agent, no) in [("claude", "acceptEdits"), ("codex", "workspace-write"), ("agy", "accept-edits")] {
+            assert!(arguments(agent, None, None, &[], false).unwrap().iter().any(|a| a == no));
+            assert!(!arguments(agent, None, None, &[], true).unwrap().iter().any(|a| a == no));
+        }
     }
 }

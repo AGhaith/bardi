@@ -1,7 +1,7 @@
 import { AGENTS, STILL, blocks, models, picked, plain, reader, where, STARTED } from './agents.js';
 import { startBackup } from './backup.js';
 import { LARGEST, MOST, prepare, tell, used, fromPaths } from './attach.js';
-import { dropChat, keepChat, nameFor, newest, readChats, startList } from './chats.js';
+import { PEN, dropChat, keepChat, nameFor, newest, readChats, startList } from './chats.js';
 import { entryOf, listAll, swap, titleIn } from './list.js';
 import { startOpened } from './opened.js';
 import { startShare } from './share.js';
@@ -52,12 +52,13 @@ addEventListener('message', e => {
   if (typeof e.data?.bardi !== 'string') return;
   requestAnimationFrame(() => stir(true)); // a deck that was loaded again shows its water again
   const url = new URL(e.data.bardi, origin);
-  const was = at.path.startsWith('/decks/');
+  const was = at.path.startsWith('/decks/'), before = at.path;
   at = { path: decodeURIComponent(url.pathname).replace(/^\/index\.html$/, '/'), slide: parseInt(url.hash.slice(1), 10) || 1, picked: at.path === decodeURIComponent(url.pathname) ? at.picked : [] };
   const inDeck = at.path.startsWith('/decks/');
   title = inDeck ? e.data.title : 'Your decks';
   $('about').hidden = !inDeck;
   if (was !== inDeck && log.querySelector('.hello')) hello();
+  if (inDeck && at.path !== before) follow(at.path);
   offer();
   head();
   if (showing === 'share') { if (inDeck) share.show(at.path.slice(1)); else show('share'); }
@@ -79,7 +80,8 @@ $('theme').onclick = () => { play('tap'); say(deck.hidden ? 'theme-hidden' : 'th
 const drawSound = () => $('sound').setAttribute('aria-pressed', !muted());
 $('sound').onclick = () => { mute(!muted()); drawSound(); play('change', 2); };
 drawSound();
-const openDeck = path => { shop(false); deck.src = home + path; };
+let along = ''; // a deck that is opened by the chat on screen, which then stays
+const openDeck = (path, mine = false) => { shop(false); if (at.path !== '/' + path) along = mine ? '/' + path : ''; deck.src = home + path; };
 const shop = open => {
   if (open === !!store?.open && !file?.open) return;
   if (file?.open) file.close();
@@ -93,7 +95,7 @@ $('store-tab').onclick = () => { play('tap'); shop(!store.open); };
 
 // ---------- the panel ----------
 const panel = $('panel');
-const show = name => {
+const show = (name, focus = true) => {
   showing = showing === name ? null : name;
   if (showing) for (const name of ['chat', 'backup', 'share', 'update']) $(name).hidden = showing !== name;
   const before = deck.offsetWidth;
@@ -103,7 +105,7 @@ const show = name => {
   if (after && before !== after && at.path.startsWith('/decks/') && !calm.matches) deck.animate([{ transform: `translateX(${(before - after) / 2}px) scale(${size(before) / size(after)})` }, { transform: 'none' }], { duration: 320, easing: EASE });
   panel.inert = !showing;
   for (const tab of ['chat', 'backup', 'share', 'update']) $(`${tab}-tab`).setAttribute('aria-expanded', showing === tab);
-  if (showing === 'chat') { $('text').focus({ preventScroll: true }); ready().then(yes => yes && loadModels()); }
+  if (showing === 'chat') { if (focus) $('text').focus({ preventScroll: true }); ready().then(yes => yes && loadModels()); }
 };
 $('chat-tab').onclick = () => { play('tap'); show('chat'); };
 $('backup-tab').onclick = () => { play('tap'); show('backup'); };
@@ -168,7 +170,7 @@ const write = (el, raw) => blocks(raw).forEach((block, k) => {
   fresh.source = now;
   if (old) old.replaceWith(fresh); else el.append(fresh);
 });
-const fileRow = file => make('button', { className: 'file', title: `Open ${file.slice(6)}`, onclick: () => openDeck(file) }, make('span', { textContent: file.slice(6) }), make('em', { textContent: 'Open' }));
+const fileRow = file => make('button', { className: 'file', title: `Open ${file.slice(6)}`, onclick: () => openDeck(file, true) }, make('span', { textContent: file.slice(6) }), make('em', { textContent: 'Open' }));
 const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5v-13h6l2 2.5h9v10.5z"/></svg>', FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5v12H7zM14 3.5v5h5"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
 const chip = given => {
   const el = make('li', { className: given.kind === 'video' ? 'chip video' : 'chip', title: given.name }), face = make('i');
@@ -233,9 +235,27 @@ const mark = () => {
   $('chats-dot').hidden = !kept.some(c => c.unread);
   document.body.classList.toggle('busy', mine);
   Object.assign(send, { title: mine ? 'Stop' : 'Send' }).setAttribute('aria-label', send.title);
+  text.placeholder = mine ? 'Add a message for after this one' : 'Ask for a deck or a change';
+  drawQueue();
   offer();
 };
-// a deck was opened that another chat is about
+// a deck opens with its latest chat, or a new one
+function follow(path) {
+  const stays = along === path, file = path.slice(1);
+  along = '';
+  if (stays) return;
+  const last = chat.deck === file && chat.turns.length ? chat : newest(kept).find(c => c.deck === file);
+  if (last !== chat && (last || chat.turns.length || line.some(m => m.own === chat))) {
+    chat = last || blank();
+    chat.unread = false;
+    notice('');
+    remember();
+    draw();
+    if (!$('chats').hidden) flip(false, false);
+  }
+  if (last && !showing) show('chat', false); // the keys stay with the deck
+}
+// the deck on screen has another chat than this one
 function offer() {
   const path = at.path.startsWith('/decks/') && at.path.slice(1), last = path && chat.deck !== path && newest(kept).find(c => c.deck === path && c !== chat);
   $('resume').hidden = !last || busy === chat;
@@ -249,19 +269,20 @@ const chats = startList({ make, root: $('chats'), chats: () => kept, current: ()
   rename: (own, title) => { own.title = title; remember(own); mark(); },
   remove: own => {
     own.gone = true;
+    line = line.filter(m => m.own !== own);
     if (busy === own) { stopped = true; invoke('chat_stop'); }
     kept = kept.filter(c => c !== own);
     dropChat(own.id).then(tidy).catch(() => {});
     play('stop');
     if (own === chat) { chat = blank(); remember(); draw(); } else mark();
   } });
-const flip = async open => {
+const flip = async (open, focus = true) => {
   if (open) names = await readList().catch(() => '');
   $('chats').hidden = !open;
   $('chat').classList.toggle('listing', open);
   $('chats-tab').setAttribute('aria-expanded', open);
   mark();
-  if (open) { chats.clear(); chats.draw(); chats.focus(); } else text.focus({ preventScroll: true });
+  if (open) { chats.clear(); chats.draw(); chats.focus(); } else if (focus) text.focus({ preventScroll: true });
 };
 $('chats-tab').onclick = () => { play('tap'); flip($('chats').hidden); };
 $('chats').addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && !(e.target.type === 'search' && e.target.value)) { e.preventDefault(); flip(false); $('chats-tab').focus(); } });
@@ -275,7 +296,7 @@ async function openChat(own) {
   flip(false);
   ready().then(yes => yes && loadModels());
   if (!own.deck || at.path === '/' + own.deck && !store?.open && !file?.open) return;
-  if ((await stamps()).has(own.deck)) { if (own === chat) openDeck(own.deck); }
+  if ((await stamps()).has(own.deck)) { if (own === chat) openDeck(own.deck, true); }
   else if (own === chat) add(make('p', { className: 'quiet', textContent: 'The deck of this chat is no longer in your decks.' }));
 }
 // an empty chat asks about what is open: all decks, or one
@@ -405,28 +426,28 @@ localStorage.removeItem('took'); // earlier versions guessed the time left from 
 const idle = () => at.path === '/' && !store?.open && !file?.open; // the page with all decks
 const stamps = async () => new Map((await invoke('list_files')).map(f => [f.path, f.stamp]));
 let glances = ''; // where the pictures are that the assistant looks at
-let stopped = false, blocked = false; // blocked: a message waits for another chat's answer
-async function ask(message, given = [], aside = '') {
-  const own = chat, here = () => own === chat; // another chat may be opened meanwhile
+let stopped = false;
+async function ask({ own, message, given, aside, spot }) { // `spot`: what was on screen when it was sent
+  const here = () => own === chat; // another chat may be opened meanwhile
   const agent = use.agent, thread = own.sessions[agent], read = reader(agent), { name } = AGENTS[agent];
   busy = own;
   stopped = false;
   own.title ||= nameFor(message || given[0].name);
   own.at = Date.now();
-  if (at.path.startsWith('/decks/')) own.deck = at.path.slice(1);
+  if (spot.deck) own.deck = spot.deck;
   const missed = own.turns.slice(thread?.seen || 0); // said to another agent
   const turn = { who: agent, text: '', files: [] };
   own.turns.push({ who: 'you', text: message, ...(given.length && { given }) });
   remember();
   mark();
   play('send');
-  add(you({ text: message, given }));
-  log.scrollTop = log.scrollHeight;
-  const el = answer(turn), body = el.querySelector('.body'), open = at.path.startsWith('/decks/') ? at.path.slice(1) : '', source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path })));
+  if (here()) { add(you({ text: message, given })); log.scrollTop = log.scrollHeight; }
+  const el = answer(turn), body = el.querySelector('.body'), open = spot.deck, source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path })));
   sea = { edit: 0 };
   const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, asked: message, tell: works });
   el.append(wait.el);
-  add(own.live = el);
+  own.live = el;
+  if (here()) add(el);
   const answered = new Map(), named = new Set(), olds = new Map(); // olds: decks as they were when the assistant last saw them
   let parts = answered;
   const recall = path => { if (!olds.has(path)) olds.set(path, source(path).catch(() => '')); };
@@ -439,12 +460,13 @@ async function ask(message, given = [], aside = '') {
     const now = await stamps();
     for (const file of named) if (now.has(file) && now.get(file) !== before.get(file)) {
       if (!turn.files.includes(file)) turn.files.push(file);
+      own.deck ||= file;
       play('change', edits++);
       const files = own.turns.flatMap(t => t.given || []);
       if (files.length) for (const [from, to] of used(files, await source(file))) await invoke('place_attached', { from, to }).catch(() => {});
       await wait.saved(file);
       if (at.path === '/' + file) say('reload'); // the change appears as soon as it is written
-      else if (file !== LIST && !first.has(file) && here() && (idle() || !sea?.free && at.path === '/' + open)) openDeck(file); // and so does a new deck, unless the person went somewhere else
+      else if (file !== LIST && !first.has(file) && here() && (idle() || !sea?.free && at.path === '/' + open)) openDeck(file, true); // and so does a new deck, unless the person went somewhere else
     }
     before = now;
   }).catch(() => {});
@@ -458,10 +480,8 @@ async function ask(message, given = [], aside = '') {
     }
   };
   let place = '';
-  if (at.path.startsWith('/decks/')) {
-    say('where');
-    await new Promise(r => setTimeout(r, 60));
-    place = where(at.path.slice(1), at.slide, at.picked);
+  if (open) {
+    place = where(open, spot.slide, spot.picked);
     if (slidesOf(await olds.get(open) || '').length === 1) place += STARTED;
   }
   const pass = (earlier, prompt = place + aside + tell(given) + (message || 'Look at what I attached.'), shown = given.flatMap(g => g.parts.filter(p => /\.(png|jpe?g|gif|webp)$/i.test(p)).map(p => `${g.id}/${p}`)).slice(0, 20)) => {
@@ -539,17 +559,19 @@ async function ask(message, given = [], aside = '') {
   busy = null;
   own.unread = !here();
   remember(own);
-  if (blocked) { blocked = false; ready(); }
   if (turn.failed) ready(); // signed out meanwhile: the way back appears
   if (at.path === '/' && (turn.files.length || found)) say('reload');
   mark();
+  own.paused = !own.gone && !!(turn.stopped || turn.failed); // what waits may depend on this answer
+  drawQueue();
+  next();
   if (!$('chats').hidden && !$('chats').querySelector('form')) { const on = $('chats').contains(document.activeElement); chats.draw(); if (on && document.activeElement === document.body) chats.focus(); }
 }
 
 const grow = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; document.body.classList.toggle('typed', !!text.value.trim() || !!adding.length); };
 // ---------- files for the next message ----------
 let adding = []; // { given, busy }: what `prepare` gives, once it is done
-const tidy = () => invoke('keep_attached', { ids: [...kept.flatMap(c => c.turns).flatMap(t => t.given || []), ...adding.map(a => a.given)].map(g => g.id).concat(glances || []) }).catch(() => {});
+const tidy = () => invoke('keep_attached', { ids: [...kept.flatMap(c => c.turns).flatMap(t => t.given || []), ...adding.map(a => a.given), ...line.flatMap(m => m.given)].map(g => g.id).concat(glances || []) }).catch(() => {});
 const drawAdding = (problem = '') => {
   $('given').hidden = !adding.length;
   $('given').replaceChildren(...adding.map(a => {
@@ -594,32 +616,126 @@ addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault()
 addEventListener('dragleave', e => { if (e.relatedTarget && !$('chat').contains(e.relatedTarget)) over(false); });
 addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); over(false); if ($('chat').contains(e.target)) { if (!$('chats').hidden) flip(false); attach([...e.dataTransfer.files]); } });
 
+// ---------- messages that wait for the answer before them ----------
+var line = []; // what `ask` takes, and `changing` while one is edited. `var`: as `sea`
+const next = () => {
+  const m = !busy && line.find(m => !m.own.paused && !line.find(o => o.own === m.own).changing);
+  if (!m) return;
+  line = line.filter(o => o !== m);
+  ask(m);
+};
+const drop = m => {
+  line = line.filter(o => o !== m);
+  if (!m.own.turns.length && !line.some(o => o.own === m.own)) { kept = kept.filter(c => c !== m.own); m.own.title = ''; } // it had nothing else
+  tidy();
+  mark();
+};
+function drawQueue() {
+  const mine = line.filter(m => m.own === chat), root = $('queue');
+  root.hidden = !mine.length;
+  if (!mine.length) return root.lastChild.replaceChildren();
+  if (root.querySelector('form') && mine.some(m => m.changing)) return;
+  root.firstChild.replaceChildren(...(chat.paused && !busy ? ['Waiting', make('button', { type: 'button', textContent: 'Send now', onclick: () => { chat.paused = false; next(); } })] : [busy && busy !== chat ? `Sent when “${busy.title}” is answered` : 'Up next']));
+  root.lastChild.replaceChildren(...mine.map(m => {
+    const words = m.message || m.given.map(g => g.name).join(', '), li = make('li', {}, make('span', { textContent: words, title: words }));
+    const tool = (icon, name, onclick) => { const b = make('button', { type: 'button', title: name, ariaLabel: `${name} “${words.slice(0, 60)}”`, onclick }); b.innerHTML = icon; return b; };
+    li.append(tool(PEN, 'Change', () => {
+      m.changing = true;
+      const field = make('textarea', { value: m.message, rows: 2, ariaLabel: 'Waiting message' });
+      const done = keep => { m.changing = false; if (keep && (field.value.trim() || m.given.length)) m.message = field.value.trim(); li.replaceChildren(); drawQueue(); text.focus(); next(); };
+      field.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); done(false); } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); done(true); } };
+      li.replaceChildren(make('form', { onsubmit: e => { e.preventDefault(); done(true); } }, field, make('button', { className: 'main', textContent: 'Save' })));
+      field.focus();
+    }), tool(CROSS, 'Remove', () => { play('stop'); drop(m); text.focus(); }));
+    return li;
+  }));
+}
+
+// ---------- /btw: a question next to the work ----------
+// a second run that may only read (agents.rs), with its answer in a small window. It is not part of the chat
+let side = null; // { over, off, done }
+const quit = () => { if (side && !side.over && !side.off) { side.off = true; invoke('chat_stop', { aside: true }); } };
+const closeSide = () => { quit(); $('btw').hidden = true; };
+$('btw').querySelector('button').onclick = () => { play('tap'); closeSide(); text.focus(); };
+async function btw(question) {
+  quit();
+  const before = side, own = chat, agent = use.agent, read = reader(agent), parts = new Map(), mine = side = {}, root = $('btw'), [head, state, body] = root.children;
+  head.firstChild.textContent = question;
+  state.textContent = 'Thinking';
+  body.replaceChildren();
+  root.hidden = false;
+  play('send');
+  mine.done = (async () => {
+    await before?.done;
+    if (mine.off) return;
+    const spot = await look(), now = own.live?.querySelector('.body').textContent;
+    const said = own.turns.map(t => `${t.who === 'you' ? 'User' : 'Bardi'}: ${t.text}`).concat(now ? `Bardi, still working: ${now}` : []).join('\n').slice(-6000);
+    const prompt = `[A side question${busy === own ? ' while you work on the last message' : ''}. Only answer it, in a few sentences. You can read the decks but not change anything now. If it asks for a change, say to send it as a normal message.]\n\n${said ? `[The chat so far:\n${said}]\n\n` : ''}${spot.deck ? where(spot.deck, spot.slide, spot.picked) : ''}${question}`;
+    let failed = '';
+    if (mine.off) return;
+    const events = Object.assign(new Channel(), { onmessage: raw => {
+      if (mine.off) return;
+      for (const e of read(raw)) {
+        if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); state.textContent = ''; write(body, [...parts.values()].join('\n\n')); }
+        if (e.doing && !parts.size) state.textContent = e.doing;
+        if (e.failed) failed = e.failed;
+      }
+    } });
+    await invoke('chat', { agent, model: use.model[agent] || null, session: null, prompt, pictures: [], aside: true, events }).catch(why => { failed ||= String(why); });
+    if (mine.off) return;
+    state.textContent = failed ? plain(agent, failed) : parts.size ? '' : `${AGENTS[agent].name} stopped without an answer.`;
+    if (!failed) play('done');
+  })().finally(() => { mine.over = true; });
+}
+const hint = () => { const v = text.value.toLowerCase(); $('command').hidden = !(v && '/btw'.startsWith(v) || /^\/btw\s/.test(v)); };
+const complete = () => { if (!/^\/btw\s/i.test(text.value)) text.value = '/btw '; grow(); hint(); text.focus(); };
+$('command').onclick = complete;
+
+const look = async () => { // what is on screen
+  if (!at.path.startsWith('/decks/')) return { deck: '' };
+  say('where');
+  await new Promise(r => setTimeout(r, 60));
+  return { deck: at.path.startsWith('/decks/') ? at.path.slice(1) : '', slide: at.slide, picked: at.picked };
+};
 let sending = false; // while files are read
 const submit = async message => {
-  if (sending || !message && !adding.length || !await ready() || busy || sending) return;
+  const own = chat, side = /^\/btw(?:\s+([^]*))?$/i.exec(message);
+  if (sending || !message && !adding.length || side && !side[1] || !await ready() || sending) return;
+  if (side) { text.value = ''; hint(); grow(); return btw(side[1]); }
   sending = true;
+  const spot = await look();
   const slow = setTimeout(() => { $('given-note').textContent = 'Reading what you named'; }, 400);
   await Promise.all(adding.map(a => a.busy));
   const save = (path, body) => invoke('attach_file', body, { headers: { path: encodeURIComponent(path) } });
   const found = await fromPaths(message, { take: (id, words) => invoke('attach_path', { id, words }), read: async path => new Uint8Array(await invoke('read_attached', { path })), save }).catch(() => ({ given: [], aside: '[A path in this message could not be read.]\n\n' }));
   clearTimeout(slow);
   sending = false;
-  if (busy || !message && !adding.length) return;
+  if (own.gone || !message && !adding.length) return;
   const given = [...adding.map(a => a.given), ...found.given];
   adding = [];
   text.value = '';
   drawAdding();
-  ask(message, given, found.aside);
+  hint();
+  own.paused = false;
+  const m = { own, message, given, aside: found.aside, spot };
+  if (!busy) return ask(m);
+  line.push(m);
+  own.title ||= nameFor(message || given[0].name);
+  own.deck ||= spot.deck;
+  if (!kept.includes(own)) kept.push(own);
+  play('tap');
+  mark();
 };
-text.addEventListener('input', grow);
+text.addEventListener('input', () => { grow(); hint(); });
 text.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (busy !== chat) $('ask').requestSubmit(); }
+  if (['Enter', 'Tab'].includes(e.key) && !e.shiftKey && !e.isComposing && !$('command').hidden && !/^\/btw\s/i.test(text.value)) { e.preventDefault(); return complete(); }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(text.value.trim()); }
+  if (e.key === 'Escape' && !$('btw').hidden) { e.preventDefault(); return closeSide(); }
   if (e.key === 'Escape' && busy === chat) { e.preventDefault(); stopped = true; invoke('chat_stop'); }
 });
 $('ask').addEventListener('submit', e => {
   e.preventDefault();
   if (busy === chat) { stopped = true; invoke('chat_stop'); }
-  else if (busy && (text.value.trim() || adding.length)) { blocked = true; notice(`Bardi answers one chat at a time, and is still busy with “${busy.title}”. Your message stays here.`, ['Open that chat', () => openChat(busy)], ['Stop it', () => { stopped = true; invoke('chat_stop'); }]); }
   else submit(text.value.trim());
 });
 if (!lost) tidy();

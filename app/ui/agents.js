@@ -118,12 +118,13 @@ export const STARTED = '[That deck has only its first slide so far. If they ask 
 /** The models to offer, from what `agent_models` printed: { id, name, about, context }. The first one is always the agent's own choice; `now` is what that is today. */
 export const models = (agent, raw) => {
   const own = { id: '', name: 'Default' };
-  if (agent === 'agy') return [own, ...raw.split('\n').map(l => /^\s*([a-z0-9][\w.-]*)\s{2,}(\S.*?)\s*$/.exec(l)).filter(Boolean).map(m => ({ id: m[1], name: m[2] }))];
+  if (agent === 'agy') return [own, ...raw.split('\n').map(l => /^\s*([a-z0-9][\w.-]*)(?:\t|\s{2,})\s*(\S.*?)\s*$/.exec(l)).filter(Boolean).map(m => ({ id: m[1], name: m[2] }))];
   let list = [];
   try { list = JSON.parse(raw).models || []; } catch { /* what is known without it is offered */ }
   if (agent === 'codex') return [own, ...list.filter(m => m.visibility === 'list').map(m => ({ id: m.slug, name: m.display_name || m.slug, about: m.description, context: m.context_window }))];
   if (!list.length) return [own, ...['Opus', 'Sonnet', 'Haiku', 'Fable'].map(name => ({ id: name.toLowerCase(), name }))];
-  const read = list.map(m => { const [name, ...about] = (m.description || m.displayName || m.value).split(' · '); return { id: m.value, name, about: about.join('. ') }; }); // "Opus 5.6 · For complex work"
+  const read = list.map(m => { const said = (m.description || '').split(' · '), [name, ...about] = said.length > 1 ? said : [m.displayName || said[0] || m.value, ...(m.displayName ? said : [])]; // newer versions give the name apart
+    return { id: m.value, name, about: about.join('. ') }; }); // "Opus 5.6 · For complex work"
   return [{ ...own, now: read.find(m => m.id === 'default')?.name }, ...read.filter(m => m.id !== 'default')];
 };
 

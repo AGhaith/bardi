@@ -33,7 +33,7 @@ export const when = (at, now = new Date()) => {
   return days === 1 ? 'Yesterday' : then.toLocaleDateString([], { day: 'numeric', month: 'short', ...(then.getFullYear() !== now.getFullYear() && { year: 'numeric' }) });
 };
 
-const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 .9-4L16 4.9a2 2 0 0 1 2.8 0l.3.3a2 2 0 0 1 0 2.8L8 19.1z"/></svg>', BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg>';
+export const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 .9-4L16 4.9a2 2 0 0 1 2.8 0l.3.3a2 2 0 0 1 0 2.8L8 19.1z"/></svg>', BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg>';
 /** Draws the list into `root`. `chats` gives them all, `deckName` a deck's title from its path. */
 export function startList({ make, root, chats, current, answering, deckName, open, rename, remove }) {
   const field = make('input', { type: 'search', placeholder: 'Search chats', ariaLabel: 'Search chats', autocomplete: 'off' }), list = make('ul'), none = make('p', { className: 'quiet' });
