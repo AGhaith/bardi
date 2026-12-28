@@ -561,7 +561,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
     for (const file of files) {
       const now = await source(file).catch(() => ''), slides = touched(await olds.get(file) || '', now, file === at.path.slice(1) ? at.slide : 0);
       olds.set(file, now);
-      jobs.push([file, slides.slice(0, 12 - jobs.reduce((n, [, s]) => n + s.length, 0))]);
+      jobs.push([file, slides.slice(0, 24 - jobs.reduce((n, [, s]) => n + s.length, 0))]);
     }
     const all = jobs.flatMap(([, slides]) => slides);
     const [file, slides] = jobs.find(([f, s]) => s.length && '/' + f === at.path) || jobs.find(([, s]) => s.length) || [];

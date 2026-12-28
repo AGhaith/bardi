@@ -103,6 +103,7 @@
 
   html, .stage, .stage * { touch-action: pan-y pinch-zoom; } /* a sideways swipe belongs to deck.js, also on a slide, which scrolls by itself */
   .stage {
+    font-variant-ligatures: no-contextual; /* the mono font would draw != and <= as other signs */
     position: fixed; left: 0; top: 0; width: 1920px; height: 1080px;
     transform-origin: 0 0;
     transform: translate(var(--stage-x, 0px), var(--stage-y, 0px)) scale(var(--stage-k, 1));

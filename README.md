@@ -122,4 +122,4 @@ Editor improvements, tooling, translations and example decks are welcome. Start 
 
 ## License
 
-[MIT](LICENSE). The bundled fonts, Archivo, Bricolage Grotesque, JetBrains Mono and Newsreader, use the [SIL Open Font License](engine/fonts/OFL.txt). The Earth and Moon maps in the Welcome deck are made from images by NASA Earth Observatory and NASA's Scientific Visualization Studio.
+[MIT](LICENSE). The bundled fonts, Archivo, Bricolage Grotesque, JetBrains Mono and Newsreader, use the [SIL Open Font License](engine/fonts/OFL.txt). The Earth and Moon maps in the Welcome deck are made from images by NASA Earth Observatory and NASA's Scientific Visualization Studio. The working habits in [bardi.md](bardi.md) are adapted from two MIT-licensed skills: caveman (Copyright (c) 2026 Julius Brussee) and ponytail (Copyright (c) 2026 DietrichGebert).
