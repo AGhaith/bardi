@@ -356,6 +356,17 @@ try {
   assert.ok(counted.every((n, k) => !k || n >= counted[k - 1]), `the presenter window never goes back: ${counted}`);
   await talk.close();
 
+  // the app loads the menu again after a deck is renamed, copied or deleted: the search stays, once
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.locator('#find').fill('own');
+  await page.evaluate(() => settle());
+  await page.goto('about:blank');
+  await page.goto(`http://127.0.0.1:${port}/`);
+  assert.equal(await page.locator('#find').inputValue(), 'own', 'the search is still there');
+  await page.goto('about:blank');
+  await page.goto(`http://127.0.0.1:${port}/`);
+  assert.equal(await page.locator('#find').inputValue(), '', 'and does not come back later');
+
   // a window that is almost 16:9 is filled in a talk: no thin dark line at the edge
   await page.goto(`http://127.0.0.1:${port}/decks/dot.html#1`);
   await page.setViewportSize({ width: 1366, height: 768 });
