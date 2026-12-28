@@ -68,16 +68,28 @@
   const slidesText = () => slidesNow().map(htmlOf).join('\n');
   const snapshot = () => (document.documentElement.dataset.look ? `<!--look:${document.documentElement.dataset.look}-->` : '') + slidesText();
   const wear = look => { if (look) document.documentElement.dataset.look = look; else document.documentElement.removeAttribute('data-look'); };
+  // a slide that is the same stays as it is, with its 3D scene. Gives the slides before and after
   const load = (html, at) => {
-    const old = slidesNow();
-    const tpl = document.createElement('template');
+    const old = slidesNow(), had = old.map(s => unnumbered(htmlOf(s))), tpl = document.createElement('template');
     wear(html.match(LOOK)?.[1]);
     tpl.innerHTML = html.replace(LOOK, '');
-    old[0].before(tpl.content);
-    old.forEach(s => s.remove());
+    const now = [...tpl.content.children].map(s => {
+      const k = had.indexOf(unnumbered(s.outerHTML));
+      if (k < 0) return s;
+      had[k] = null;
+      return old[k];
+    });
+    let place = document.createComment('');
+    const start = place;
+    old[0].before(start);
+    old.forEach(s => now.includes(s) || s.remove());
+    for (const s of now) { if (place.nextElementSibling !== s) place.after(s); place = s; }
+    start.remove();
+    number();
     mark();
-    go(Math.min(at, slidesNow().length - 1));
+    go(Math.min(at, now.length - 1));
     window.fitCode?.();
+    return [old, now];
   };
 
   const orig = snapshot();
@@ -112,10 +124,9 @@
     select([]);
     to.push(last);
     last = from.pop();
-    const was = slidesNow().map(htmlOf), at = cur();
-    load(last, at);
+    const at = cur(), [was, now] = load(last, at);
     // show the slide that changed, or the change happens out of sight
-    const now = slidesNow().map(htmlOf), k = now.findIndex((h, n) => h !== was[n]);
+    const k = now.findIndex((s, n) => s !== was[n]);
     if (k > -1 && (now[at] === was[at] || now.length !== was.length)) go(k);
     persist();
     build();
@@ -861,12 +872,11 @@
     if (!ov.hidden) buildOverview();
     buildStrip();
   }
-  let stripQueued = false;
+  let stripQueued = 0;
   onCommit = () => {
     drawLooks();
-    if (stripQueued || mode !== 'edit') return;
-    stripQueued = true;
-    requestAnimationFrame(() => { stripQueued = false; buildStrip(); });
+    clearTimeout(stripQueued); // a new thumbnail costs a frame or two: once the hand rests, not at every step
+    stripQueued = setTimeout(buildStrip, slidesNow().length === strip.children.length ? 200 : 0);
   };
   // the tools, and the desktop app around them, take the accent of the slide on screen
   const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });

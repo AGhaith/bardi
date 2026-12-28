@@ -216,6 +216,20 @@ try {
     assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
   }
 
+  // undo puts back the one slide that changed, in its place, and leaves every other slide as it is
+  await page.goto(`http://127.0.0.1:${port}/decks/dot.html#3`);
+  await page.locator('.kit-side').waitFor({ state: 'attached' });
+  if (!await page.evaluate(() => document.body.classList.contains('kit-edit'))) await page.keyboard.press('e');
+  const all = () => page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.textContent));
+  const text = await all();
+  await page.evaluate(() => { window.kept = [...document.querySelectorAll('.stage > .slide')]; });
+  await page.locator('.kit-strip .kit-tile').nth(2).getByRole('button', { name: 'Delete slide' }).click();
+  assert.equal((await all()).length, text.length - 1);
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await all(), text, 'the slide is back in its place');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map((s, k) => s === kept[k])), text.map((_, k) => k !== 2), 'only that slide is new');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.getAttribute('aria-label').match(/\d+/)[0])), text.map((_, k) => String(k + 1)));
+
   // the file changes while the page is loading: the page must not keep the old slides, and never write them over the new ones
   const lock = `http://127.0.0.1:${port}/decks/lock.html`;
   let landed = false;
