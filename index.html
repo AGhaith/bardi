@@ -55,9 +55,10 @@
   h1 { margin-bottom: 28px; line-height: 0; }
   h1 img { width: 360px; height: auto; }
   [data-theme="light"] .on-dark, [data-theme="dark"] .on-light { display: none; }
-  .theme { position: absolute; right: 48px; top: 72px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--fg); cursor: pointer; }
+  .theme { position: absolute; right: 48px; top: 72px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--fg); cursor: pointer; transition: border-color .15s ease, transform .15s var(--ease); }
   .theme[hidden] { display: none; }
   .theme:hover { border-color: var(--accent); }
+  .theme:active { transform: scale(.94); }
   .theme svg { width: 20px; height: 20px; }
   .sub { color: var(--muted); max-width: 60ch; }
   /* only in the desktop app, which can make and change files */
