@@ -82,7 +82,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 }
 .kit-strip::-webkit-scrollbar { display: none; }
 .kit-edit .kit-strip { transform: none; opacity: 1; pointer-events: auto; }
-.kit-strip .kit-tile { flex: none; animation: none; }
+.kit-strip .kit-tile { flex: none; animation: none; scroll-margin-inline: 12px; }
 .kit-strip .kit-thumb { height: 80px; border-radius: 7px; box-shadow: none; }
 .kit-strip .kit-tile-foot { margin-top: 4px; gap: 0; }
 .kit-strip .kit-tile-foot span { font-size: .7rem; }

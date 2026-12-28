@@ -898,8 +898,9 @@
   body.append(strip);
   const buildStrip = () => {
     if (mode !== 'edit') return;
-    const keep = strip.scrollLeft;
+    const keep = strip.scrollLeft, first = !strip.childElementCount;
     fill(strip, true);
+    if (first) return strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (strip.scrollLeft !== keep) strip.scrollLeft = keep; // setting it at all would stop a scroll on its way
   };
   // rebuild whatever slide lists are showing
