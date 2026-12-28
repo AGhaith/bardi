@@ -48,14 +48,14 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 main { position: relative; height: calc(100% - var(--bar)); overflow: hidden; }
 .deck { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
 .open .deck { width: calc(100% - var(--panel)); }
-#panel { position: absolute; right: 0; top: 0; width: var(--panel); height: 100%; background: var(--bg); border-left: 1px solid var(--line); transform: translateX(100%); transition: transform .32s var(--ease); will-change: transform; }
-.open #panel { transform: none; }
+#panel { position: absolute; right: calc(-1 * var(--panel)); top: 0; width: var(--panel); height: 100%; background: var(--bg); border-left: 1px solid var(--line); transition: right .32s var(--ease); } /* not a transform: it must stay beside the deck in every frame */
+.open #panel { right: 0; }
 #panel section { position: absolute; inset: 0; display: flex; flex-direction: column; animation: turn .24s var(--ease); } @keyframes turn { from { opacity: 0; transform: translateX(10px); } }
 
 /* ---------- from one screen to another ---------- */
 /* the store fades over the deck and away again; the deck stays behind it until that is done */
 .deck.was { pointer-events: none; } .deck.gone { opacity: 0; }
-.deck, #sand, #store { transition: display .26s allow-discrete, opacity .26s ease; }
+.deck, #sand, #store { transition: display .26s allow-discrete, opacity .26s ease, width .32s var(--ease), right .32s var(--ease); }
 :is(#sand, #store)[hidden] { opacity: 0; pointer-events: none; }
 #opened { transition: opacity .22s ease; }
 @starting-style { :is(#sand, #store, #opened):not([hidden]) { opacity: 0; } }

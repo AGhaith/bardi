@@ -131,5 +131,4 @@ function fitCode() {
     }
   });
 }
-document.fonts.ready.then(fitCode);
-addEventListener('resize', fitCode);
+document.fonts.ready.then(fitCode); // once: a slide is as wide in every window

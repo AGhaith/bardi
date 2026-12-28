@@ -762,7 +762,7 @@
     if (!sel.has(el)) select([el]);
     drag(e);
   });
-  addEventListener('resize', () => { positionBox(); build(); strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  addEventListener('resize', () => { positionBox(); if (!ov.hidden) fitThumbs(ov); strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 
   // ---------- slide thumbnails: overview (O) and the strip along the bottom in edit mode ----------
   const tileFor = (s, edit) => {
@@ -815,6 +815,10 @@
     tile.querySelector('.kit-work b').textContent = doing;
   };
   window.markSlide = (list, word) => { worked = list; doing = word === 'Checking' ? word : 'Editing'; document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i))); };
+  const fitThumbs = grid => {
+    const all = [...grid.querySelectorAll('.kit-thumb')], wide = all.map(t => t.clientWidth / 1920);
+    all.forEach((t, k) => { t.firstElementChild.style.zoom = wide[k]; });
+  };
   const fill = (grid, edit) => {
     const old = [...grid.children], at = cur();
     // a slide that did not change keeps its thumbnail; building one copies the whole slide
@@ -828,7 +832,7 @@
       if (grid.children[k] !== tile) grid.insertBefore(tile, grid.children[k] || null);
     });
     old.forEach(t => t.remove());
-    requestAnimationFrame(() => grid.querySelectorAll('.kit-thumb').forEach(t => { t.firstElementChild.style.zoom = t.clientWidth / 1920; }));
+    requestAnimationFrame(() => fitThumbs(grid));
   };
   const buildOverview = () => {
     const edit = mode === 'edit';
@@ -1462,7 +1466,7 @@
   // ---------- presenting tools: present.js loads the first time one is needed ----------
   const TOOLS = { l: ['laser', 'Laser pointer'], h: ['spot', 'Spotlight. Scroll to resize'], i: ['pen', 'Pen'], b: ['black'], '.': ['black'] };
   let id = Math.random().toString(36).slice(2, 8); // names this tab to its presenter window, across reloads
-  try { id = sessionStorage.getItem('bardi-tab') || id; sessionStorage.setItem('bardi-tab', id); } catch {}
+  try { id = sessionStorage.getItem('bardi-tab') || id; sessionStorage.setItem('bardi-tab', id); sessionStorage.setItem('bardi-left', location.href.split('#')[0]); } catch {} // the second for the menu (index.html)
   let dirty = false;
   const state = () => ({ i: cur(), html: (dirty ||= last !== orig) ? last : null });
   let loading = null;
