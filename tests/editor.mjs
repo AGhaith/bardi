@@ -216,6 +216,19 @@ try {
     assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
   }
 
+  // the picture for the menu shows the whole slide: nothing of this title reaches the right edge
+  const spread = await page.evaluate(async () => {
+    const f = Object.assign(document.createElement('iframe'), { src: '/decks/blocks.html?picture', width: 960, height: 540 });
+    document.body.append(f);
+    await new Promise(r => { f.onload = r; });
+    const { picture } = await import('/engine/picture.js'), img = await createImageBitmap(await picture(f)), g = new OffscreenCanvas(960, 540).getContext('2d');
+    g.drawImage(img, 0, 0);
+    f.remove();
+    const at = x => { const d = g.getImageData(x, 100, 1, 200).data, v = [...d].filter((_, k) => k % 4 === 0); return Math.max(...v) - Math.min(...v); };
+    return [Math.max(at(100), at(120), at(140)), Math.max(at(860), at(900), at(940))];
+  });
+  assert.ok(spread[0] > 120 && spread[1] < 60, `the picture is cropped: ${spread}`);
+
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
 } finally {

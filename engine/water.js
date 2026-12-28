@@ -75,19 +75,18 @@ const start = (stage, slide, full) => {
   probe.fillStyle = getComputedStyle(document.body).backgroundColor;
   probe.fillRect(0, 0, 1, 1);
   const p = { canvas, gl, slide, level: full ? 1 : 0, speed: 0, want: 0, has: 0, seen: false, frame: 0, ground: [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255) };
-  let last = 0, place = 0;
+  let last = 0, place = '', moved = 0, sized = false;
   const born = performance.now();
   const draw = now => {
     p.frame = requestAnimationFrame(draw);
-    if (now - last < 30) return; // 30 pictures a second are enough for water
+    // it stays on the slide in every frame, also while the window or a panel moves it
+    const { left, top, width, height } = stage.getBoundingClientRect(), where = `left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
+    if (where !== place) { canvas.style.cssText = place = where; moved = now; }
+    if (now - last < (Math.abs(p.speed) > .02 ? 14 : 30)) return; // 30 pictures a second are enough for water that stands
     const step = Math.min(.05, (now - last) / 1000);
     last = now;
-    if (now - place > 250) { // the stage moves with the window and the panels
-      const { left, top, width, height } = stage.getBoundingClientRect(), w = Math.round(Math.min(1440, width * devicePixelRatio));
-      Object.assign(canvas.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
-      if (canvas.width !== w) { canvas.width = w; canvas.height = Math.round(w * 9 / 16); gl.viewport(0, 0, canvas.width, canvas.height); }
-      place = now;
-    }
+    const w = Math.round(Math.min(1440, width * devicePixelRatio));
+    if (canvas.width !== w && (!sized || now - moved > 150)) { sized = true; canvas.width = w; canvas.height = Math.round(w * 9 / 16); gl.viewport(0, 0, canvas.width, canvas.height); }
     p.has += ((p.seen ? 1 : 0) - p.has) * (1 - Math.exp(-step * 7));
     if (p.seen) { // it rises and falls like something heavy, and can turn round halfway
       const pull = p.want ? 7 : 4.5;
