@@ -1,4 +1,4 @@
-import { AGENTS, STILL, blocks, models, picked, plain, reader, where } from './agents.js';
+import { AGENTS, STILL, blocks, models, picked, plain, reader, where, STARTED } from './agents.js';
 import { startBackup } from './backup.js';
 import { LARGEST, MOST, prepare, tell, used, fromPaths } from './attach.js';
 import { dropChat, keepChat, nameFor, newest, readChats, startList } from './chats.js';
@@ -11,7 +11,7 @@ import { startStore } from './store.js';
 import { startUpdate } from './update.js';
 import { newDeck } from './newdeck.js';
 import { fine, looking, pictures, show as seen, touched } from './look.js';
-import { waiting } from './waiting.js';
+import { slidesOf, waiting } from './waiting.js';
 import { welcome } from './welcome.js';
 
 const { invoke, Channel } = window.__TAURI__.core, { listen } = window.__TAURI__.event;
@@ -428,7 +428,7 @@ async function ask(message, given = [], aside = '') {
       if (files.length) for (const [from, to] of used(files, await source(file))) await invoke('place_attached', { from, to }).catch(() => {});
       await wait.saved(file);
       if (at.path === '/' + file) say('reload'); // the change appears as soon as it is written
-      else if (file !== LIST && !first.has(file) && here() && idle()) openDeck(file); // and so does a new deck
+      else if (file !== LIST && !first.has(file) && here() && (idle() || !sea?.free && at.path === '/' + open)) openDeck(file); // and so does a new deck, unless the person went somewhere else
     }
     before = now;
   }).catch(() => {});
@@ -446,6 +446,7 @@ async function ask(message, given = [], aside = '') {
     say('where');
     await new Promise(r => setTimeout(r, 60));
     place = where(at.path.slice(1), at.slide, at.picked);
+    if (slidesOf(await olds.get(open) || '').length === 1) place += STARTED;
   }
   const pass = (earlier, prompt = place + aside + tell(given) + (message || 'Look at what I attached.'), shown = given.flatMap(g => g.parts.filter(p => /\.(png|jpe?g|gif|webp)$/i.test(p)).map(p => `${g.id}/${p}`)).slice(0, 20)) => {
     const events = Object.assign(new Channel(), { onmessage: hear }); // a channel serves one call only

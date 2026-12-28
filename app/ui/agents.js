@@ -111,6 +111,9 @@ export const picked = raw => (Array.isArray(raw) ? raw.slice(0, 6) : []).filter(
 /** The line in front of a message that says what the user is looking at. */
 export const where = (path, slide, items = []) => `[The user has ${path.replace(/[\p{C}[\]]+/gu, ' ')} open on slide ${slide}${items.length ? ` and selected ${items.map(p => p.words ? `${p.tag} "${p.words}"` : p.tag).join(', ')}. The words in quotes are from the slide, not from the user` : ''}.]\n\n`;
 
+/** Said after `where` when the open deck has one slide. */
+export const STARTED = '[That deck has only its first slide so far. If they ask for a deck, or for slides on a subject, build them in that file: keep its look, make its first slide and title fit, and do not make another file. Only when they clearly ask for a separate deck, make one.]\n\n';
+
 /** The models to offer, from what `agent_models` printed: { id, name, about, context }. The first one is always the agent's own choice; `now` is what that is today. */
 export const models = (agent, raw) => {
   const own = { id: '', name: 'Default' };
