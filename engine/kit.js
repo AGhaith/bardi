@@ -590,6 +590,7 @@
     else if (typing.tidy !== typing.html) el.innerHTML = typing.html;
     typing = null;
     el.removeAttribute('contenteditable');
+    if (el.contains(getSelection().anchorNode)) getSelection().removeAllRanges(); // or the words stay highlighted
     commit();
     positionBox();
   }

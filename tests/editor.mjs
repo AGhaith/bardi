@@ -168,6 +168,9 @@ try {
   assert.equal(await page.locator('.stage > .slide').count(), count + 2, 'the duplicate made just before leaving is kept');
   const chart = page.locator('.stage > .slide.is-active .bars').first(), style = (el, name) => el.evaluate((e, n) => e.style.getPropertyValue(n).trim(), name);
   await chart.locator('b').nth(2).dblclick();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => String(getSelection())), '', 'no words stay highlighted after typing');
+  await chart.locator('b').nth(2).dblclick();
   await page.keyboard.type('6,000 m');
   assert.equal(await style(chart.locator('li').nth(2), '--v'), '6000', 'a typed number moves its bar');
   assert.equal(await style(chart, '--max'), '6000', 'and the longest bar sets the scale');
