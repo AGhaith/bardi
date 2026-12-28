@@ -1467,7 +1467,8 @@
   const dateDraft = () => { try { localStorage.setItem(BASE, known || ''); } catch {} };
   // the version of the file this tab has open; the server refuses a save made from any other
   let opened = served ? fetch(location.pathname).then(async res => {
-    readSource(await res.text());
+    const text = await res.text();
+    readSource(text);
     known = res.headers.get('ETag');
     // these slides are not the file's: a save landed while the page was loading. Load it again, once for each version, as a deck may
     // also build its slides itself. The mark is this window's own: the app has two pages of a deck open while it changes them
@@ -1476,7 +1477,15 @@
     else if (!source && sessionStorage.getItem('bardi-built') !== mark) {
       window.name = mark;
       known = 'older'; // what was changed here meanwhile is not from this version, and must not be written over it
+      commit();
       dateDraft();
+      // it is joined with the newer slides first, for the page that loads next. A draft from before this page has an unknown start
+      const both = last !== orig && (!saved || saved === orig) && blend(slidesIn(orig).html, slidesNow().map(htmlOf), slidesIn(text).html);
+      if (both && !both.missed) try {
+        const looks = [orig, last, slidesIn(text).snapshot].map(s => s.match(LOOK)?.[0] ?? '');
+        localStorage.setItem(KEY, (looks[1] === looks[0] ? looks[2] : looks[1]) + both.slides.join('\n'));
+        localStorage.setItem(BASE, res.headers.get('ETag'));
+      } catch {}
       location.reload();
       await new Promise(() => {}); // nothing is saved from here
     }
