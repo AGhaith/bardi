@@ -1,5 +1,5 @@
 //! The same small server as serve.py: shows the library and lets the editor save into existing decks.
-use std::{fs, io::{self, Read, Seek}, path::{Component, Path, PathBuf}, sync::Mutex, thread, time::UNIX_EPOCH};
+use std::{fs, io::{self, Read, Seek}, path::{Component, Path, PathBuf}, sync::Mutex, thread, time::{Duration, UNIX_EPOCH}};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 /// Browser storage (theme, drafts) belongs to an address, so the port should stay the same between starts.
@@ -173,31 +173,54 @@ fn answer(mut request: Request, root: &Path, port: u16, signed_in: &dyn Fn(&str)
         Method::Put if is_deck(root, &file) => {
             let mut body = Vec::new();
             request.as_reader().read_to_end(&mut body)?;
-            let guard = SAVING.lock().unwrap_or_else(|e| e.into_inner());
-            if asked(&request, "If-Match") != Some(&etag(&file)?) {
-                drop(guard);
-                return fail(request, 412, "The deck changed outside this tab");
+            let saved = patiently(|| {
+                let _guard = SAVING.lock().unwrap_or_else(|e| e.into_inner());
+                // looked at before every try: whoever had the deck open may have changed it
+                if asked(&request, "If-Match") != Some(&etag(&file)?) { return Ok(None) }
+                replace(&file, &body)?;
+                etag(&file).map(Some)
+            });
+            match saved {
+                Ok(Some(version)) => request.respond(Response::empty(204).with_header(header("ETag", &version))),
+                Ok(None) => fail(request, 412, "The deck changed outside this tab"),
+                Err(why) if is_held(&why) => fail(request, 423, "The deck is open in another program or read-only"),
+                Err(why) => Err(why),
             }
-            replace(&file, &body)?;
-            let version = etag(&file)?;
-            drop(guard);
-            request.respond(Response::empty(204).with_header(header("ETag", &version)))
         }
         _ => fail(request, 403, "Only existing decks/*.html files can be saved"),
     }
 }
 
 /// All or nothing: a crash never leaves half a file.
-pub fn replace(file: &Path, body: &[u8]) -> io::Result<()> {
+fn replace(file: &Path, body: &[u8]) -> io::Result<()> {
     let mut tmp = file.as_os_str().to_owned();
     tmp.push(".tmp");
-    fs::write(&tmp, body)?;
-    fs::rename(&tmp, file)
+    let done = fs::write(&tmp, body).and_then(|_| fs::rename(&tmp, file));
+    if done.is_err() { let _ = fs::remove_file(&tmp); }
+    done
+}
+
+/// Another program has the file open, or it may not be written. Windows has a second error for the first (32, a sharing violation).
+fn is_held(why: &io::Error) -> bool {
+    why.kind() == io::ErrorKind::PermissionDenied || cfg!(windows) && why.raw_os_error() == Some(32)
+}
+
+/// On Windows a file that another program has open often cannot be replaced, mostly only for a moment. Tries for a second.
+fn patiently<T>(mut save: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    for wait in [100, 200, 300, 400] {
+        match save() {
+            Err(why) if is_held(&why) => thread::sleep(Duration::from_millis(wait)),
+            done => return done,
+        }
+    }
+    save()
 }
 
 pub fn save(file: &Path, body: &[u8]) -> io::Result<()> {
-    let _guard = SAVING.lock().unwrap_or_else(|e| e.into_inner());
-    replace(file, body)
+    patiently(|| {
+        let _guard = SAVING.lock().unwrap_or_else(|e| e.into_inner()); // not held while waiting, so everything else goes on
+        replace(file, body)
+    })
 }
 
 #[cfg(test)]
@@ -276,6 +299,61 @@ mod tests {
         thread::sleep(std::time::Duration::from_millis(100));
         assert!(send("GET", "/", &me, "", "").ends_with("menu"));
         drop(waiting);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Another program that has a file open on Windows and does not let anybody replace it, as some editors and virus scanners do.
+    #[cfg(windows)]
+    fn hold(file: &Path) -> fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        fs::OpenOptions::new().read(true).share_mode(3).open(file).unwrap() // others may read and write, not delete
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn waits_for_a_deck_another_program_has_open() {
+        let root = std::env::temp_dir().join(format!("bardi-held-{}", std::process::id()));
+        fs::create_dir_all(root.join("decks")).unwrap();
+        let deck = root.join("decks/a.html");
+        fs::write(&deck, "one").unwrap();
+        let port = start(root.clone(), |_| {}).unwrap();
+        let put = |version: &str, body: &str| ask(port, &format!(
+            "PUT /decks/a.html HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\nIf-Match: {version}\r\nContent-Length: {}\r\n\r\n{body}", body.len()));
+        let now = || fs::read_to_string(&deck).unwrap();
+        let clean = || !root.join("decks/a.html.tmp").exists();
+        let soon = || thread::sleep(Duration::from_millis(250));
+
+        // held for a moment: saved all the same
+        let held = hold(&deck);
+        thread::scope(|s| {
+            s.spawn(move || { soon(); drop(held) });
+            let answer = put(&etag(&deck).unwrap(), "two");
+            assert!(answer.starts_with("HTTP/1.1 204"), "{answer}");
+        });
+        assert!(now() == "two" && clean());
+        let held = hold(&deck);
+        thread::scope(|s| {
+            s.spawn(move || { soon(); drop(held) });
+            save(&deck, b"three").unwrap();
+        });
+        assert!(now() == "three" && clean());
+
+        // held all the time: the deck stays as it is, and the answer says why
+        let held = hold(&deck);
+        let answer = put(&etag(&deck).unwrap(), "four");
+        assert!(answer.starts_with("HTTP/1.1 423"), "{answer}");
+        assert!(save(&deck, b"four").is_err());
+        assert!(now() == "three" && clean());
+        drop(held);
+
+        // changed by the other program meanwhile: its version stays
+        let (held, version) = (hold(&deck), etag(&deck).unwrap());
+        thread::scope(|s| {
+            s.spawn(|| { soon(); fs::write(&deck, "theirs").unwrap(); drop(held) });
+            let answer = put(&version, "mine");
+            assert!(answer.starts_with("HTTP/1.1 412"), "{answer}");
+        });
+        assert!(now() == "theirs" && clean());
         fs::remove_dir_all(root).unwrap();
     }
 }
