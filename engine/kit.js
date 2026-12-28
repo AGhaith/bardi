@@ -1512,6 +1512,7 @@
   });
 
   addEventListener('pointermove', wake);
+  bar.addEventListener('focusin', wake); // the Tab key finds it as the mouse does
   const online = web && !served; // on a website people come to watch, not to edit
   setMode(document.fullscreenElement || online ? 'present' : 'edit');
   if (online) toast(matchMedia('(pointer: coarse)').matches ? innerHeight > innerWidth ? 'Tap or swipe. Turn sideways for a bigger picture.' : 'Tap or swipe for the next slide.' : 'Press → for the next slide, E to edit, F for full screen.', 6000);

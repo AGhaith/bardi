@@ -56,9 +56,10 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
   position: fixed; top: 14px; right: 14px; z-index: 20;
   display: flex; align-items: center; gap: 2px; padding: 3px;
   background: var(--kit-bg); border: 1px solid var(--kit-line); border-radius: 12px;
-  transition: opacity .2s var(--kit-ease), transform .2s var(--kit-ease);
+  transition: opacity .2s var(--kit-ease), transform .2s var(--kit-ease), visibility .2s;
 }
 .kit-bar.is-hidden, .kit-edit .kit-bar { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+.kit-edit .kit-bar, body:not(.kit-edit) :is(.kit-side, .kit-strip) { visibility: hidden; } /* out of sight, so out of the Tab key's way too */
 .kit-bar button, .kit-bar a {
   display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0;
   border: 0; border-radius: 9px; background: transparent; color: var(--kit-muted);
@@ -77,7 +78,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
   background: var(--kit-solid); border: 1px solid var(--kit-line); border-radius: 14px;
   box-shadow: 0 24px 48px -16px var(--kit-shadow); scrollbar-width: none;
   transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none;
-  transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease);
+  transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease), visibility .35s;
 }
 .kit-strip::-webkit-scrollbar { display: none; }
 .kit-edit .kit-strip { transform: none; opacity: 1; pointer-events: auto; }
@@ -95,7 +96,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
   font: 500 .82rem/1.2 var(--kit-font); color: var(--kit-fg);
   overflow-y: auto; scrollbar-width: none;
   transform: translateX(calc(-100% - 24px)); opacity: 0; pointer-events: none;
-  transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease);
+  transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease), visibility .35s;
 }
 .kit-side::-webkit-scrollbar { display: none; }
 
@@ -285,7 +286,9 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-tile-foot button {
   display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
   border: 0; border-radius: 8px; background: transparent; color: var(--kit-muted); cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, transform .15s var(--kit-ease);
 }
+.kit-tile-foot button:active { transform: scale(.88); }
 @media (hover: hover) and (pointer: fine) {
   .kit-tile:hover .kit-thumb { border-color: var(--kit-accent); transform: translateY(-2px); }
   .kit-ov-head button:hover, .kit-tile-foot button:hover { background: var(--kit-hover); color: var(--kit-fg); }
