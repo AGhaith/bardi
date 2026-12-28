@@ -36,9 +36,9 @@ export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).pa
 export const about = s => s === null ? '' : s < 15 ? 'A few seconds left to write' : s < 55 ? 'Under a minute left to write' : `About ${Math.round(s / 60)} min left to write`;
 
 const wave = (size, turn) => { // a sheet of water whose right edge is a wave; twice as high as its box, so it can roll by half of itself
-  let d = 'M0 0';
-  for (let y = 0; y <= 160; y += 4) d += ` L${(388 + size * Math.sin(y / 80 * Math.PI * 2 + turn)).toFixed(1)} ${y}`;
-  return `<svg viewBox="0 0 400 160" preserveAspectRatio="none"><path d="${d} L0 160 Z"/></svg>`;
+  let edge = '';
+  for (let y = 0; y <= 160; y += 4) edge += ` L${(388 + size * Math.sin(y / 80 * Math.PI * 2 + turn)).toFixed(1)} ${y}`;
+  return `<svg viewBox="0 0 400 160" preserveAspectRatio="none"><path d="M0 0${edge} L0 160 Z"/><path class="crest" d="M${edge.slice(2)}"/></svg>`;
 };
 
 /** `load(path)` gives a deck's file, `name(path)` its title, `path` is the deck that is open, `asked` the person's message. `tell({ file, slide, mode })` hears where the work is. Gives { el, step, saved, say, heard, end }. */
