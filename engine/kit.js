@@ -232,6 +232,16 @@
   steps();
   const drawLooks = () => side.querySelectorAll('[data-look-name]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lookName === (document.documentElement.dataset.look || '')));
   drawLooks();
+  // the first dot stands for the colours a deck brings along itself, if it has any
+  const ownRule = [...document.styleSheets].filter(s => !s.href).flatMap(s => [...s.cssRules]).find(r => /^(:root|\[data-look="[\w-]+"\])$/.test(r.selectorText) && r.style.getPropertyValue('--bg'));
+  if (ownRule) {
+    const dot = side.querySelector('[data-look-name=""]'), colour = name => ownRule.style.getPropertyValue(name);
+    dot.dataset.lookName = /"([\w-]+)"/.exec(ownRule.selectorText)?.[1] || '';
+    dot.title = 'This deck’s own colours';
+    dot.setAttribute('aria-label', dot.title);
+    dot.style.cssText = `--a: ${colour('--bg')}; --b: ${colour('--accent-fill') || colour('--accent')}`;
+    drawLooks();
+  }
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
   const selInfo = side.querySelector('.kit-sel-info'), said = side.querySelector('.kit-said');
   // screen pixels map to stage pixels through the deck's single scale

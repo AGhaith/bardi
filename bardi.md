@@ -59,8 +59,20 @@ Then test the list, and repair it before you write a line:
 - At least half are Scene, Close-up, Split, Strip or Poster: they fill the slide to its edges.
 - "What people see happen" is an event with a verb. "Text appears", "boxes fade in" and "diagram of the system" are not events.
 - One slide is nearly empty on purpose, right before or after the biggest moment.
-- The last slide returns to the first picture, changed by what was said. Never "Thank you", "Questions?" or a summary list.
+- The last slide returns to the first picture, changed by what was said. Left to yourself, no "Thank you", "Questions?" or summary list. If the person wants one, or their deck had one, it stands on that last slide in big words, never only in the notes.
 - A long deck has chapters. Mark one by changing the ground colour, the light or the place, not with a title card per chapter.
+
+### Slides that must explain themselves
+
+Most slides support a speaker. Some are read alone: handed in, graded, sent around. Signs are "sufficient", "self-explanatory", "no notes", "so I don't have to open the code". Then these rules win over the ones below:
+
+- Everything needed to understand a slide stands on it. Up to 60 words, in two to four short pieces, each beside the part it explains. The drawing keeps at least half of the slide.
+- Nothing is only in the notes. If they want no notes, write none.
+- Explain a part in the order people ask: what it is for, what goes in, what it does step by step, what comes out. The general rule comes first, then one example with real values. An example or a comparison alone explains nothing.
+- A comparison (a factory, a kitchen) carries the real names: "register file", not only "the shelf".
+- Count the slides from the content, one for each part and each step. Do not squeeze.
+
+**When you redesign a deck,** first list every point it makes. Each one is still on a slide afterwards. A point you want to drop is a question to the person.
 
 ## 2. Compositions
 
@@ -85,7 +97,7 @@ The blocks in AGENTS.md (`.steps`, `.terms`, `.vs`, `.recap`, tables) are for th
 - **The main thing takes 60% of the slide or more.** Less than 1100px wide and less than 640px high is too small. Make it bigger until something has to leave, then let that leave.
 - **Use the bottom.** Something belongs below 900px on every slide: the ground, the band, the object cut off by the edge. A dark empty third is the most common fault.
 - **Three sizes, far apart.** The main words 120px and up or 84px, labels 32 to 44px, a source line 24px. Sizes that lie close together look like an accident. Nothing people must read is under 28px, also inside an SVG, after its scaling.
-- **Words on the thing, not under it.** Put a label at the part it names, with a short line if needed. No grey sentence below a drawing: it belongs in the speaker notes. At most 25 words on a slide besides code and data.
+- **Words on the thing, not under it.** Put a label at the part it names, with a short line if needed. No grey sentence below a drawing: it belongs in the speaker notes. At most 25 words on a slide besides code and data, unless the slides must explain themselves.
 - **Lines meet.** Headings start on the same left edge (170px) at the same height, unless the composition is a Poster or a Scene. A second line starts exactly where the first one does. Things in a row share a baseline.
 - **One thing first.** Squint: one shape must win clearly. If two compete, halve one.
 - Vary where the heading sits: top left, bottom left, inside the picture, alone in the middle. Not the same corner on every slide.
@@ -172,7 +184,7 @@ They need this most, because the easy way is boxes and arrows.
 
 ## 3. The world, drawn
 
-- **Colour.** Give the deck its own palette from its world, for dark and light, by overriding the tokens in its `<style>`: a ground, one accent, one second colour that means the opposite. Look at the light in that place: noon on concrete, a freezer, a stage before the curtain. **Three palettes come out by themselves: dark green or teal with amber, navy with yellow, near black with one bright colour. If yours is one of these, you did not look.** Try plum, rust, clay, ink blue with pink, moss with white, grey with one red, and grounds of middle brightness. Use a look from AGENTS.md only when it is truly right. Each colour keeps one meaning through the whole deck. Whole slides may take the accent as their ground.
+- **Colour.** Give the deck its own palette from its world, for dark and light, by overriding the tokens in its `<style>`: a ground, one accent, one second colour that means the opposite. Look at the light in that place: noon on concrete, a freezer, a stage before the curtain. **Three palettes come out by themselves: dark green or teal with amber, navy with yellow, near black with one bright colour. If yours is one of these, you did not look.** Try plum, rust, clay, ink blue with pink, moss with white, grey with one red, and grounds of middle brightness. Use a look from AGENTS.md only when it is truly right, or when `<html>` already has a `data-look`: the person picked that one. Each colour keeps one meaning through the whole deck. Whole slides may take the accent as their ground.
 - **Type.** Pick the typeface of the headings for the world: Bricolage Grotesque (warm, a bit odd), Archivo (`font-stretch` 62% to 125%, from poster to engineering), Newsreader (print, human), JetBrains Mono (only for code and measured values). Set it with `--display`. Weight, width and size carry the emphasis. One coloured word per slide at most, and not on every slide.
 - **One hand.** All drawings share a corner radius, a line weight, a light from the same side and a level of detail. Decide them before the first drawing.
 - **Finished drawings.** Every object has a light side, a shadow side and a shadow on what it stands on. Something is in front of it and something behind. One small detail rewards a second look: the mouse beside the flour sack. It may change by the last slide.
@@ -397,10 +409,10 @@ Go through the deck slide by slide as someone who has seen a hundred of these. F
 1. Read the headings in a row. Do they still tell the story?
 2. For each slide, name its composition, its main thing in px and what is below 900px. Compare with the shot list. Whatever shrank on the way, make big again.
 3. Put neighbours side by side. Same place for the heading, same kind of picture, same effect? Change one.
-4. Cut a third of the words that are left.
+4. Cut a third of the words that are left. Not on slides that must explain themselves: there, read each one as someone who hears no speaker, and add what is missing.
 5. Every heading: do its lines start on one edge, and does no line hold a single short word? At 1580px wide a 144px heading fits about 20 letters on a line, an 84px heading about 36, 28px text about 100. Break lines yourself with `<br>` where the sense breaks.
 6. Would this slide work in a deck about something else? Then the subject is missing from it.
-7. Notes on every slide, `Slide N:` numbers, `#tot`, `list.js`, `deck-version`. Colours come from tokens, so light and dark both work.
+7. Notes on every slide unless they want none, `Slide N:` numbers, `#tot`, `list.js`, `deck-version`. Colours come from tokens, so light and dark both work.
 8. If you have a browser, run the check in [AGENTS.md](AGENTS.md#check-your-work) and look at every slide, halfway through its animation and at the end. If not, say that you could not look.
 
 ## If you have more skills

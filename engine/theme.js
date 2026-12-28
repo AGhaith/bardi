@@ -33,10 +33,10 @@
         if (document.fullscreenElement) return void document.addEventListener('fullscreenchange', () => window.parent.postMessage({ again: true }, '*'), { once: true });
         Promise.resolve(window.settle?.()).catch(() => {}).then(() => { try { sessionStorage.setItem('bardi-scroll', scrollY); } catch {} window.parent.postMessage({ renew: true }, '*'); });
       }
-      if (e.data?.work && !document.fullscreenElement) { // the assistant works on this deck
+      if (e.data?.work) { // the assistant works on this deck
         const { slide, slides, go, wet, from, word } = e.data.work;
         window.markSlide?.(slides, word);
-        if (go && !document.activeElement?.isContentEditable && document.querySelectorAll('.stage > .slide')[slide - 1]?.matches(':not(.is-active)')) window.show?.(slide - 1);
+        if (go && !document.fullscreenElement && !document.activeElement?.isContentEditable && document.querySelectorAll('.stage > .slide')[slide - 1]?.matches(':not(.is-active)')) window.show?.(slide - 1);
         import('./water.js').then(m => m.water({ slides, wet, from }));
       }
     });

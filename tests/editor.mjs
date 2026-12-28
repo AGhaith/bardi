@@ -1,7 +1,7 @@
 // The editor's behaviour, on a copy of the project in a temporary folder. Needs Playwright, like check-slides.mjs.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -255,6 +255,19 @@ try {
   assert.deepEqual(await all(), text, 'the slide is back in its place');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map((s, k) => s === kept[k])), text.map((_, k) => k !== 2), 'only that slide is new');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.getAttribute('aria-label').match(/\d+/)[0])), text.map((_, k) => String(k + 1)));
+
+  // a look that is picked wins over the colours a deck brings along, and the first dot gives those back
+  const copyOf = readFileSync(join(copy, 'decks/blocks.html'), 'utf8');
+  writeFileSync(join(copy, 'decks/own.html'), copyOf.replace('</head>', '<style>:root { --bg: #2e2a27; --accent: #f39a6b; } [data-theme="light"] { --bg: #dcd8d0; --accent: #943510; }</style></head>'));
+  await page.goto(`http://127.0.0.1:${port}/decks/own.html`);
+  const dots = page.locator('[data-look-name]'), ground = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+  const own = await ground();
+  assert.match(own, /#2e2a27|#dcd8d0/);
+  assert.equal(await dots.first().getAttribute('aria-label'), 'This deck’s own colours');
+  await dots.nth(2).click();
+  assert.match(await ground(), /#0b2a5b|#edf3fb/, 'the picked look shows');
+  await dots.first().click();
+  assert.equal(await ground(), own);
 
   // a browser that takes no new address for now (Safari, after 100 in 10 seconds) must not stop the deck
   await page.evaluate(() => { History.prototype.replaceState = () => { throw new DOMException('too many', 'SecurityError'); }; show(0); show(2); });
