@@ -1469,9 +1469,12 @@
   let opened = served ? fetch(location.pathname).then(async res => {
     readSource(await res.text());
     known = res.headers.get('ETag');
-    // these slides are not the file's: a save landed while the page was loading. Load it again, once for each version, as a deck may also build its slides itself
-    if (!source && sessionStorage.getItem('bardi-again') !== location.pathname + known) {
-      sessionStorage.setItem('bardi-again', location.pathname + known);
+    // these slides are not the file's: a save landed while the page was loading. Load it again, once for each version, as a deck may
+    // also build its slides itself. The mark is this window's own: the app has two pages of a deck open while it changes them
+    const mark = location.pathname + known;
+    if (!source && window.name === mark) sessionStorage.setItem('bardi-built', mark);
+    else if (!source && sessionStorage.getItem('bardi-built') !== mark) {
+      window.name = mark;
       known = 'older'; // what was changed here meanwhile is not from this version, and must not be written over it
       dateDraft();
       location.reload();

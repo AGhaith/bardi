@@ -379,6 +379,16 @@ try {
   await page.waitForTimeout(1200);
   assert.match(readFileSync(joint, 'utf8'), /Theirs/, 'an early edit never takes their change out');
   await page.unroute('**/decks/joint.html');
+  // two pages of one deck, both loaded just before the file changed, as in the app: both must end with the new slides
+  writeFileSync(joint, four);
+  let stale = 0;
+  await page.route('**/decks/joint.html', route => route.request().resourceType() === 'document' && stale++ < 2 ? route.fulfill({ body: four, contentType: 'text/html' }) : route.continue());
+  await page.goto('about:blank');
+  writeFileSync(joint, four.replace('>Three<', '>Theirs<'));
+  await page.setContent(`<iframe src="http://127.0.0.1:${port}/decks/joint.html"></iframe>`.repeat(2));
+  await page.waitForTimeout(3000);
+  assert.deepEqual(await Promise.all(page.frames().slice(1).map(f => f.evaluate(() => document.querySelectorAll('.stage > .slide h2')[2].textContent))), ['Theirs', 'Theirs'], 'no page keeps the old slides');
+  await page.unroute('**/decks/joint.html');
   // while a word is being typed the cursor stays
   writeFileSync(joint, four);
   await page.goto('about:blank');
