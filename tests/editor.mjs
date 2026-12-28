@@ -154,6 +154,11 @@ try {
   const count = await page.locator('.stage > .slide').count();
   await page.keyboard.press('End');
   await page.keyboard.press('n');
+  await page.locator('.stage > .slide h2[contenteditable]').waitFor();
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+z`);
+  assert.equal(await page.locator('.stage > .slide').count(), count, 'undo takes a slide back that was just added');
+  await page.keyboard.press('End');
+  await page.keyboard.press('n');
   await page.keyboard.type('Next year');
   assert.equal(await page.locator('.stage > .slide').count(), count + 1, 'N adds one slide, and is a letter while typing');
   assert.equal(await page.locator('.stage > .slide').last().locator('h2').innerText(), 'Next year', 'typing replaces its heading');

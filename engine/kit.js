@@ -1129,6 +1129,7 @@
       if (e.key === 'Escape') { e.target.blur(); e.preventDefault(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && typing) { e.preventDefault(); toggleBold(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && typing && typing.el.innerHTML === typing.tidy) { e.preventDefault(); undo(); } // no words to take back: a slide just added goes
       e.stopImmediatePropagation();
       return;
     }
