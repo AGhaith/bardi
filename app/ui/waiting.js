@@ -12,11 +12,19 @@ export const slideAt = (slides, { text, line } = {}) => {
   if (text) { const found = slides.flatMap((s, k) => s.source.includes(text) ? [k] : []); return found.length === 1 ? found[0] : -1; }
   return line ? slides.findLastIndex(s => s.line <= line) : -1;
 };
+/** The number of the slide being written, when `count` slides are begun in what goes in the place of `text`, or in the whole file. 0 if that cannot be told. */
+export const writingAt = (html, { text, count } = {}) => {
+  if (!count || !text) return count || 0;
+  const at = html.indexOf(text);
+  return at < 0 || html.indexOf(text, at + 1) >= 0 ? 0 : (html.slice(0, at).match(/<section\b/g) || []).length + count;
+};
 /** The slides that are new or not as they were. One that only moved is neither. */
 export const changed = (old, now) => { const was = new Set(old.map(s => s.source)); return now.flatMap((s, k) => was.has(s.source) ? [] : [k]); };
 
 /** About how many seconds are left, from how long earlier answers took: the middle one of those that took longer than this one has. null if there is nothing to go by, 0 if this one takes the longest. */
 export const left = (took, sofar) => { if (!took?.length) return null; const longer = took.filter(s => s > sofar).sort((a, b) => a - b); return longer.length ? longer[longer.length >> 1] - sofar : 0; };
+/** How far the bar is after `s` seconds with `more` to go. With nothing to go by it slows down as it fills; it is never full before the answer is there. */
+export const filled = (s, more) => more === null ? .9 * (1 - Math.exp(-s / 70)) : Math.min(.96, s / (s + more));
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const about = s => s === null ? '' : !s ? 'Longer than usual' : s < 15 ? 'A few seconds left' : s < 85 ? `About ${Math.round(s / 10) * 10} s left` : `About ${Math.round(s / 60)} min left`;
 
@@ -34,7 +42,7 @@ export function waiting({ make, load, name, path = '', took = [], tell = () => {
   rest.setAttribute('aria-live', 'off');
   const el = make('div', { className: 'busy-w' }, sea, make('div', {}, now, time), make('div', { className: 'past' }, past, rest));
   const start = Date.now();
-  let slides = [], open = '', over = false, queue = Promise.resolve(), full = 0;
+  let html = '', slides = [], open = '', over = false, queue = Promise.resolve(), full = 0;
   const swap = (node, text) => {
     if (node.dataset.now === text) return;
     node.dataset.now = text;
@@ -48,11 +56,10 @@ export function waiting({ make, load, name, path = '', took = [], tell = () => {
     const s = (Date.now() - start) / 1000, more = left(took, s);
     time.textContent = clock(s);
     rest.textContent = about(more);
-    el.classList.toggle('tide', more === null); // nothing to go by: the water comes and goes
-    if (more !== null) sea.style.setProperty('--p', full = Math.max(full, Math.min(.96, s / (s + more)))); // never back, and not full before the answer is there
+    sea.style.setProperty('--p', full = Math.max(full, filled(s, more))); // never back
   };
   const later = act => { queue = queue.then(() => over || act()).catch(() => {}); return queue; }; // one after another: a step may need the file of the step before
-  const show = async file => { slides = slidesOf(file ? await load(file).catch(() => '') : ''); open = file; };
+  const show = async file => { slides = slidesOf(html = file ? await load(file).catch(() => '') : ''); open = file; };
   const called = file => `“${name(file)}”`, count = n => `${n} ${n === 1 ? 'slide' : 'slides'}`;
   swap(now, 'Thinking');
   tick();
@@ -65,9 +72,9 @@ export function waiting({ make, load, name, path = '', took = [], tell = () => {
       if (kind === 'think') { tell({ file: open, mode: 'think' }); return swap(now, 'Thinking'); }
       if (!file || kind === 'other') return swap(now, words);
       if (file !== open) await show(file);
-      const k = slideAt(slides, where);
-      tell({ file, slide: k + 1, mode: kind }); // Antigravity does not say which slide it changes: then it is 0
-      if (kind === 'change') swap(now, where.count ? `Writing slide ${where.count}` : !slides.length ? 'Writing the new deck' : k >= 0 ? `Changing slide ${k + 1}` : `Changing ${called(file)}`);
+      const k = slideAt(slides, where), writing = writingAt(html, where);
+      tell({ file, slide: writing || k + 1, mode: kind }); // Antigravity does not say which slide it changes: then it is 0
+      if (kind === 'change') swap(now, writing ? `Writing slide ${writing}` : !slides.length ? 'Writing the new deck' : k >= 0 ? `Changing slide ${k + 1}` : `Changing ${called(file)}`);
       else swap(now, k > 0 ? `Reading ${called(file)} from slide ${k + 1}` : `Reading ${called(file)}`);
     }),
     /** A deck's file was changed. */
@@ -79,7 +86,7 @@ export function waiting({ make, load, name, path = '', took = [], tell = () => {
       const drop = make('i', { className: 'drop' });
       sea.append(drop);
       drop.onanimationend = () => drop.remove();
-      swap(past, !old.length ? `The deck has ${count(slides.length)} now` : !news.length ? `${called(file)} saved` : news.length > 3 ? `${count(news.length)} saved` : `Slide ${news.map(k => k + 1).join(', ')} saved`);
+      swap(past, !old.length ? `The deck has ${count(slides.length)} now` : !news.length ? `${called(file)} saved` : news.length > 3 ? `${count(news.length)} saved` : `${news.length > 1 ? 'Slides' : 'Slide'} ${news.map(k => k + 1).join(', ').replace(/, (\d+)$/, ' and $1')} saved`);
     }),
     say: words => later(() => { tell({ file: open, mode: 'say' }); swap(now, words); }),
     end() {

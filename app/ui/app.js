@@ -38,7 +38,7 @@ const about = () => {
 addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow) return;
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
-  if (e.data?.picked) { at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== sea.slide && at.slide !== sea.from)) sea.free = true; return about(); }
+  if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; return about(); }
   if (typeof e.data?.bardi !== 'string') return;
   requestAnimationFrame(() => stir(true)); // a deck that was loaded again shows its water again
   const url = new URL(e.data.bardi, origin);
@@ -371,17 +371,22 @@ async function ready() {
 }
 
 // ---------- where the assistant works, shown in the deck ----------
-// `sea` is there while a message is answered: { file, slide, mode, from, free }. The deck follows the assistant from slide to slide until the person goes somewhere themself (`free`)
+// `sea` is there while a message is answered: { file, mode, edit, free }. `edit` is the slide being changed: only that one is under water, and marked in the strip.
+// The deck goes to it until the person goes to a slide themself (`free`)
 var sea = null; // `var`: the deck may speak before this line is reached
-const DEEP = { think: .34, read: .34, say: .12, saved: .34 };
 function stir(loaded = false) {
   if (!sea?.file || at.path !== '/' + sea.file) return;
-  const { mode, slide } = sea, seen = !sea.free && slide || at.slide;
-  sea.from = at.slide;
-  say({ water: mode === 'change' ? !slide ? .7 : seen === slide ? 1 : .34 : DEEP[mode] || 0, from: loaded && sea.fresh ? 1 : 0, slide: sea.free ? 0 : slide });
+  const { mode, edit } = sea;
+  say({ work: { slide: edit, mark: !!edit && mode !== 'say', wet: !!edit && mode === 'change', from: loaded && !!sea.fresh, go: !!edit && !sea.free } });
   if (loaded) sea.fresh = false;
 }
-const works = ({ file, slide = 0, mode }) => { if (!sea) return; Object.assign(sea, { file, mode, slide: slide || (file === sea.file ? sea.slide : 0) }); if (mode === 'change') sea.slide = slide; if (mode === 'saved') sea.fresh = true; else stir(); };
+const works = ({ file, slide = 0, mode }) => {
+  if (!sea) return;
+  if (file !== sea.file || mode === 'end') sea.edit = 0;
+  Object.assign(sea, { file, mode });
+  if (mode === 'change') sea.edit = slide; // 0 if the assistant does not say which
+  if (mode === 'saved') { sea.edit = slide || sea.edit; sea.fresh = true; } else stir();
+};
 const took = JSON.parse(localStorage.getItem('took') || '{}'); // seconds the last answers took, for each assistant and kind of work
 
 // ---------- one message ----------
@@ -407,7 +412,7 @@ async function ask(message, given = [], aside = '') {
   log.scrollTop = log.scrollHeight;
   const el = answer(turn), body = el.querySelector('.body'), open = at.path.startsWith('/decks/') ? at.path.slice(1) : '', source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path })));
   const pace = `${agent} ${open ? 'change' : 'new'}`, start = Date.now();
-  sea = { slide: 0, from: at.slide };
+  sea = { edit: 0 };
   const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, took: took[pace], tell: works });
   el.append(wait.el);
   add(own.live = el);

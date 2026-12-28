@@ -253,6 +253,20 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-stage *, .kit-stage *::before, .kit-stage *::after { animation-delay: -60s !important; animation-play-state: paused !important; transition: none !important; }
 .kit-stage .packet { display: none; }
 .kit-tile.is-current .kit-thumb { border-color: var(--kit-accent); }
+/* the slide the assistant is changing: water in its thumbnail, as on the slide itself */
+.kit-work { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: kitWork .3s ease both; }
+.kit-work i {
+  position: absolute; left: 0; bottom: 0; width: 200%; height: 62%; background: var(--kit-fill); opacity: .3;
+  -webkit-mask: var(--wave) 0 0 / 100% 100%; mask: var(--wave) 0 0 / 100% 100%; /* both waves in one picture: repeated, a seam shows */
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'%3E%3Cpath d='M0 8C35 8 65 0 100 0S165 8 200 8S265 0 300 0S365 8 400 8V60H0Z'/%3E%3C/svg%3E");
+  animation: kitWave 5s linear infinite;
+}
+.kit-work i + i { height: 52%; opacity: .45; animation-duration: 3.4s; animation-direction: reverse; }
+.kit-work b { position: absolute; left: 6px; bottom: 6px; padding: 3px 7px; border-radius: 5px; background: var(--kit-fill); color: var(--kit-ink); font: 600 .7rem/1.2 var(--kit-font); }
+.kit-ov-grid .kit-work b { left: 10px; bottom: 10px; font-size: .8rem; }
+@keyframes kitWork { from { opacity: 0; } }
+@keyframes kitWave { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .kit-work, .kit-work i { animation: none; } }
 .kit-tile:focus-visible .kit-thumb { box-shadow: 0 0 0 2px var(--kit-accent), 0 16px 32px -16px var(--kit-shadow); }
 .kit-tile.is-lifted { opacity: .4; }
 .kit-tile.is-target .kit-thumb { transform: scale(1.03); box-shadow: 0 0 0 2px var(--kit-accent), 0 16px 32px -16px var(--kit-shadow); }

@@ -802,6 +802,15 @@
     const k = slidesNow().indexOf(s);
     document.querySelectorAll(`.kit-tile[data-i="${k}"]`).forEach(tile => copyCanvases(s, tile));
   };
+  // the slide the assistant is changing says so (theme.js)
+  let worked = 0;
+  const label = (tile, k) => {
+    const on = k + 1 === worked, sign = tile.querySelector('.kit-work');
+    tile.setAttribute('aria-label', `Slide ${k + 1}${on ? ', editing' : ''}`);
+    if (on && !sign) tile.firstElementChild.insertAdjacentHTML('beforeend', '<div class="kit-work" aria-hidden="true"><i></i><i></i><b>Editing</b></div>');
+    if (!on) sign?.remove();
+  };
+  window.markSlide = n => { worked = n; document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i))); };
   const fill = (grid, edit) => {
     const old = [...grid.children], at = cur();
     // a slide that did not change keeps its thumbnail; building one copies the whole slide
@@ -809,7 +818,7 @@
       const html = unnumbered(htmlOf(s)), hit = old.findIndex(t => t.html === html);
       const tile = hit > -1 ? old.splice(hit, 1)[0] : Object.assign(tileFor(s, edit), { html });
       tile.dataset.i = k;
-      tile.setAttribute('aria-label', `Slide ${k + 1}`);
+      label(tile, k);
       tile.classList.toggle('is-current', k === at);
       tile.querySelector('.kit-tile-foot span').textContent = String(k + 1).padStart(2, '0');
       if (grid.children[k] !== tile) grid.insertBefore(tile, grid.children[k] || null);

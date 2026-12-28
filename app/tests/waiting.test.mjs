@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { about, changed, clock, left, slideAt, slidesOf } from '../ui/waiting.js';
+import { about, changed, clock, left, slideAt, slidesOf, filled, writingAt } from '../ui/waiting.js';
 const deck = '<html>\n<section class="slide cover" aria-label="Slide 1: Tea &amp; milk">\n<h1>x</h1></section>\n<section class="slide">\n<h2>Two <em>cups</em></h2><p>a</p><p>b</p><img src="a.png">\n</section>';
 const slides = slidesOf(deck);
 assert.deepEqual(slides.map(({ title, lines, picture, line }) => [title, lines, picture, line]), [['Tea & milk', 0, false, 2], ['Two cups', 2, true, 4]]);
@@ -19,4 +19,7 @@ assert.equal(left([40, 60, 50], 45), 15, 'only those that took longer count');
 assert.equal(left([40, 60, 50], 70), 0);
 assert.deepEqual([null, 0, 9, 44, 200].map(about), ['', 'Longer than usual', 'A few seconds left', 'About 40 s left', 'About 3 min left']);
 assert.deepEqual([0, 9.9, 75, 3601].map(clock), ['0:00', '0:09', '1:15', '60:01']);
+for (const more of [null, 20]) for (let s = 1, was = 0; s < 1200; was = filled(s, more), s++) assert.ok(filled(s, more) >= was && filled(s, more) < 1); // only forward, never full
+const three = '<section class="slide">a</section><section class="slide">b</section><section class="slide">c</section><p>end</p>';
+assert.deepEqual([{ text: '>b</section>', count: 1 }, { text: '<section class="slide">b', count: 1 }, { text: '<p>end', count: 2 }, { text: '</section>', count: 1 }, { count: 2 }, { text: '>b<' }].map(w => writingAt(three, w)), [3, 2, 5, 0, 2, 0]);
 console.log('waiting ok');

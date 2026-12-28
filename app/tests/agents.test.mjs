@@ -64,4 +64,5 @@ const writes = (name, input) => { const json = JSON.stringify(input), on = e => 
 assert.deepEqual(writes('Edit', { replace_all: false, file_path: '/x/decks/a.html', old_string: '<h1 class="a">\n"Tea"</h1>', new_string: 'b' }), [{ kind: 'change', file: 'decks/a.html' }, { kind: 'change', file: 'decks/a.html', text: '<h1 class="a">\n"Tea"</h1>' }]);
 assert.deepEqual(writes('Write', { file_path: '/x/decks/a.html', content: '<section a></section><section b></section>' }).map(o => o.count), [undefined, 1, 2]);
 assert.deepEqual(writes('Read', { file_path: '/x/decks/a.html' }), []);
+assert.deepEqual(writes('Edit', { file_path: '/x/decks/a.html', old_string: '<section "old">', new_string: '<section "old"></section><section new>' }).map(o => [o.text, o.count]), [[undefined, undefined], ['<section "old">', undefined], ['<section "old">', 1], ['<section "old">', 2]]); // the slides in the old words are not written
 console.log('agents ok');

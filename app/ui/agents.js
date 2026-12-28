@@ -2,7 +2,7 @@
 //   { session }          the id to continue this chat with
 //   { text, key, full }  part of an answer; `full` replaces what `key` had so far
 //   { doing, on }        what it does now: in words, and as { kind, file, text, line, count }. `text` is what an edit replaces, `line` where reading starts,
-//                        `count` how many slides of a new file are written so far
+//                        `count` how many slides are begun in what is being written: a new file, or what goes in the place of `text`
 //   { used: [paths] }    a step that names these decks started or finished; one that is stopped never finishes
 //   { failed }           why it stopped
 
@@ -30,17 +30,18 @@ const doing = (name, value) => {
 
 // an edit takes a while to write, and its step is only complete at the end. The file, the words it replaces and the slides written so far are known earlier
 const early = name => {
-  let json = '', file = '', at = 0, count = 0;
+  let json = '', file = '', at = 0, count = 0, old = '';
   const value = key => { const m = new RegExp(`"${key}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(json); try { return m && JSON.parse(m[1]); } catch { return null; } };
-  let edit = /edit/i.test(name);
+  let edit = /edit/i.test(name), told = false;
   return piece => {
     json += piece;
     const before = file + count, input = {};
     if (!file) { if (!(file = decksIn(value('file_path') || '')[0] || '')) return []; }
     input.file_path = file;
-    if (edit) { const text = value('old_string'); if (text) { input.old_string = text; edit = false; } else if (before === file + count) return []; }
+    if (edit) { const text = value('old_string'); if (text) { old = text; edit = false; at = json.indexOf('"', json.indexOf('"old_string"') + 12) + JSON.stringify(text).length; } else if (before === file + count) return []; }
     else for (let k; (k = json.indexOf('<section', at)) >= 0; at = k + 8) count++;
-    if (before === file + count && !input.old_string) return [];
+    if (before === file + count && !(old && !told)) return [];
+    if (old) { input.old_string = old; told = true; }
     const step = doing(name, input);
     if (count) step.on.count = count;
     return [{ used: [file] }, step];
