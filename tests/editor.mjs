@@ -279,6 +279,13 @@ try {
   await dots.first().click();
   assert.equal(await ground(), own);
 
+  // a window that is almost 16:9 is filled in a talk: no thin dark line at the edge
+  await page.goto(`http://127.0.0.1:${port}/decks/dot.html#1`);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForFunction(() => window.fitStage && document.querySelector('.kit-bar'));
+  await page.evaluate(() => document.body.classList.contains('kit-edit') && document.querySelector('.kit-side [data-mode="present"]').click());
+  await page.waitForFunction(() => { const r = document.querySelector('.stage').getBoundingClientRect(); return r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight; });
+
   // a deck's own styles count in its thumbnails, and stay out of the editor's headings
   writeFileSync(join(copy, 'decks/rules.html'), copyOf.replace('</head>', '<style>.slide > .wrap { padding-top: 77px; } h2, h4, p, b, span, button, svg { position: absolute; top: 333px; } svg, path { stroke-width: 9; }</style></head>'));
   await page.goto(`http://127.0.0.1:${port}/decks/rules.html#2`);

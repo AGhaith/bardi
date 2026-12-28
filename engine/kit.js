@@ -367,7 +367,7 @@
     body.classList.toggle('kit-edit', m === 'edit');
     window.stageArea = m === 'edit'
       ? () => [SIDE, 12, Math.max(1, innerWidth - SIDE - 12), Math.max(1, innerHeight - STRIP - NOTES - 12)]
-      : () => [0, 0, innerWidth, innerHeight];
+      : null;
     window.fitStage?.();
     document.querySelectorAll('.kit-bar [data-mode], .kit-side [data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === m));
     if (m === 'present') { stopTyping(); select([]); field.blur(); }
