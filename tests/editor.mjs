@@ -216,6 +216,22 @@ try {
     assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
   }
 
+  // the file changes while the page is loading: the page must not keep the old slides, and never write them over the new ones
+  const lock = `http://127.0.0.1:${port}/decks/lock.html`;
+  let landed = false;
+  await page.route(lock, async route => {
+    if (route.request().resourceType() === 'fetch' && !landed) {
+      landed = true;
+      const old = await fetch(lock), words = await old.text();
+      await fetch(lock, { method: 'PUT', body: words.replace('And why', 'Newer. And why'), headers: { 'If-Match': old.headers.get('ETag'), Origin: new URL(lock).origin } });
+    }
+    await route.continue();
+  });
+  await page.goto(lock);
+  await page.waitForTimeout(1500);
+  assert.ok(landed && /Newer/.test(await page.locator('.slide.is-active').innerText()), 'the page shows the newer file');
+  await page.unroute(lock);
+
   // the picture for the menu shows the whole slide: nothing of this title reaches the right edge
   const spread = await page.evaluate(async () => {
     const f = Object.assign(document.createElement('iframe'), { src: '/decks/blocks.html?picture', width: 960, height: 540 });
