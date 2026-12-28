@@ -200,7 +200,9 @@
   addEventListener('pagereveal', e => {
     if (!e.viewTransition) return;
     document.documentElement.classList.add('returned');
-    pair(document.referrer);
+    let from = document.referrer; // in the app that is the app's own page, so the deck leaves its address (kit.js)
+    try { from = sessionStorage.getItem('bardi-left') || from; } catch {}
+    pair(from);
     e.viewTransition.finished.then(() => pair());
   });
 

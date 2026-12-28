@@ -125,11 +125,7 @@ const panel = $('panel');
 const show = (name, focus = true) => {
   showing = showing === name ? null : name;
   if (showing) for (const name of ['chat', 'backup', 'share', 'update']) $(name).hidden = showing !== name;
-  const before = deck.offsetWidth;
   document.body.classList.toggle('open', !!showing);
-  // the deck gets its new width at once; this lets the slide glide there from the size and place it had
-  const after = deck.offsetWidth, tall = deck.offsetHeight / 1080, size = wide => Math.min(wide / 1920, tall);
-  if (after && before !== after && at.path.startsWith('/decks/') && !calm.matches) deck.animate([{ transform: `translateX(${(before - after) / 2}px) scale(${size(before) / size(after)})` }, { transform: 'none' }], { duration: 320, easing: EASE });
   panel.inert = !showing;
   for (const tab of ['chat', 'backup', 'share', 'update']) $(`${tab}-tab`).setAttribute('aria-expanded', showing === tab);
   if (showing === 'chat') { if (focus) $('text').focus({ preventScroll: true }); ready().then(yes => yes && loadModels()); }
