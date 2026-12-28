@@ -100,7 +100,7 @@
     const now = snapshot();
     if (now === last) return;
     past.push(last);
-    if (past.length > 200) past.shift();
+    while (past.length > 200 || past.length > 1 && past.reduce((n, s) => n + s.length, 0) > 3e7) past.shift(); // a big deck keeps fewer steps
     future.length = 0;
     last = now;
     persist();
@@ -1158,7 +1158,7 @@
     const note = h.match(NOTE)?.[0].replace(' hidden=""', ' hidden');
     return note ? written.replace(/\s*<\/section>$/, end => `\n  ${note}${end}`) : written;
   };
-  const readSource = text => {
+  const slidesIn = text => {
     const at = [], tag = /<section\b|<\/section>/g;
     let depth = 0, start = 0;
     for (let m; (m = tag.exec(text));) {
@@ -1171,7 +1171,13 @@
       tpl.innerHTML = w;
       return tpl.content.firstElementChild && clean(tpl.content.firstElementChild).outerHTML;
     });
-    if (!at.length || html.join('\n') !== orig.replace(LOOK, '')) return; // slides built some other way: save the page itself
+    const look = /<html\b[^>]*\sdata-look="([\w-]*)"/.exec(text)?.[1];
+    return { at, written, html, snapshot: (look ? `<!--look:${look}-->` : '') + html.join('\n') };
+  };
+  const readSource = text => {
+    const { at, written, html, snapshot } = slidesIn(text);
+    if (!at.length || ![orig, saved].some(s => s?.replace(LOOK, '') === html.join('\n'))) return; // slides built some other way: save the page itself
+    inFile = snapshot;
     source = {
       slides: new Map(html.map((h, k) => [unnumbered(h), written[k]])),
       bare: new Map(html.map((h, k) => [unnumbered(noteless(h)), written[k].replace(/\s*<aside class="notes"[^>]*>[\s\S]*?<\/aside>/, '')])),
@@ -1338,10 +1344,9 @@
   const forgetDraft = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(BASE); } catch {} };
   // which version of the file a draft was made from. An older draft must not replace what somebody wrote since
   const BASE = `${KEY}:of`;
-  let known = null;
+  let known = null, inFile = null; // the slides in the file when this tab asked for its version
   const dateDraft = () => { try { localStorage.setItem(BASE, known || ''); } catch {} };
   // the version of the file this tab has open; the server refuses a save made from any other
-  // shortcut: read just after the page loads, so an edit in those few milliseconds is missed; send it with the page if that ever happens
   let opened = served ? fetch(location.pathname).then(async res => { readSource(await res.text()); return known = res.headers.get('ETag'); }).catch(() => null) : null;
   const put = async version => {
     if (conflict) return version;
@@ -1349,16 +1354,17 @@
     const sent = last, body = deckText();
     try {
       const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body, keepalive: leaving && body.length < 20000 });
-      if (res.status === 412) {
+      const now = res.status === 412 && await fetch(location.pathname).then(async r => slidesIn(await r.text()).snapshot === sent && r.headers.get('ETag')).catch(() => ''); // this very edit, saved while the page was loading
+      if (res.status === 412 && !now) {
         conflict = true;
         forgetDraft(); // or a reload would bring this tab's older copy back
         setSave('conflict');
         toast('This deck was changed outside this tab. Saving is off here.');
         return version;
       }
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      known = res.headers.get('ETag');
-      if (last === sent) forgetDraft(); else dateDraft(); // the file has it now
+      if (!res.ok && !now) throw new Error(`${res.status} ${res.statusText}`);
+      known = now || res.headers.get('ETag');
+      if (last === sent && !leaving) forgetDraft(); else dateDraft(); // the file has it now. The next page may have loaded before that, and needs the draft
       setSave('saved', `to ${fileName}`);
       return known;
     } catch (err) {
@@ -1422,6 +1428,7 @@
       let base = null;
       try { base = localStorage.getItem(BASE); } catch {}
       opened.then(version => {
+        if (last === inFile) return forgetDraft(); // saved after this page was loaded
         if (!base || !version || base === version) return write();
         load(orig, cur());
         last = orig;

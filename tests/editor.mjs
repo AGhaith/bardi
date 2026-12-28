@@ -156,8 +156,9 @@ try {
   const labels = await page.evaluate(() => [...document.querySelectorAll('.slide')].map(s => s.getAttribute('aria-label')));
   assert.ok(labels.every((l, k) => l.startsWith(`Slide ${k + 1}: `)), 'the slide numbers a screen reader says follow the order');
 
-  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?bars#10`);
+  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?bars#11`);
   await page.waitForTimeout(400); // the stage finds its size
+  assert.equal(await page.locator('.slide').count(), count + 2, 'the duplicate made just before leaving is kept');
   const chart = page.locator('.slide.is-active .bars').first(), style = (el, name) => el.evaluate((e, n) => e.style.getPropertyValue(n).trim(), name);
   await chart.locator('b').nth(2).dblclick();
   await page.keyboard.type('6,000 m');
@@ -200,6 +201,20 @@ try {
   await page.keyboard.press('F6');
   for (let i = 0; i < 40 && await chosen.count(); i++) await page.keyboard.press('Tab');
   assert.equal(await chosen.count(), 0, 'and Tab leaves the slide after the last one');
+
+  // typed, and loaded again before the save finished
+  for (const wait of [0, 60]) {
+    const word = `Quick${wait}`, first = page.locator('.slide.is-active h2').first();
+    await first.dblclick();
+    await page.keyboard.press('End');
+    await page.keyboard.type(word);
+    await page.waitForTimeout(wait);
+    await page.reload({ waitUntil: 'commit' });
+    await page.waitForTimeout(1600);
+    assert.match(await first.innerText(), new RegExp(word), 'the last edit is on the page');
+    assert.match(await (await fetch(page.url().split(/[?#]/)[0])).text(), new RegExp(word), 'and in the file');
+    assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
+  }
 
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
