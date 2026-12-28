@@ -93,13 +93,14 @@
     try { last === orig ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, last); } catch {}
     onPersist();
     extra?.send();
+    steps();
   };
   // call after any change to the slides
   const commit = () => {
     const now = snapshot();
     if (now === last) return;
     past.push(last);
-    if (past.length > 200) past.shift();
+    while (past.length > 200 || past.length > 1 && past.reduce((n, s) => n + s.length, 0) > 3e7) past.shift(); // a big deck keeps fewer steps
     future.length = 0;
     last = now;
     persist();
@@ -182,7 +183,7 @@
     <button data-act="full" title="Full screen (F)" aria-label="Full screen">${icon(I.present)}</button>`;
   const key = k => `<kbd>${keys(k)}</kbd>`;
   const side = document.createElement('aside');
-  side.className = 'kit-side';
+  side.className = parent !== window && !frameElement ? 'kit-side kit-in-app' : 'kit-side'; // the app's top bar has the way back and light or dark
   side.innerHTML = `
     <a class="kit-back" href="../index.html">${icon(I.grid)}Decks</a>
     <div class="kit-seg">
@@ -193,6 +194,7 @@
     <button class="kit-row" data-act="presenter" title="A second window with your notes, the next slide and a timer">${icon(I.screens)}<span>Presenter view</span>${key('S')}</button>
     <button class="kit-row" data-act="play">${icon(I.play)}<span>Play animations</span>${key('A')}</button>
     <button class="kit-row" data-act="theme">${icon(I.theme)}<span>Light or dark</span>${key('D')}</button>
+    <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
     <h4>Look</h4>
     <div class="kit-looks" role="group" aria-label="Look">${LOOKS.map(l => `<button data-look-name="${l}" aria-pressed="false" title="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}" aria-label="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}"></button>`).join('')}</div>
     <h4>History</h4>
@@ -212,9 +214,10 @@
     </div>
     <button class="kit-row" data-act="dup" disabled>${icon(I.copy)}<span>Duplicate</span>${key('Ctrl D')}</button>
     <button class="kit-row" data-act="delete" disabled>${icon(I.trash)}<span>Delete</span>${key('Del')}</button>
-    <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
     <div class="kit-status" role="status" aria-live="polite"></div>
     <button class="kit-save" data-act="save">${icon(I.save)}<span>Save to file</span> ${key('Ctrl S')}</button>`;
+  const steps = () => [['undo', past], ['redo', future]].forEach(([act, list]) => side.querySelector(`[data-act="${act}"]`).setAttribute('aria-disabled', !list.length));
+  steps();
   const drawLooks = () => side.querySelectorAll('[data-look-name]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lookName === (document.documentElement.dataset.look || '')));
   drawLooks();
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
@@ -1155,7 +1158,7 @@
     const note = h.match(NOTE)?.[0].replace(' hidden=""', ' hidden');
     return note ? written.replace(/\s*<\/section>$/, end => `\n  ${note}${end}`) : written;
   };
-  const readSource = text => {
+  const slidesIn = text => {
     const at = [], tag = /<section\b|<\/section>/g;
     let depth = 0, start = 0;
     for (let m; (m = tag.exec(text));) {
@@ -1168,7 +1171,13 @@
       tpl.innerHTML = w;
       return tpl.content.firstElementChild && clean(tpl.content.firstElementChild).outerHTML;
     });
-    if (!at.length || html.join('\n') !== orig.replace(LOOK, '')) return; // slides built some other way: save the page itself
+    const look = /<html\b[^>]*\sdata-look="([\w-]*)"/.exec(text)?.[1];
+    return { at, written, html, snapshot: (look ? `<!--look:${look}-->` : '') + html.join('\n') };
+  };
+  const readSource = text => {
+    const { at, written, html, snapshot } = slidesIn(text);
+    if (!at.length || ![orig, saved].some(s => s?.replace(LOOK, '') === html.join('\n'))) return; // slides built some other way: save the page itself
+    inFile = snapshot;
     source = {
       slides: new Map(html.map((h, k) => [unnumbered(h), written[k]])),
       bare: new Map(html.map((h, k) => [unnumbered(noteless(h)), written[k].replace(/\s*<aside class="notes"[^>]*>[\s\S]*?<\/aside>/, '')])),
@@ -1335,10 +1344,9 @@
   const forgetDraft = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(BASE); } catch {} };
   // which version of the file a draft was made from. An older draft must not replace what somebody wrote since
   const BASE = `${KEY}:of`;
-  let known = null;
+  let known = null, inFile = null; // the slides in the file when this tab asked for its version
   const dateDraft = () => { try { localStorage.setItem(BASE, known || ''); } catch {} };
   // the version of the file this tab has open; the server refuses a save made from any other
-  // shortcut: read just after the page loads, so an edit in those few milliseconds is missed; send it with the page if that ever happens
   let opened = served ? fetch(location.pathname).then(async res => { readSource(await res.text()); return known = res.headers.get('ETag'); }).catch(() => null) : null;
   const put = async version => {
     if (conflict) return version;
@@ -1346,16 +1354,17 @@
     const sent = last, body = deckText();
     try {
       const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body, keepalive: leaving && body.length < 20000 });
-      if (res.status === 412) {
+      const now = res.status === 412 && await fetch(location.pathname).then(async r => slidesIn(await r.text()).snapshot === sent && r.headers.get('ETag')).catch(() => ''); // this very edit, saved while the page was loading
+      if (res.status === 412 && !now) {
         conflict = true;
         forgetDraft(); // or a reload would bring this tab's older copy back
         setSave('conflict');
         toast('This deck was changed outside this tab. Saving is off here.');
         return version;
       }
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      known = res.headers.get('ETag');
-      if (last === sent) forgetDraft(); else dateDraft(); // the file has it now
+      if (!res.ok && !now) throw new Error(`${res.status} ${res.statusText}`);
+      known = now || res.headers.get('ETag');
+      if (last === sent && !leaving) forgetDraft(); else dateDraft(); // the file has it now. The next page may have loaded before that, and needs the draft
       setSave('saved', `to ${fileName}`);
       return known;
     } catch (err) {
@@ -1419,6 +1428,7 @@
       let base = null;
       try { base = localStorage.getItem(BASE); } catch {}
       opened.then(version => {
+        if (last === inFile) return forgetDraft(); // saved after this page was loaded
         if (!base || !version || base === version) return write();
         load(orig, cur());
         last = orig;
