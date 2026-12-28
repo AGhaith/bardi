@@ -6,6 +6,16 @@
 - **Show my decks again.** If a mistake in the list hides your decks, one click brings them back.
 - **Arabic and other scripts** work in decks, the menu, the chat and the store, from right to left where needed.
 
+### Decks from the chat
+
+- **Much better looking.** The assistant now plans a deck like a director: its own colours, drawings that fill the slide, and no two slides alike.
+- **It looks at its work.** Bardi shows it pictures of the slides, and it repairs what is weak.
+- **It asks.** Questions come as cards you answer with a click or your own words. Type `/grill-me` to be asked everything first.
+- **Attach files.** Drop pictures, videos, PDF, Word and PowerPoint files on the chat, or give it the path of a folder.
+- **Water runs over the slides being changed**, and the thinking bar takes the colours of your deck.
+- **Keep typing while it works.** Messages wait in a queue, and `/btw` answers a question on the side.
+- Every deck has its own chats, and opening a deck opens its chat.
+
 ### Editing and presenting
 
 - **New slide.** Press `N` or use the button in the sidebar.
@@ -15,6 +25,7 @@
 - **No mouse needed.** `Tab` selects, `Enter` types, `F6` goes to the sidebar.
 - **Copy, cut and paste** text between slides and decks.
 - **Videos and sounds** play when their slide opens and stop when it closes. They travel in shared links, `.bardi` files and the store. The backup does not hold them yet.
+- "Made with Bardi" shows on the last slide.
 - **Black screen** with `B` while you present, also from a remote.
 - **Undo a pen stroke** with Ctrl or Cmd and Z.
 - Words are saved while you type, and a click no longer moves things.
@@ -24,10 +35,12 @@
 - It knows what you selected on the slide, so you can say "make this bigger".
 - **Undo changes** no longer touches decks you made or renamed since, and works for an answer you stopped.
 - It says why it waits, and what to do when something fails.
+- A changed slide appears without a black flash.
 - Bardi starts with the assistant you have installed. If you have none, it shows you where to get one.
 
 ### Fixed
 
+- By @ahmeddshaban: a half-typed year in the date field, sharing a deck with an emoji at the end of a long title, and on Windows a second start and saving a deck that another program has open.
 - The code for a shared deck is easier to scan. Click it to show it large.
 - A swipe turns every slide on a phone. For a deck you shared before, press "Update shared deck" once.
 - Some pictures were missing from `.bardi` files and store decks. If you sent one with 1.0.1, save or send it again.
