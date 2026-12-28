@@ -210,11 +210,40 @@ try {
     await page.keyboard.type(word);
     await page.waitForTimeout(wait);
     await page.reload({ waitUntil: 'commit' });
+    await page.locator('.slide.is-active h2', { hasText: word }).waitFor(); // the last edit is on the page
     await page.waitForTimeout(1600);
-    assert.match(await first.innerText(), new RegExp(word), 'the last edit is on the page');
     assert.match(await (await fetch(page.url().split(/[?#]/)[0])).text(), new RegExp(word), 'and in the file');
     assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
   }
+
+  // the file changes while the page is loading: the page must not keep the old slides, and never write them over the new ones
+  const lock = `http://127.0.0.1:${port}/decks/lock.html`;
+  let landed = false;
+  await page.route(lock, async route => {
+    if (route.request().resourceType() === 'fetch' && !landed) {
+      landed = true;
+      const old = await fetch(lock), words = await old.text();
+      await fetch(lock, { method: 'PUT', body: words.replace('And why', 'Newer. And why'), headers: { 'If-Match': old.headers.get('ETag'), Origin: new URL(lock).origin } });
+    }
+    await route.continue();
+  });
+  await page.goto(lock);
+  await page.locator('.slide.is-active', { hasText: 'Newer' }).waitFor(); // the page shows the newer file
+  assert.ok(landed);
+  await page.unroute(lock);
+
+  // the picture for the menu shows the whole slide: nothing of this title reaches the right edge
+  const spread = await page.evaluate(async () => {
+    const f = Object.assign(document.createElement('iframe'), { src: '/decks/blocks.html?picture', width: 960, height: 540 });
+    document.body.append(f);
+    await new Promise(r => { f.onload = r; });
+    const { picture } = await import('/engine/picture.js'), img = await createImageBitmap(await picture(f)), g = new OffscreenCanvas(960, 540).getContext('2d');
+    g.drawImage(img, 0, 0);
+    f.remove();
+    const at = x => { const d = g.getImageData(x, 100, 1, 200).data, v = [...d].filter((_, k) => k % 4 === 0); return Math.max(...v) - Math.min(...v); };
+    return [Math.max(at(100), at(120), at(140)), Math.max(at(860), at(900), at(940))];
+  });
+  assert.ok(spread[0] > 120 && spread[1] < 60, `the picture is cropped: ${spread}. The file: ${(await (await fetch(`http://127.0.0.1:${port}/decks/blocks.html`)).text()).slice(0, 200)}`);
 
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');

@@ -1347,7 +1347,17 @@
   let known = null, inFile = null; // the slides in the file when this tab asked for its version
   const dateDraft = () => { try { localStorage.setItem(BASE, known || ''); } catch {} };
   // the version of the file this tab has open; the server refuses a save made from any other
-  let opened = served ? fetch(location.pathname).then(async res => { readSource(await res.text()); return known = res.headers.get('ETag'); }).catch(() => null) : null;
+  let opened = served ? fetch(location.pathname).then(async res => {
+    readSource(await res.text());
+    known = res.headers.get('ETag');
+    // these slides are not the file's: a save landed while the page was loading. Load it again, once for each version, as a deck may also build its slides itself
+    if (!source && sessionStorage.getItem('bardi-again') !== location.pathname + known) {
+      sessionStorage.setItem('bardi-again', location.pathname + known);
+      location.reload();
+      await new Promise(() => {}); // nothing is saved from here
+    }
+    return known;
+  }).catch(() => null) : null;
   const put = async version => {
     if (conflict) return version;
     setSave('saving');
