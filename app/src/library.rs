@@ -174,6 +174,7 @@ fn named(words: &str, home: &Path) -> Option<(String, PathBuf)> {
     let mut end = words.len();
     loop {
         let path = words[..end].trim_end();
+        let path = if cfg!(windows) { path.trim_end_matches('.') } else { path }; // Windows ignores a dot at the end of a name
         for path in [path, path.trim_end_matches(['.', ',', ';', ':', '!', '?', ')'])] {
             for plain in [path.to_string(), path.replace("\\ ", " ")] { // a terminal writes a space as `\ `
                 let full = match plain.strip_prefix('~') { Some(rest) => home.join(rest.trim_start_matches(['/', '\\'])), None => PathBuf::from(&plain) };
