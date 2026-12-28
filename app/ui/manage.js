@@ -39,7 +39,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
     box.setAttribute('aria-labelledby', 'asking-title');
     box.oncancel = e => { if (busy) e.preventDefault(); };
     box.onpointerdown = e => { if (e.target !== box || busy) return; const b = box.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) box.close(); };
-    box.onclose = () => { box.remove(); frame.focus(); };
+    box.onclose = () => { box.remove(); frame().focus(); };
     document.body.append(box);
     box.showModal();
     if (input) input.select(); else (danger ? no : ok).focus();
@@ -51,7 +51,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
       const path = freeName(title, await taken());
       await write(path, bytes(starter(title, look, alone)));
       await list(now => putFirst(now, { path, title, slides: alone ? 1 : STARTER_SLIDES, date: today() }));
-      const there = new Promise(done => { frame.addEventListener('load', done, { once: true }); setTimeout(done, 4000); });
+      const there = new Promise(done => { frame().addEventListener('load', done, { once: true }); setTimeout(done, 4000); });
       openDeck(path);
       return { there };
     },
@@ -135,7 +135,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
     old.inert = true;
     old.classList.add('away');
     setTimeout(() => old.remove(), 180);
-    if (back) frame.focus();
+    if (back) frame().focus();
   };
   function open(deck, x, y) {
     shut();
@@ -149,13 +149,13 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
       if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); shut(true); }
     };
     document.body.append(menu);
-    const at = frame.getBoundingClientRect(), number = v => Number.isFinite(v) ? v : 0;
+    const at = frame().getBoundingClientRect(), number = v => Number.isFinite(v) ? v : 0;
     menu.style.left = Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, at.left + number(x) - menu.offsetWidth)) + 'px';
     menu.style.top = Math.max(8, Math.min(innerHeight - menu.offsetHeight - 8, at.top + number(y) + 6)) + 'px';
     menu.firstChild.focus();
   }
   addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) shut(); });
-  addEventListener('blur', () => { if (menu && document.activeElement === frame) shut(); }); // a click in the decks
+  addEventListener('blur', () => { if (menu && document.activeElement === frame()) shut(); }); // a click in the decks
 
   return {
     /** A message from the page with the decks. It can open a window or have a broken list repaired; what it says is checked against the list. */

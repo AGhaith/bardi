@@ -204,6 +204,9 @@
     e.viewTransition.finished.then(() => pair());
   });
 
+  // the app loaded this page again behind itself (theme.js): stay at the same place
+  try { const y = +sessionStorage.getItem('bardi-scroll'); sessionStorage.removeItem('bardi-scroll'); if (y) scrollTo(0, y); } catch {}
+
   // A card shows two small pictures of the deck, dark and light. A deck without them (new, or changed since) runs live in
   // its card, only near the screen, until its pictures are taken.
   const pictures = import('./engine/picture.js').then(m => 'caches' in window ? m : null).catch(() => null);

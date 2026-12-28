@@ -20,7 +20,8 @@ const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.c
 document.documentElement.classList.toggle('mac', navigator.platform.startsWith('Mac'));
 
 // ---------- the deck on screen ----------
-const deck = $('deck'), home = await invoke('server_url'), origin = new URL(home).origin;
+let deck = $('deck'), coming = null; // `coming`: the same page, loading behind it
+const home = await invoke('server_url'), origin = new URL(home).origin;
 const say = word => deck.contentWindow.postMessage(word, origin);
 let at = { path: '/', slide: 1, picked: [] }, title = 'Bardi', showing = null; // the open panel
 let store = null, file = null; // two pages that can lie over the deck
@@ -48,6 +49,8 @@ addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow) return;
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
   if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; return about(); }
+  if (e.data?.again) return say('reload');
+  if (e.data?.renew) return renew();
   if (e.data?.accents) { accents = e.data.accents; return tint(); }
   if (typeof e.data?.bardi !== 'string') return;
   requestAnimationFrame(() => stir(true)); // a deck that was loaded again shows its water again
@@ -69,9 +72,33 @@ addEventListener('message', e => {
 let lost = false; // the chats could not be read: then their files must stay
 let kept = await readChats().catch(() => { lost = true; return []; }); // before the deck loads: from then on nothing below may wait
 await listAll(invoke).catch(() => {}); // the menu itself says when the list cannot be read
+// goes to another page
+const visit = url => { coming?.remove(); coming = null; deck.src = url; };
+// shows the new version of the page on screen: it loads behind this one, which leaves when the new one is drawn
+const renew = () => {
+  coming?.remove();
+  const next = coming = make('iframe', { title: deck.title, allow: deck.allow, className: 'deck', hidden: deck.hidden }), path = at.path;
+  next.src = home + path.slice(1) + (at.slide > 1 ? `#${at.slide}` : '');
+  next.addEventListener('load', () => {
+    if (coming !== next) return;
+    coming = null;
+    if (at.path !== path) return next.remove(); // the person went somewhere else
+    const old = deck, focused = document.activeElement === old;
+    old.removeAttribute('id');
+    old.classList.add('was');
+    next.id = 'deck';
+    next.hidden = old.hidden;
+    deck = next;
+    deck.addEventListener('load', rest);
+    if (focused) deck.focus({ preventScroll: true });
+    say('where');
+    setTimeout(() => { old.classList.add('gone'); setTimeout(() => old.remove(), 260); }, 450); // the water needs a moment to be there too
+  }, { once: true });
+  deck.before(next);
+};
 deck.src = home;
 const shown = new Promise(done => deck.addEventListener('load', () => done(invoke('show_window')), { once: true }));
-$('home').onclick = () => { shop(false); deck.src = home; deck.focus(); };
+$('home').onclick = () => { shop(false); visit(home); deck.focus(); };
 // the page hears its keys (/ to search, D for light or dark) without a click first
 const rest = () => { if (document.activeElement === document.body) deck.focus({ preventScroll: true }); };
 deck.addEventListener('load', rest);
@@ -81,7 +108,7 @@ const drawSound = () => $('sound').setAttribute('aria-pressed', !muted());
 $('sound').onclick = () => { mute(!muted()); drawSound(); play('change', 2); };
 drawSound();
 let along = ''; // a deck that is opened by the chat on screen, which then stays
-const openDeck = (path, mine = false) => { shop(false); if (at.path !== '/' + path) along = mine ? '/' + path : ''; deck.src = home + path; };
+const openDeck = (path, mine = false) => { shop(false); if (at.path !== '/' + path) along = mine ? '/' + path : ''; visit(home + path); };
 const shop = open => {
   if (open === !!store?.open && !file?.open) return;
   if (file?.open) file.close();
@@ -207,7 +234,7 @@ const undoRow = turn => {
       play(turn.undone ? 'stop' : 'change', 3);
       remember();
       fill();
-      if (turn.files.includes(at.path.slice(1)) && !(await stamps()).has(at.path.slice(1))) deck.src = home; // the open deck is gone
+      if (turn.files.includes(at.path.slice(1)) && !(await stamps()).has(at.path.slice(1))) visit(home); // the open deck is gone
       else if (at.path === '/' || turn.files.includes(at.path.slice(1))) say('reload');
     } catch (why) { row.replaceChildren(make('span', { className: 'error', textContent: String(why) })); }
   } }));
@@ -830,7 +857,7 @@ const online = [ // where a deck can still be after it is deleted here
   { stays: 'its share link keeps working', has: path => share.linked(path), end: path => share.unshare(path) },
   { stays: 'it stays in the deck store', has: path => store.offered(path), end: path => store.withdraw(path) },
 ];
-const manage = startManage({ make, invoke, play, openDeck, frame: deck, online, refresh: () => say('reload'), newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => suggest(words, words.length, words.length) });
+const manage = startManage({ make, invoke, play, openDeck, frame: () => deck, online, refresh: () => say('reload'), newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => suggest(words, words.length, words.length) });
 store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, own: () => $('home').click(),
   reference: path => {
     openDeck(path);

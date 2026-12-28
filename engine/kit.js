@@ -1431,6 +1431,7 @@
     // leaving right after an edit: do not wait for the timer
     addEventListener('pagehide', () => { leaving = true; stopTyping(); commit(); if (saveTimer) write(); });
     addEventListener('pageshow', () => { leaving = false; });
+    window.settle = () => { stopTyping(); commit(); return saveTimer ? write() : opened; }; // before the app loads this deck again (theme.js)
   } else {
     setSave('local');
     handles('readonly', st => st.get(location.pathname))
