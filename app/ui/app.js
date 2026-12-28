@@ -387,7 +387,7 @@ const works = ({ file, slide = 0, mode }) => {
   if (mode === 'change') sea.edit = slide; // 0 if the assistant does not say which
   if (mode === 'saved') { sea.edit = slide || sea.edit; sea.fresh = true; } else stir();
 };
-const took = JSON.parse(localStorage.getItem('took') || '{}'); // seconds the last answers took, for each assistant and kind of work
+localStorage.removeItem('took'); // earlier versions guessed the time left from it
 
 // ---------- one message ----------
 const idle = () => at.path === '/' && !store?.open && !file?.open; // the page with all decks
@@ -411,9 +411,8 @@ async function ask(message, given = [], aside = '') {
   add(you({ text: message, given }));
   log.scrollTop = log.scrollHeight;
   const el = answer(turn), body = el.querySelector('.body'), open = at.path.startsWith('/decks/') ? at.path.slice(1) : '', source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path })));
-  const pace = `${agent} ${open ? 'change' : 'new'}`, start = Date.now();
   sea = { edit: 0 };
-  const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, took: took[pace], tell: works });
+  const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, asked: message, tell: works });
   el.append(wait.el);
   add(own.live = el);
   const answered = new Map(), named = new Set(), olds = new Map(); // olds: decks as they were when the assistant last saw them
@@ -440,7 +439,7 @@ async function ask(message, given = [], aside = '') {
   const hear = line => {
     for (const e of read(line)) {
       if (e.session) session = e.session;
-      if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); wait.say('Writing'); if (!queued) { queued = true; requestAnimationFrame(paint); } }
+      if (e.text) { parts.set(e.key, e.full ? e.text : (parts.get(e.key) || '') + e.text); wait.say('Writing'); wait.heard([...parts.values()].join('\n')); if (!queued) { queued = true; requestAnimationFrame(paint); } }
       if (e.doing) e.on ? wait.step(e.on, e.doing) : wait.say(e.doing);
       if (e.used?.length) { e.used.forEach(f => { named.add(f); recall(f); }); compare(); }
       if (e.failed) turn.failed = e.failed;
@@ -513,7 +512,6 @@ async function ask(message, given = [], aside = '') {
   paint();
   wait.end();
   sea = null;
-  if (turn.files.length && !stopped && !turn.failed) { took[pace] = [...took[pace] || [], Math.round((Date.now() - start) / 1000)].slice(-12); localStorage.setItem('took', JSON.stringify(took)); }
   if (glances) { glances = ''; if (!lost) tidy(); } // the pictures were only for the assistant
   if (cut) { turn.stopped = true; delete turn.failed; }
   else if (!turn.text && !turn.failed) turn.failed = `${name} stopped without an answer.`;

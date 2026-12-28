@@ -1,6 +1,6 @@
 // What a person sees while the assistant works: what it does, how long it has been at it, and about how much is left, on water that rises to the
-// right. The deck itself shows where it works (engine/water.js); `tell` says so. Everything comes from the assistant's steps, the deck's file and
-// how long earlier answers took on this computer. Where none of them knows, nothing is claimed.
+// right. The deck itself shows where it works (engine/water.js); `tell` says so. Everything comes from the assistant's steps and the deck's file.
+// Time left is only shown while a deck of a known number of slides is written: how long a change takes cannot be told in advance.
 const plain = s => s.replace(/<[^>]*>/g, ' ').replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, n) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' })[n]).replace(/\s+/g, ' ').trim();
 /** The slides in a deck's file: { title, lines, picture, source, line }. `line` is where it starts. */
 export const slidesOf = html => [...html.matchAll(/<section\b([^>]*\bclass="[^"]*\bslide\b[^>]*)>([\s\S]*?)<\/section>/g)].map(m => {
@@ -21,12 +21,18 @@ export const writingAt = (html, { text, count } = {}) => {
 /** The slides that are new or not as they were. One that only moved is neither. */
 export const changed = (old, now) => { const was = new Set(old.map(s => s.source)); return now.flatMap((s, k) => was.has(s.source) ? [] : [k]); };
 
-/** About how many seconds are left, from how long earlier answers took: the middle one of those that took longer than this one has. null if there is nothing to go by, 0 if this one takes the longest. */
-export const left = (took, sofar) => { if (!took?.length) return null; const longer = took.filter(s => s > sofar).sort((a, b) => a - b); return longer.length ? longer[longer.length >> 1] - sofar : 0; };
-/** How far the bar is after `s` seconds with `more` to go. With nothing to go by it slows down as it fills; it is never full before the answer is there. */
-export const filled = (s, more) => more === null ? .9 * (1 - Math.exp(-s / 70)) : Math.min(.96, s / (s + more));
+/** How many slides a new deck will have, if someone said so ("12 slides", "a 12-slide deck"). The last one said counts; 0 if nobody did. */
+export const planned = words => { const n = Number([...words.matchAll(/\b(\d{1,2})[ -]slides?\b/gi)].at(-1)?.[1] || 0); return n > 1 ? n : 0; };
+/** Seconds until a deck of `total` slides is written, from the pace of the slides so far: `begun` is [[slide, second it was begun]]. null until three show a pace, or once the last one is begun. */
+export const left = (begun, total, now) => {
+  const [n, at] = begun.at(-1) || [0, 0], [n0, at0] = begun[0] || [0, 0];
+  if (begun.length < 3 || n >= total) return null;
+  return Math.max(1, (at - at0) / (n - n0) * (total - n + 1) - (now - at));
+};
+/** How far the bar is after `s` seconds: by the slides written if their number is known. Otherwise it only slows down as it fills. It is never full before the answer is there. */
+export const filled = (s, done = 0) => done ? Math.min(.94, done) : .9 * (1 - Math.exp(-s / 70));
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-export const about = s => s === null ? '' : !s ? 'Longer than usual' : s < 15 ? 'A few seconds left' : s < 85 ? `About ${Math.round(s / 10) * 10} s left` : `About ${Math.round(s / 60)} min left`;
+export const about = s => s === null ? '' : s < 15 ? 'A few seconds left to write' : s < 55 ? 'Under a minute left to write' : `About ${Math.round(s / 60)} min left to write`;
 
 const wave = (size, turn) => { // a sheet of water whose right edge is a wave; twice as high as its box, so it can roll by half of itself
   let d = 'M0 0';
@@ -34,15 +40,15 @@ const wave = (size, turn) => { // a sheet of water whose right edge is a wave; t
   return `<svg viewBox="0 0 400 160" preserveAspectRatio="none"><path d="${d} L0 160 Z"/></svg>`;
 };
 
-/** `load(path)` gives a deck's file, `name(path)` its title, `path` is the deck that is open, `took` how many seconds earlier answers took. `tell({ file, slide, mode })` hears where the work is. Gives { el, step, saved, say, end }. */
-export function waiting({ make, load, name, path = '', took = [], tell = () => {} }) {
+/** `load(path)` gives a deck's file, `name(path)` its title, `path` is the deck that is open, `asked` the person's message. `tell({ file, slide, mode })` hears where the work is. Gives { el, step, saved, say, heard, end }. */
+export function waiting({ make, load, name, path = '', asked = '', tell = () => {} }) {
   const sea = make('div', { className: 'sea' }), now = make('p', { className: 'doing' }), past = make('span'), time = make('span', { textContent: '0:00' }), rest = make('span');
   sea.innerHTML = `<div>${wave(7, 0)}${wave(5, 2)}</div>`;
   time.setAttribute('role', 'timer'); // not read out every second
   rest.setAttribute('aria-live', 'off');
   const el = make('div', { className: 'busy-w' }, sea, make('div', {}, now, time), make('div', { className: 'past' }, past, rest));
   const start = Date.now();
-  let html = '', slides = [], open = '', over = false, queue = Promise.resolve(), full = 0;
+  let html = '', slides = [], open = '', over = false, queue = Promise.resolve(), full = 0, total = planned(asked), begun = [], making = false, writes = false;
   const swap = (node, text) => {
     if (node.dataset.now === text) return;
     node.dataset.now = text;
@@ -53,13 +59,13 @@ export function waiting({ make, load, name, path = '', took = [], tell = () => {
     node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
   };
   const tick = () => {
-    const s = (Date.now() - start) / 1000, more = left(took, s);
+    const s = (Date.now() - start) / 1000, more = making && writes ? left(begun, total, s) : null, n = begun.at(-1)?.[0] || 0;
     time.textContent = clock(s);
     rest.textContent = about(more);
-    sea.style.setProperty('--p', full = Math.max(full, filled(s, more))); // never back
+    sea.style.setProperty('--p', full = Math.max(full, filled(s, making && total && n ? (n - (writes ? .5 : 0)) / total : 0))); // never back
   };
   const later = act => { queue = queue.then(() => over || act()).catch(() => {}); return queue; }; // one after another: a step may need the file of the step before
-  const show = async file => { slides = slidesOf(html = file ? await load(file).catch(() => '') : ''); open = file; };
+  const show = async file => { if (file !== open) begun = []; slides = slidesOf(html = file ? await load(file).catch(() => '') : ''); open = file; };
   const called = file => `“${name(file)}”`, count = n => `${n} ${n === 1 ? 'slide' : 'slides'}`;
   swap(now, 'Thinking');
   tick();
@@ -69,16 +75,24 @@ export function waiting({ make, load, name, path = '', took = [], tell = () => {
     el,
     /** A step of the assistant: { kind: 'read' | 'change' | 'think' | 'other', file, text, line, count } and words to fall back on. */
     step: ({ kind, file, ...where }, words) => later(async () => {
+      writes = false;
       if (kind === 'think') { tell({ file: open, mode: 'think' }); return swap(now, 'Thinking'); }
       if (!file || kind === 'other') return swap(now, words);
       if (file !== open) await show(file);
       const k = slideAt(slides, where), writing = writingAt(html, where);
+      if (kind === 'change' && !begun.length) making = slides.length < 2; // a new deck, or one with only its first slide
+      if (kind === 'change' && writing) {
+        writes = true;
+        if (writing > (begun.at(-1)?.[0] || 0)) begun.push([writing, (Date.now() - start) / 1000]);
+        if (writing > total) total = 0; // it became longer than was said
+      }
       tell({ file, slide: writing || k + 1, mode: kind }); // Antigravity does not say which slide it changes: then it is 0
-      if (kind === 'change') swap(now, writing ? `Writing slide ${writing}` : !slides.length ? 'Writing the new deck' : k >= 0 ? `Changing slide ${k + 1}` : `Changing ${called(file)}`);
+      if (kind === 'change') swap(now, writing ? `Writing slide ${writing}${making && total ? ` of ${total}` : ''}` : !slides.length ? 'Writing the new deck' : k >= 0 ? `Changing slide ${k + 1}` : `Changing ${called(file)}`);
       else swap(now, k > 0 ? `Reading ${called(file)} from slide ${k + 1}` : `Reading ${called(file)}`);
     }),
     /** A deck's file was changed. */
     saved: file => later(async () => {
+      writes = false;
       const old = file === open ? slides : [];
       await show(file);
       const news = changed(old, slides);
@@ -88,6 +102,8 @@ export function waiting({ make, load, name, path = '', took = [], tell = () => {
       drop.onanimationend = () => drop.remove();
       swap(past, !old.length ? `The deck has ${count(slides.length)} now` : !news.length ? `${called(file)} saved` : news.length > 3 ? `${count(news.length)} saved` : `${news.length > 1 ? 'Slides' : 'Slide'} ${news.map(k => k + 1).join(', ').replace(/, (\d+)$/, ' and $1')} saved`);
     }),
+    /** What the assistant has written to the person so far: it may say how many slides it plans. */
+    heard: words => later(() => { if (!begun.length) total = planned(words) || total; }),
     say: words => later(() => { tell({ file: open, mode: 'say' }); swap(now, words); }),
     end() {
       over = true;
