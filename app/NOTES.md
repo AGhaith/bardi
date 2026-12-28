@@ -2,6 +2,7 @@
 
 - **Nothing gets lost while a deck loads.** A change you make in that moment is kept, also when the assistant saves the same deck. If both of you changed the same slide, the assistant's version stays and Bardi says so.
 - **The model menu** stays inside a small window, and a soft shade shows when there are more models.
+- **The update button** is above the release notes, so you no longer scroll to find it.
 - A very long word breaks on the cover of a new deck instead of running off it.
 - The cover of a new Arabic or Hebrew deck starts at the same distance from the edge as its other slides.
 - Words no longer stay highlighted after you stop typing with Escape.
