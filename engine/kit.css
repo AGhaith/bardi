@@ -314,6 +314,8 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-status svg { width: 15px; height: 15px; margin-top: 1px; flex: none; }
 .kit-status b { display: block; font-weight: 500; color: var(--kit-fg); }
 .kit-status small { display: block; font-size: .72rem; }
+.kit-status span { min-width: 0; }
+.kit-status[data-state="saved"] small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* a long file name; other messages wrap */
 .kit-status[data-state="saved"] svg { color: var(--kit-accent); }
 .kit-status[data-state="saving"] svg { color: var(--kit-accent); animation: kitSpin .8s linear infinite; }
 .kit-status[data-state="paused"] svg, .kit-status[data-state="local"] svg { color: var(--kit-warn); }
@@ -338,6 +340,9 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 }
 @media (max-height: 710px) {
   .kit-side:not(.kit-in-app) h4 { height: 0; margin: 4px 0 0; overflow: hidden; }
+}
+@media (max-height: 625px) {
+  .kit-side:not(.kit-in-app) .kit-status[data-state="saved"] small { display: none; }
 }
 
 /* phones: people come to watch, so only what helps there, in finger size */
