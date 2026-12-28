@@ -35,7 +35,7 @@
   // a saved snapshot is tied to the deck version; bump deck-version when a deck's source changes
   const KEY = `deck-doc:${location.pathname}:v${version}`;
   const body = document.body;
-  const slidesNow = () => [...document.querySelectorAll('.slide')];
+  const slidesNow = () => [...document.querySelectorAll('.slide:not(.kit-thumb-slide)')];
   const cur = () => slidesNow().findIndex(s => s.classList.contains('is-active'));
   const go = n => window.show?.(n);
   let extra = null; // present.js, once loaded
@@ -823,8 +823,7 @@
     Object.assign(stage.style, { width: '1920px', height: '1080px', background: 'var(--bg)' });
     const cs = getComputedStyle(s);
     const c = clean(s.cloneNode(true));
-    c.classList.remove('slide');
-    c.classList.add('is-active', 'kit-thumb-slide');
+    c.classList.add('is-active', 'kit-thumb-slide'); // still .slide: a deck may style its parts as .slide > h2
     c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
     c.querySelectorAll('[autoplay]').forEach(n => n.removeAttribute('autoplay'));
     Object.assign(c.style, { display: cs.display, alignContent: cs.alignContent, padding: cs.padding });

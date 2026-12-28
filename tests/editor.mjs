@@ -34,8 +34,8 @@ try {
   await page.goto(deck + '#5');
   await page.locator('.kit-strip .kit-tile').first().waitFor();
 
-  const slide = () => page.evaluate(() => [...document.querySelectorAll('.slide')].findIndex(s => s.classList.contains('is-active')) + 1);
-  const title = page.locator('.slide.is-active :is(h1, h2)[data-kit]').first();
+  const slide = () => page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].findIndex(s => s.classList.contains('is-active')) + 1);
+  const title = page.locator('.stage > .slide.is-active :is(h1, h2)[data-kit]').first();
   const moved = () => title.evaluate(el => el.style.translate);
   const box = await title.boundingBox(), x = box.x + 30, y = box.y + box.height / 2;
   const drag = async (dx, dy) => {
@@ -85,7 +85,7 @@ try {
   await page.keyboard.press('Escape');
   assert.ok(await saved(' again and on</h'));
 
-  const key = process.platform === 'darwin' ? 'Meta' : 'Control', boxes = page.locator('.slide.is-active .kit-text');
+  const key = process.platform === 'darwin' ? 'Meta' : 'Control', boxes = page.locator('.stage > .slide.is-active .kit-text');
   await title.click();
   await page.keyboard.press(key + '+c');
   await page.keyboard.press('Escape');
@@ -144,22 +144,22 @@ try {
 
   await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?n#11`);
   await page.locator('.kit-strip .kit-tile').first().waitFor();
-  const count = await page.locator('.slide').count();
+  const count = await page.locator('.stage > .slide').count();
   await page.keyboard.press('End');
   await page.keyboard.press('n');
   await page.keyboard.type('Next year');
-  assert.equal(await page.locator('.slide').count(), count + 1, 'N adds one slide, and is a letter while typing');
-  assert.equal(await page.locator('.slide').last().locator('h2').innerText(), 'Next year', 'typing replaces its heading');
+  assert.equal(await page.locator('.stage > .slide').count(), count + 1, 'N adds one slide, and is a letter while typing');
+  assert.equal(await page.locator('.stage > .slide').last().locator('h2').innerText(), 'Next year', 'typing replaces its heading');
   await page.waitForTimeout(1200);
   assert.ok(await page.evaluate(() => { const t = document.querySelector('.kit-strip .is-current').getBoundingClientRect(), s = document.querySelector('.kit-strip').getBoundingClientRect(); return t.left >= s.left && t.right <= s.right + 1; }), 'its thumbnail is in view');
   await page.locator('.kit-strip .kit-tile').nth(1).getByRole('button', { name: 'Duplicate slide' }).click();
-  const labels = await page.evaluate(() => [...document.querySelectorAll('.slide')].map(s => s.getAttribute('aria-label')));
+  const labels = await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.getAttribute('aria-label')));
   assert.ok(labels.every((l, k) => l.startsWith(`Slide ${k + 1}: `)), 'the slide numbers a screen reader says follow the order');
 
   await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?bars#11`);
   await page.waitForTimeout(400); // the stage finds its size
-  assert.equal(await page.locator('.slide').count(), count + 2, 'the duplicate made just before leaving is kept');
-  const chart = page.locator('.slide.is-active .bars').first(), style = (el, name) => el.evaluate((e, n) => e.style.getPropertyValue(n).trim(), name);
+  assert.equal(await page.locator('.stage > .slide').count(), count + 2, 'the duplicate made just before leaving is kept');
+  const chart = page.locator('.stage > .slide.is-active .bars').first(), style = (el, name) => el.evaluate((e, n) => e.style.getPropertyValue(n).trim(), name);
   await chart.locator('b').nth(2).dblclick();
   await page.keyboard.type('6,000 m');
   assert.equal(await style(chart.locator('li').nth(2), '--v'), '6000', 'a typed number moves its bar');
@@ -179,7 +179,7 @@ try {
 
   await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?steps#2`);
   await page.waitForTimeout(400); // the stage finds its size
-  const steps = page.locator('.slide.is-active .steps').first(), columns = () => steps.evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+  const steps = page.locator('.stage > .slide.is-active .steps').first(), columns = () => steps.evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
   assert.equal(await columns(), 3);
   await steps.locator('h3').nth(1).click({ modifiers: ['Alt'] });
   await page.keyboard.press('Delete');
@@ -204,13 +204,13 @@ try {
 
   // typed, and loaded again before the save finished
   for (const wait of [0, 60]) {
-    const word = `Quick${wait}`, first = page.locator('.slide.is-active h2').first();
+    const word = `Quick${wait}`, first = page.locator('.stage > .slide.is-active h2').first();
     await first.dblclick();
     await page.keyboard.press('End');
     await page.keyboard.type(word);
     await page.waitForTimeout(wait);
     await page.reload({ waitUntil: 'commit' });
-    await page.locator('.slide.is-active h2', { hasText: word }).waitFor(); // the last edit is on the page
+    await page.locator('.stage > .slide.is-active h2', { hasText: word }).waitFor(); // the last edit is on the page
     await page.waitForTimeout(1600);
     assert.match(await (await fetch(page.url().split(/[?#]/)[0])).text(), new RegExp(word), 'and in the file');
     assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
@@ -220,7 +220,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/decks/lock.html#3`);
   await page.locator('.kit-side').waitFor({ state: 'attached' });
   if (!await page.evaluate(() => document.body.classList.contains('kit-edit'))) await page.keyboard.press('e');
-  const lines = page.locator('.slide.is-active h2').first(), tall = () => lines.evaluate(e => e.offsetHeight);
+  const lines = page.locator('.stage > .slide.is-active h2').first(), tall = () => lines.evaluate(e => e.offsetHeight);
   await lines.dblclick();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('one');
@@ -279,6 +279,14 @@ try {
   await dots.first().click();
   assert.equal(await ground(), own);
 
+  // a deck's own styles count in its thumbnails, and stay out of the editor's headings
+  writeFileSync(join(copy, 'decks/rules.html'), copyOf.replace('</head>', '<style>.slide > .wrap { padding-top: 77px; } h2, h4, p { position: absolute; top: 333px; }</style></head>'));
+  await page.goto(`http://127.0.0.1:${port}/decks/rules.html#2`);
+  await page.waitForSelector('.kit-side [data-act="slides"]', { state: 'attached' });
+  await page.evaluate(() => document.querySelector('.kit-side [data-act="slides"]').click());
+  await page.waitForSelector('.kit-overview .kit-tile:nth-child(2) .wrap', { state: 'attached' });
+  assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.querySelector('.kit-overview .kit-tile:nth-child(2) .wrap')).paddingTop, ...['.kit-ov-head h2', '.kit-ov-head p', '.kit-side h4', '.kit-side p'].map(q => getComputedStyle(document.querySelector(q)).position)]), ['77px', 'static', 'static', 'static', 'static']);
+
   // a browser that takes no new address for now (Safari, after 100 in 10 seconds) must not stop the deck
   await page.evaluate(() => { History.prototype.replaceState = () => { throw new DOMException('too many', 'SecurityError'); }; show(0); show(2); });
   assert.match(await page.locator('.kit-strip .is-current').getAttribute('aria-label'), /^Slide 3/, 'the strip follows');
@@ -295,7 +303,7 @@ try {
     await route.continue();
   });
   await page.goto(lock);
-  await page.locator('.slide.is-active', { hasText: 'Newer' }).waitFor(); // the page shows the newer file
+  await page.locator('.stage > .slide.is-active', { hasText: 'Newer' }).waitFor(); // the page shows the newer file
   assert.ok(landed);
   await page.unroute(lock);
 
