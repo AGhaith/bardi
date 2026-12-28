@@ -141,7 +141,7 @@ const check = () => {
 const watch = new MutationObserver(check);
 document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) stop(); check(); }); // an audience never sees it
 // whoever works on the slide meanwhile gets to see it as it is
-addEventListener('pointerdown', e => { if (pool && e.isTrusted && e.target.closest('.stage')) { hands = pool.slide; check(); } }, true);
+addEventListener('pointerdown', e => { if (pool && e.isTrusted && e.target.closest('.stage:not(.kit-thumb)')) { hands = pool.slide; check(); } }, true);
 
 /** `slides` are being changed or checked, `wet` while that goes on. `from`: they were just saved, so the new ones come out of the water. */
 export const water = ({ slides = [], wet = false, from = false }) => {

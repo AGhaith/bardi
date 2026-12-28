@@ -1,7 +1,9 @@
 // Fit the fixed slide stage into the window, or the area reserved by the editor.
 function fitStage() {
   const [x, y, w, h] = window.stageArea?.() || [0, 0, innerWidth, innerHeight];
-  const k = Math.min(w / 1920, h / 1080);
+  const wide = w / 1920, high = h / 1080;
+  // almost 16:9, such as 1366x768 or a preview in the menu: fill it, or a thin dark line stays at the edge
+  const k = !window.stageArea && Math.abs(wide / high - 1) < .01 ? Math.max(wide, high) : Math.min(wide, high);
   const style = document.documentElement.style;
   style.setProperty('--stage-k', k);
   style.setProperty('--stage-x', x + (w - 1920 * k) / 2 + 'px');
@@ -13,7 +15,7 @@ addEventListener('resize', fitStage);
 
 // Slide navigation shared by every deck. Expects #cur, #tot, #bar and #aurora in the page.
 // slides are looked up on every call: the edit toolkit can add, reorder and delete them
-const all = () => [...document.querySelectorAll('.slide')];
+const all = () => [...document.querySelectorAll('.slide:not(.kit-thumb-slide)')];
 const cur = document.getElementById('cur');
 const bar = document.getElementById('bar');
 const aurora = document.getElementById('aurora');

@@ -12,7 +12,31 @@
 (() => {
   // thumbnail inside the menu: no tools, and the slide shows finished instead of mid-animation
   // (the desktop app also shows decks in a frame, but from another origin, where frameElement is null)
-  if (window.frameElement) { document.documentElement.classList.add('kit-embed'); return; }
+  // WebKit forgets a motion path inside a drawing once the drawing is zoomed. A small picture of a slide stands still, so what rides on a path is put where it stops
+  const park = el => {
+    const c = getComputedStyle(el), d = /^path\("(.+)"\)$/.exec(c.offsetPath)?.[1];
+    if (!d) return;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    line.setAttribute('d', d);
+    const long = line.getTotalLength(), far = parseFloat(c.offsetDistance), at = Math.min(long, Math.max(0, c.offsetDistance.endsWith('%') ? long * far / 100 : far));
+    const p = line.getPointAtLength(at), a = line.getPointAtLength(Math.max(0, at - 1)), b = line.getPointAtLength(Math.min(long, at + 1));
+    const turn = (/auto|reverse/.test(c.offsetRotate) ? Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + (c.offsetRotate.includes('reverse') ? 180 : 0) : 0) + (parseFloat(c.offsetRotate.replace(/[a-z]+ /, '')) || 0);
+    Object.assign(el.style, { offsetPath: 'none', transform: `translate(${p.x}px, ${p.y}px) rotate(${turn}deg) ${c.transform === 'none' ? '' : c.transform}` });
+  };
+  // Lines must break where they do on the slide. In a zoomed page WebKit gives big words the wider shapes for small print, and "pretty" breaks too early.
+  const apple = navigator.vendor.startsWith('Apple');
+  const still = root => {
+    if (rides) root.querySelectorAll('svg *').forEach(park);
+    if (apple) [...root.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())).map(e => [e, getComputedStyle(e)])
+      .map(([e, c]) => [e, `${c.fontVariationSettings === 'normal' ? '' : c.fontVariationSettings + ', '}"opsz" ${parseFloat(c.fontSize)}`, c.textWrapStyle === 'pretty'])
+      .forEach(([e, v, early]) => Object.assign(e.style, { fontOpticalSizing: 'none', fontVariationSettings: v, ...(early && { textWrap: 'wrap' }) }));
+  };
+  const rides = !!document.querySelector('[style*="offset-path"]') || [...document.querySelectorAll('style')].some(s => s.textContent.includes('offset-path'));
+  if (window.frameElement) {
+    document.documentElement.classList.add('kit-embed');
+    if (innerWidth !== 1920) still(document.querySelector('.stage')); // at full size nothing is zoomed, and the assistant looks at the movement there (look.js)
+    return;
+  }
 
   // the second window of the presenter view: no editor, and nothing in it ever saves
   if (new URLSearchParams(location.search).has('presenter')) return void import('./present.js').then(m => m.presenterView());
@@ -35,13 +59,15 @@
   // a saved snapshot is tied to the deck version; bump deck-version when a deck's source changes
   const KEY = `deck-doc:${location.pathname}:v${version}`;
   const body = document.body;
-  const slidesNow = () => [...document.querySelectorAll('.slide')];
+  const slidesNow = () => [...document.querySelectorAll('.slide:not(.kit-thumb-slide)')];
   const cur = () => slidesNow().findIndex(s => s.classList.contains('is-active'));
   const go = n => window.show?.(n);
   let extra = null; // present.js, once loaded
   let typing = null; // the text with the cursor in it
   const noteOf = s => s.querySelector(':scope > aside.notes');
-  const mark = () => slidesNow().forEach(s => s.querySelectorAll(SEL).forEach(el => el.setAttribute('data-kit', '')));
+  // a box that hugs its words (kit.css) would move them if they are centred, and clip them if they are placed freely
+  const keepsWidth = el => { const c = getComputedStyle(el); return /center|right|end/.test(c.textAlign) || /flex|grid/.test(c.display) || [...el.children].some(n => getComputedStyle(n).position === 'absolute'); };
+  const mark = () => slidesNow().flatMap(s => [...s.querySelectorAll(SEL)]).map(el => [el, keepsWidth(el) ? 'wide' : '']).forEach(([el, how]) => el.setAttribute('data-kit', how));
 
   // ---------- document state: snapshot, load, history ----------
   const clean = root => {
@@ -367,7 +393,7 @@
     body.classList.toggle('kit-edit', m === 'edit');
     window.stageArea = m === 'edit'
       ? () => [SIDE, 12, Math.max(1, innerWidth - SIDE - 12), Math.max(1, innerHeight - STRIP - NOTES - 12)]
-      : () => [0, 0, innerWidth, innerHeight];
+      : null;
     window.fitStage?.();
     document.querySelectorAll('.kit-bar [data-mode], .kit-side [data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === m));
     if (m === 'present') { stopTyping(); select([]); field.blur(); }
@@ -816,20 +842,19 @@
     tile.className = 'kit-tile';
     tile.tabIndex = 0;
     tile.draggable = edit;
-    tile.innerHTML = `<div class="kit-thumb"><div class="kit-stage"></div></div>
+    tile.innerHTML = `<div class="kit-thumb stage"><div class="kit-stage"></div></div>
       <div class="kit-tile-foot"><span></span>
       ${edit ? `<button data-ov="dup" title="Duplicate slide" aria-label="Duplicate slide">${icon(I.copy)}</button><button data-ov="del" title="Delete slide" aria-label="Delete slide">${icon(I.trash)}</button>` : ''}</div>`;
     const stage = tile.querySelector('.kit-stage');
     Object.assign(stage.style, { width: '1920px', height: '1080px', background: 'var(--bg)' });
     const cs = getComputedStyle(s);
     const c = clean(s.cloneNode(true));
-    c.classList.remove('slide');
-    c.classList.add('is-active', 'kit-thumb-slide');
+    c.classList.add('is-active', 'kit-thumb-slide'); // still .slide: a deck may style its parts as .slide > h2
     c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
     c.querySelectorAll('[autoplay]').forEach(n => n.removeAttribute('autoplay'));
     Object.assign(c.style, { display: cs.display, alignContent: cs.alignContent, padding: cs.padding });
     // fixed 16:9 stage, with the deck's background decor (glows, logo) behind the slide
-    const decor = [...document.querySelectorAll('body > [aria-hidden="true"]:not(.slide), .stage > [aria-hidden="true"]:not(.slide)')].map(n => {
+    const decor = [...document.querySelectorAll('body > [aria-hidden="true"]:not(.slide, .kit-water), .stage > [aria-hidden="true"]:not(.slide)')].map(n => {
       const d = n.cloneNode(true);
       d.removeAttribute('id');
       return d;
@@ -863,6 +888,7 @@
   window.markSlide = (list, word) => { worked = list; doing = word === 'Checking' ? word : 'Editing'; document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i))); };
   const fitThumbs = grid => {
     const all = [...grid.querySelectorAll('.kit-thumb')], wide = all.map(t => t.clientWidth / 1920);
+    all.filter(t => !t.still).forEach(t => { t.still = true; still(t); });
     all.forEach((t, k) => { t.firstElementChild.style.zoom = wide[k]; });
   };
   const fill = (grid, edit) => {
@@ -1224,10 +1250,11 @@
     const look = /<html\b[^>]*\sdata-look="([\w-]*)"/.exec(text)?.[1];
     return { at, written, html, snapshot: (look ? `<!--look:${look}-->` : '') + html.join('\n') };
   };
-  const readSource = text => {
+  const readSource = (text, newer = false) => {
     const { at, written, html, snapshot } = slidesIn(text);
-    if (!at.length || ![orig, saved].some(s => s?.replace(LOOK, '') === html.join('\n'))) return; // slides built some other way: save the page itself
+    if (!at.length || !newer && ![orig, saved].some(s => s?.replace(LOOK, '') === html.join('\n'))) return; // slides built some other way: save the page itself
     inFile = snapshot;
+    filed = html;
     source = {
       slides: new Map(html.map((h, k) => [unnumbered(h), written[k]])),
       bare: new Map(html.map((h, k) => [unnumbered(noteless(h)), written[k].replace(/\s*<aside class="notes"[^>]*>[\s\S]*?<\/aside>/, '')])),
@@ -1236,6 +1263,44 @@
       tail: text.slice(at.at(-1)[1]),
       count: at.length,
     };
+  };
+  // Somebody else (the assistant) wrote the file while slides were changed here. Both sides changed `base`: gives the slides
+  // with both changes, and `missed` if one slide was changed twice, where theirs stays. Nothing if both added or removed slides
+  const blend = (base, mine, theirs) => {
+    const same = (a, b) => a !== undefined && unnumbered(a) === unnumbered(b), few = mine.length === base.length;
+    if (!few && theirs.length !== base.length) return null;
+    const [edits, into] = few ? [mine, theirs] : [theirs, mine], slides = [...into], used = new Set();
+    let missed = false;
+    for (const [k, was] of base.entries()) {
+      if (same(edits[k], was) || same(into[k], edits[k])) continue;
+      const at = same(into[k], was) && !used.has(k) ? k : into.findIndex((h, n) => same(h, was) && !used.has(n));
+      if (at < 0 && !few) return null;
+      if (at < 0) { missed = true; continue; }
+      used.add(at);
+      slides[at] = edits[k];
+    }
+    return { slides, missed };
+  };
+  let restyled = false; // their version has other styles or scripts, which only a reload brings. The app reloads by itself
+  const join = (text, tag) => {
+    if (!source) return false;
+    commit(); // what is being typed right now
+    const look = last.match(LOOK)?.[0] ?? '', mine = slidesNow().map(htmlOf), theirs = slidesIn(text), both = blend(filed, mine, theirs.html);
+    if (!both) return false;
+    const newLook = look === (inFile.match(LOOK)?.[0] ?? '') ? theirs.snapshot.match(LOOK)?.[0] ?? '' : look;
+    const was = source.head + source.tail, at = slidesNow()[cur()];
+    readSource(text, true);
+    restyled ||= was !== source.head + source.tail;
+    load(newLook + both.slides.join('\n'), cur());
+    if (!at.isConnected) select([]);
+    last = snapshot();
+    past.length = future.length = 0; // a step back would take their change out too
+    known = tag;
+    dateDraft(); // first: a page that loads now must not take the draft for one of an unknown version
+    try { localStorage.setItem(KEY, last); } catch {}
+    onCommit();
+    if (both.missed) miss();
+    return true;
   };
   const deckText = () => {
     if (!source) return serialize();
@@ -1394,15 +1459,24 @@
   const forgetDraft = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(BASE); } catch {} };
   // which version of the file a draft was made from. An older draft must not replace what somebody wrote since
   const BASE = `${KEY}:of`;
-  let known = null, inFile = null; // the slides in the file when this tab asked for its version
+  let known = null, inFile = null, filed = []; // the slides in the file, at the version this tab knows
+  // said now, and again by the page that the app loads in a moment
+  const MISSED = 'The same slide was just changed by somebody else. Your last change to it was not kept.';
+  const miss = () => { toast(MISSED, 7000); if (window.parent !== window) try { sessionStorage.setItem('bardi-missed', location.pathname); } catch {} };
+  try { if (served && sessionStorage.getItem('bardi-missed') === location.pathname) { sessionStorage.removeItem('bardi-missed'); toast(MISSED, 7000); } } catch {}
   const dateDraft = () => { try { localStorage.setItem(BASE, known || ''); } catch {} };
   // the version of the file this tab has open; the server refuses a save made from any other
   let opened = served ? fetch(location.pathname).then(async res => {
     readSource(await res.text());
     known = res.headers.get('ETag');
-    // these slides are not the file's: a save landed while the page was loading. Load it again, once for each version, as a deck may also build its slides itself
-    if (!source && sessionStorage.getItem('bardi-again') !== location.pathname + known) {
-      sessionStorage.setItem('bardi-again', location.pathname + known);
+    // these slides are not the file's: a save landed while the page was loading. Load it again, once for each version, as a deck may
+    // also build its slides itself. The mark is this window's own: the app has two pages of a deck open while it changes them
+    const mark = location.pathname + known;
+    if (!source && window.name === mark) sessionStorage.setItem('bardi-built', mark);
+    else if (!source && sessionStorage.getItem('bardi-built') !== mark) {
+      window.name = mark;
+      known = 'older'; // what was changed here meanwhile is not from this version, and must not be written over it
+      dateDraft();
       location.reload();
       await new Promise(() => {}); // nothing is saved from here
     }
@@ -1411,22 +1485,28 @@
   const put = async version => {
     if (conflict) return version;
     setSave('saving');
-    const sent = last, body = deckText();
+    const sent = last, body = deckText(), slides = slidesNow().map(htmlOf);
     try {
       const res = await fetch(location.pathname, { method: 'PUT', headers: { 'Content-Type': 'text/html', 'If-Match': version || '' }, body, keepalive: leaving && body.length < 20000 });
-      const now = res.status === 412 && await fetch(location.pathname).then(async r => slidesIn(await r.text()).snapshot === sent && r.headers.get('ETag')).catch(() => ''); // this very edit, saved while the page was loading
+      const newer = res.status === 412 && await fetch(location.pathname).then(async r => ({ text: await r.text(), tag: r.headers.get('ETag') })).catch(() => null);
+      const now = newer && slidesIn(newer.text).snapshot === sent && newer.tag; // this very edit, saved while the page was loading
+      if (newer && !now && !leaving && join(newer.text, newer.tag)) return put(newer.tag);
       if (res.status === 412 && !now) {
         conflict = true;
         forgetDraft(); // or a reload would bring this tab's older copy back
         setSave('conflict');
         toast('This deck was changed outside this tab. Saving is off here.');
+        if (window.parent !== window) try { sessionStorage.setItem('bardi-missed', location.pathname); } catch {}
         return version;
       }
       if (res.status === 423) throw new Error('The deck is open in another program or read-only');
       if (!res.ok && !now) throw new Error(`${res.status} ${res.statusText}`);
       known = now || res.headers.get('ETag');
+      inFile = sent;
+      filed = slides;
       if (last === sent && !leaving) forgetDraft(); else dateDraft(); // the file has it now. The next page may have loaded before that, and needs the draft
       setSave('saved', `to ${fileName}`);
+      if (restyled && last === sent && !typing && window.parent === window) location.reload();
       return known;
     } catch (err) {
       setSave('error', `${err.message}.${err instanceof TypeError ? ' Is serve.py still running?' : ''}`); // no answer at all is a TypeError

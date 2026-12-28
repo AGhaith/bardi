@@ -153,10 +153,11 @@ fn answer(mut request: Request, root: &Path, port: u16, signed_in: &dyn Fn(&str)
             Ok(())
         }
         Method::Get | Method::Head => {
-            // read under the lock, so the version sent always belongs to the content sent
-            let (body, version) = {
+            // the version first: assistants write without the lock, and new content with an old version only costs a refused save,
+            // while old content with the new version would be saved over what they wrote
+            let (version, body) = {
                 let _guard = SAVING.lock().unwrap_or_else(|e| e.into_inner());
-                (fs::read(&file)?, etag(&file)?)
+                (etag(&file)?, fs::read(&file)?)
             };
             let kind = mime(&file);
             // an SVG opened as a page could run a script

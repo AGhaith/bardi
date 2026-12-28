@@ -34,8 +34,8 @@ try {
   await page.goto(deck + '#5');
   await page.locator('.kit-strip .kit-tile').first().waitFor();
 
-  const slide = () => page.evaluate(() => [...document.querySelectorAll('.slide')].findIndex(s => s.classList.contains('is-active')) + 1);
-  const title = page.locator('.slide.is-active :is(h1, h2)[data-kit]').first();
+  const slide = () => page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].findIndex(s => s.classList.contains('is-active')) + 1);
+  const title = page.locator('.stage > .slide.is-active :is(h1, h2)[data-kit]').first();
   const moved = () => title.evaluate(el => el.style.translate);
   const box = await title.boundingBox(), x = box.x + 30, y = box.y + box.height / 2;
   const drag = async (dx, dy) => {
@@ -85,7 +85,7 @@ try {
   await page.keyboard.press('Escape');
   assert.ok(await saved(' again and on</h'));
 
-  const key = process.platform === 'darwin' ? 'Meta' : 'Control', boxes = page.locator('.slide.is-active .kit-text');
+  const key = process.platform === 'darwin' ? 'Meta' : 'Control', boxes = page.locator('.stage > .slide.is-active .kit-text');
   await title.click();
   await page.keyboard.press(key + '+c');
   await page.keyboard.press('Escape');
@@ -144,22 +144,22 @@ try {
 
   await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?n#11`);
   await page.locator('.kit-strip .kit-tile').first().waitFor();
-  const count = await page.locator('.slide').count();
+  const count = await page.locator('.stage > .slide').count();
   await page.keyboard.press('End');
   await page.keyboard.press('n');
   await page.keyboard.type('Next year');
-  assert.equal(await page.locator('.slide').count(), count + 1, 'N adds one slide, and is a letter while typing');
-  assert.equal(await page.locator('.slide').last().locator('h2').innerText(), 'Next year', 'typing replaces its heading');
+  assert.equal(await page.locator('.stage > .slide').count(), count + 1, 'N adds one slide, and is a letter while typing');
+  assert.equal(await page.locator('.stage > .slide').last().locator('h2').innerText(), 'Next year', 'typing replaces its heading');
   await page.waitForTimeout(1200);
   assert.ok(await page.evaluate(() => { const t = document.querySelector('.kit-strip .is-current').getBoundingClientRect(), s = document.querySelector('.kit-strip').getBoundingClientRect(); return t.left >= s.left && t.right <= s.right + 1; }), 'its thumbnail is in view');
   await page.locator('.kit-strip .kit-tile').nth(1).getByRole('button', { name: 'Duplicate slide' }).click();
-  const labels = await page.evaluate(() => [...document.querySelectorAll('.slide')].map(s => s.getAttribute('aria-label')));
+  const labels = await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.getAttribute('aria-label')));
   assert.ok(labels.every((l, k) => l.startsWith(`Slide ${k + 1}: `)), 'the slide numbers a screen reader says follow the order');
 
   await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?bars#11`);
   await page.waitForTimeout(400); // the stage finds its size
-  assert.equal(await page.locator('.slide').count(), count + 2, 'the duplicate made just before leaving is kept');
-  const chart = page.locator('.slide.is-active .bars').first(), style = (el, name) => el.evaluate((e, n) => e.style.getPropertyValue(n).trim(), name);
+  assert.equal(await page.locator('.stage > .slide').count(), count + 2, 'the duplicate made just before leaving is kept');
+  const chart = page.locator('.stage > .slide.is-active .bars').first(), style = (el, name) => el.evaluate((e, n) => e.style.getPropertyValue(n).trim(), name);
   await chart.locator('b').nth(2).dblclick();
   await page.keyboard.type('6,000 m');
   assert.equal(await style(chart.locator('li').nth(2), '--v'), '6000', 'a typed number moves its bar');
@@ -179,7 +179,7 @@ try {
 
   await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?steps#2`);
   await page.waitForTimeout(400); // the stage finds its size
-  const steps = page.locator('.slide.is-active .steps').first(), columns = () => steps.evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+  const steps = page.locator('.stage > .slide.is-active .steps').first(), columns = () => steps.evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
   assert.equal(await columns(), 3);
   await steps.locator('h3').nth(1).click({ modifiers: ['Alt'] });
   await page.keyboard.press('Delete');
@@ -204,13 +204,13 @@ try {
 
   // typed, and loaded again before the save finished
   for (const wait of [0, 60]) {
-    const word = `Quick${wait}`, first = page.locator('.slide.is-active h2').first();
+    const word = `Quick${wait}`, first = page.locator('.stage > .slide.is-active h2').first();
     await first.dblclick();
     await page.keyboard.press('End');
     await page.keyboard.type(word);
     await page.waitForTimeout(wait);
     await page.reload({ waitUntil: 'commit' });
-    await page.locator('.slide.is-active h2', { hasText: word }).waitFor(); // the last edit is on the page
+    await page.locator('.stage > .slide.is-active h2', { hasText: word }).waitFor(); // the last edit is on the page
     await page.waitForTimeout(1600);
     assert.match(await (await fetch(page.url().split(/[?#]/)[0])).text(), new RegExp(word), 'and in the file');
     assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
@@ -220,7 +220,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/decks/lock.html#3`);
   await page.locator('.kit-side').waitFor({ state: 'attached' });
   if (!await page.evaluate(() => document.body.classList.contains('kit-edit'))) await page.keyboard.press('e');
-  const lines = page.locator('.slide.is-active h2').first(), tall = () => lines.evaluate(e => e.offsetHeight);
+  const lines = page.locator('.stage > .slide.is-active h2').first(), tall = () => lines.evaluate(e => e.offsetHeight);
   await lines.dblclick();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('one');
@@ -256,6 +256,16 @@ try {
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map((s, k) => s === kept[k])), text.map((_, k) => k !== 2), 'only that slide is new');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.getAttribute('aria-label').match(/\d+/)[0])), text.map((_, k) => String(k + 1)));
 
+  // all slides: a drawing keeps its size, the icon rules stop at the buttons
+  await page.goto(`http://127.0.0.1:${port}/decks/dot.html?all#3`);
+  await page.waitForSelector('.kit-side [data-act="slides"]', { state: 'attached' });
+  await page.evaluate(() => document.querySelector('.kit-side [data-act="slides"]').click());
+  await page.waitForSelector('.kit-overview .kit-tile:nth-child(3) svg.art', { state: 'attached' });
+  const art = await page.evaluate(() => getComputedStyle(document.querySelector('.kit-overview .kit-tile:nth-child(3) svg.art')).width);
+  assert.ok(parseFloat(art) > 1900, `the drawing in "All slides" is ${art} wide`);
+  const words = q => page.evaluate(q => { const c = getComputedStyle(document.querySelector(q)); return [c.fontSize, c.fontFamily, c.color]; }, q);
+  assert.deepEqual(await words('.kit-overview .kit-tile:nth-child(3) svg.art'), await words('.stage > .slide:nth-of-type(3) svg.art'), 'the slides keep their own letters and colour there');
+
   // a look that is picked wins over the colours a deck brings along, and the first dot gives those back
   const copyOf = readFileSync(join(copy, 'decks/blocks.html'), 'utf8');
   writeFileSync(join(copy, 'decks/own.html'), copyOf.replace('</head>', '<style>:root { --bg: #2e2a27; --accent: #f39a6b; } [data-theme="light"] { --bg: #dcd8d0; --accent: #943510; }</style></head>'));
@@ -268,6 +278,31 @@ try {
   assert.match(await ground(), /#0b2a5b|#edf3fb/, 'the picked look shows');
   await dots.first().click();
   assert.equal(await ground(), own);
+
+  // a window that is almost 16:9 is filled in a talk: no thin dark line at the edge
+  await page.goto(`http://127.0.0.1:${port}/decks/dot.html#1`);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.waitForFunction(() => window.fitStage && document.querySelector('.kit-bar'));
+  await page.evaluate(() => document.body.classList.contains('kit-edit') && document.querySelector('.kit-side [data-mode="present"]').click());
+  await page.waitForFunction(() => { const r = document.querySelector('.stage').getBoundingClientRect(); return r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight; });
+
+  // a deck's own styles count in its thumbnails, and stay out of the editor's headings
+  writeFileSync(join(copy, 'decks/rules.html'), copyOf.replace('</head>', '<style>.slide > .wrap { padding-top: 77px; } .stage h1 { width: 333px; } .stage h2 { text-align: center; } h2, h4, p, b, span, button, svg { position: absolute; top: 333px; } svg, path { stroke-width: 9; }</style></head>').replace('</section>', '<svg><pattern></pattern><circle style="offset-path:path(\'M0 0H9\');offset-distance:100%"/></svg></section>'));
+  await page.goto(`http://127.0.0.1:${port}/decks/rules.html#2`);
+  await page.waitForSelector('.kit-side [data-act="slides"]', { state: 'attached' });
+  await page.evaluate(() => document.querySelector('.kit-side [data-act="slides"]').click());
+  await page.waitForSelector('.kit-overview .kit-tile:nth-child(2) .wrap', { state: 'attached' });
+  assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.querySelector('.kit-overview .kit-tile:nth-child(2) .wrap')).paddingTop, ...['.kit-ov-head h2', '.kit-ov-head p', '.kit-side h4', '.kit-side p', '.kit-side .kit-row span', '.kit-tile-foot button', '.kit-tile-foot svg'].map(q => getComputedStyle(document.querySelector(q)).position), getComputedStyle(document.querySelector('.kit-side path')).strokeWidth]), ['77px', ...Array(7).fill('static'), '2px']);
+  assert.equal(await page.evaluate(() => { const h = document.querySelector('.stage h1'); return h.hasAttribute('data-kit') && getComputedStyle(h).width; }), '333px', 'a width the deck sets holds while editing');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.stage > .slide:not(.is-active) pattern')).visibility), 'visible', 'thumbnails can use the patterns of a hidden slide');
+  assert.deepEqual(await page.evaluate(() => ['.stage > .slide h2', '.kit-overview h2:not(.kit-ov-head h2)'].map(q => { const c = getComputedStyle(document.querySelector(q)); return [c.textAlign, c.width === 'fit-content' || document.querySelector(q).dataset.kit]; })), [['center', 'wide'], ['center', undefined]], 'centred text keeps its box, and what a deck writes for .stage reaches the thumbnails');
+  await page.waitForFunction(() => { const a = document.querySelector('.kit-overview .kit-stage'); return a.style.zoom && a.querySelector('circle').style.transform.startsWith('translate(9px'); }); // WebKit loses a motion path in a zoomed drawing
+
+  await page.goto(`http://127.0.0.1:${port}/decks/dot.html#5`);
+  await page.waitForSelector('.stage > .is-active h2[data-kit]');
+  assert.ok(await page.evaluate(() => document.querySelector('.stage > .is-active h2').offsetWidth > 1000), 'a heading whose words are placed freely keeps its box while editing');
+  await page.goto(`http://127.0.0.1:${port}/decks/rules.html#2`);
+  await page.waitForSelector('.kit-strip .is-current');
 
   // a browser that takes no new address for now (Safari, after 100 in 10 seconds) must not stop the deck
   await page.evaluate(() => { History.prototype.replaceState = () => { throw new DOMException('too many', 'SecurityError'); }; show(0); show(2); });
@@ -285,9 +320,89 @@ try {
     await route.continue();
   });
   await page.goto(lock);
-  await page.locator('.slide.is-active', { hasText: 'Newer' }).waitFor(); // the page shows the newer file
+  await page.locator('.stage > .slide.is-active', { hasText: 'Newer' }).waitFor(); // the page shows the newer file
   assert.ok(landed);
   await page.unroute(lock);
+
+  // the assistant writes the file while a slide is changed here: both changes stay
+  const joint = join(copy, 'decks/joint.html'), four = readFileSync(join(copy, 'decks/lock.html'), 'utf8').replace(/<section[\s\S]*<\/section>/, () => ['One', 'Two', 'Three', 'Four'].map((w, k) => `<section class="slide" aria-label="Slide ${k + 1}: ${w}">\n  <h2>${w}</h2>\n</section>`).join('\n\n'));
+  const both = async (mine, theirs) => {
+    writeFileSync(joint, four);
+    await page.goto('about:blank');
+    await page.goto(`http://127.0.0.1:${port}/decks/joint.html#2`);
+    await page.waitForSelector('.kit-strip .is-current');
+    await page.evaluate(() => window.settle());
+    writeFileSync(joint, theirs(readFileSync(joint, 'utf8')));
+    await page.evaluate(mine);
+    await page.evaluate(() => window.settle());
+    const words = html => [...html.matchAll(/<h2[^>]*>([^<]*)/g)].map(m => m[1]).join(' ');
+    return { file: words(readFileSync(joint, 'utf8')), page: await page.evaluate(() => [...document.querySelectorAll('.stage > .slide h2')].map(h => h.textContent).join(' ')), says: await page.evaluate(() => document.querySelector('.kit-toast')?.textContent || '') };
+  };
+  const edit = () => { document.querySelectorAll('.stage > .slide h2')[1].textContent = 'Mine'; };
+  const agree = words => ({ file: words, page: words, says: '' });
+  assert.deepEqual(await both(edit, t => t.replace('>Three<', '>Theirs<')), agree('One Mine Theirs Four'), 'another slide');
+  assert.deepEqual(await both(edit, t => t.replace('<section', '<section class="slide" aria-label="Slide 1: New"><h2>New</h2></section>\n<section')), agree('New One Mine Three Four'), 'they added a slide');
+  assert.deepEqual(await both(() => document.querySelectorAll('.stage > .slide')[0].remove(), t => t.replace('>Three<', '>Theirs<')), agree('Two Theirs Four'), 'a slide deleted here');
+  const twice = await both(() => document.querySelectorAll('.stage > .slide h2').forEach((h, k) => { if (k) h.textContent = `Mine${k}`; }), t => t.replace('>Three<', '>Theirs<'));
+  assert.equal(twice.file, 'One Mine1 Theirs Mine3', 'the same slide: the file wins, the others stay');
+  assert.equal(twice.page, twice.file);
+  assert.match(twice.says, /was not kept/);
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.match(await page.evaluate(() => document.querySelector('.stage').textContent), /Theirs/, 'undo never takes their change out');
+  // a page that loads while the joined slides are being saved must see which version of the file they belong to
+  const saves = [];
+  await page.route('**/decks/joint.html', async route => {
+    if (route.request().method() === 'PUT') saves.push([route.request().headers()['if-match'], await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find(k => k.includes('joint') && k.endsWith(':of'))))]);
+    await route.continue();
+  });
+  await both(edit, t => t.replace('>Three<', '>Theirs<'));
+  assert.ok(saves.length > 1);
+  assert.equal(saves.at(-1)[1], saves.at(-1)[0], 'the draft names its version');
+  await page.unroute('**/decks/joint.html');
+  assert.equal(await page.evaluate(() => { document.body.append(Object.assign(document.createElement('canvas'), { className: 'kit-water', ariaHidden: 'true' })); document.querySelector('.kit-side [data-act="slides"]').click(); return document.querySelectorAll('.kit-overview .kit-water').length; }), 0, 'thumbnails leave the water out');
+  // changed here and by the assistant before the page knew its version of the file: the file is never overwritten, and the deck says so
+  writeFileSync(joint, four);
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  let early = false;
+  await page.route('**/decks/joint.html', async route => {
+    if (route.request().resourceType() === 'fetch' && !early) {
+      early = true;
+      await page.evaluate(() => { document.querySelectorAll('.stage > .slide h2')[1].textContent = 'Mine'; document.querySelector('.kit-notes textarea').dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+      writeFileSync(joint, four.replace('>Three<', '>Theirs<'));
+    }
+    await route.continue();
+  });
+  await page.goto('about:blank');
+  await page.goto(`http://127.0.0.1:${port}/decks/joint.html#1`);
+  await page.locator('.kit-toast', { hasText: 'was changed since' }).waitFor();
+  assert.ok(early);
+  await page.waitForTimeout(1200);
+  assert.match(readFileSync(joint, 'utf8'), /Theirs/, 'an early edit never takes their change out');
+  await page.unroute('**/decks/joint.html');
+  // two pages of one deck, both loaded just before the file changed, as in the app: both must end with the new slides
+  writeFileSync(joint, four);
+  let stale = 0;
+  await page.route('**/decks/joint.html', route => route.request().resourceType() === 'document' && stale++ < 2 ? route.fulfill({ body: four, contentType: 'text/html' }) : route.continue());
+  await page.goto('about:blank');
+  writeFileSync(joint, four.replace('>Three<', '>Theirs<'));
+  await page.setContent(`<iframe src="http://127.0.0.1:${port}/decks/joint.html"></iframe>`.repeat(2));
+  await page.waitForTimeout(3000);
+  assert.deepEqual(await Promise.all(page.frames().slice(1).map(f => f.evaluate(() => document.querySelectorAll('.stage > .slide h2')[2].textContent))), ['Theirs', 'Theirs'], 'no page keeps the old slides');
+  await page.unroute('**/decks/joint.html');
+  // while a word is being typed the cursor stays
+  writeFileSync(joint, four);
+  await page.goto('about:blank');
+  await page.goto(`http://127.0.0.1:${port}/decks/joint.html#1`);
+  await page.waitForSelector('.kit-strip .is-current');
+  await page.locator('.stage > .is-active h2').dblclick();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' and');
+  writeFileSync(joint, four.replace('>Three<', '>Theirs<'));
+  await page.waitForTimeout(2600); // the pause that saves
+  await page.keyboard.type(' more');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.settle());
+  assert.match(readFileSync(joint, 'utf8'), /One and more[\s\S]*Theirs/, 'typing goes on through a join');
 
   // the picture for the menu shows the whole slide: nothing of this title reaches the right edge
   const spread = await page.evaluate(async () => {

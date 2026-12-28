@@ -115,7 +115,6 @@ Rules for every animation:
 - Animate one idea per slide, and make the motion explain something. Do not animate every word.
 - Scope your own animations to `.is-active` so they run only on the visible slide. Stop looping ones in edit mode with a `.kit-edit` rule.
 - End every animation on the finished picture: put the final look in the normal styles and the starting look in `from`. Thumbnails, edit mode and reduced motion all show that final state.
-- Do not use `.slide` in a deck's own selectors for anything thumbnails need. Thumbnails are copies without that class. Add a class of your own to the `section` instead, such as `class="slide tall"`, and use `.tall`.
 - Prefer animating `transform`, `opacity`, `clip-path` and `stroke-dashoffset`; they stay smooth.
 - For reveals or effects, use CSS keyed to `.is-active`. Scripts must not leave attributes, classes or elements on a slide, because the editor saves them into the file.
 
