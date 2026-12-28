@@ -210,8 +210,8 @@ try {
     await page.keyboard.type(word);
     await page.waitForTimeout(wait);
     await page.reload({ waitUntil: 'commit' });
+    await page.locator('.slide.is-active h2', { hasText: word }).waitFor(); // the last edit is on the page
     await page.waitForTimeout(1600);
-    assert.match(await first.innerText(), new RegExp(word), 'the last edit is on the page');
     assert.match(await (await fetch(page.url().split(/[?#]/)[0])).text(), new RegExp(word), 'and in the file');
     assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
   }
@@ -228,8 +228,8 @@ try {
     await route.continue();
   });
   await page.goto(lock);
-  await page.waitForTimeout(1500);
-  assert.ok(landed && /Newer/.test(await page.locator('.slide.is-active').innerText()), 'the page shows the newer file');
+  await page.locator('.slide.is-active', { hasText: 'Newer' }).waitFor(); // the page shows the newer file
+  assert.ok(landed);
   await page.unroute(lock);
 
   // the picture for the menu shows the whole slide: nothing of this title reaches the right edge
@@ -243,7 +243,7 @@ try {
     const at = x => { const d = g.getImageData(x, 100, 1, 200).data, v = [...d].filter((_, k) => k % 4 === 0); return Math.max(...v) - Math.min(...v); };
     return [Math.max(at(100), at(120), at(140)), Math.max(at(860), at(900), at(940))];
   });
-  assert.ok(spread[0] > 120 && spread[1] < 60, `the picture is cropped: ${spread}`);
+  assert.ok(spread[0] > 120 && spread[1] < 60, `the picture is cropped: ${spread}. The file: ${(await (await fetch(`http://127.0.0.1:${port}/decks/blocks.html`)).text()).slice(0, 200)}`);
 
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
