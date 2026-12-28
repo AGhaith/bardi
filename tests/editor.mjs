@@ -226,6 +226,31 @@ try {
     assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
   }
 
+  // typed while an earlier save is still under way, and loaded again: the file is newer, but it is this tab's own
+  {
+    const saves = '**/decks/blocks.html*', sent = [], heading = page.locator('.stage > .slide.is-active h2').first();
+    await page.route(saves, async route => {
+      const q = route.request();
+      if (q.method() !== 'PUT') return route.continue();
+      sent.push(q);
+      if (sent.length > 1) return route.abort(); // the page is gone by then
+      await fetch(q.url(), { method: 'PUT', headers: { 'If-Match': q.headers()['if-match'], 'Content-Type': 'text/html' }, body: q.postData() }); // saved, and no answer
+    });
+    for (const word of ['Early', 'Later']) {
+      await heading.dblclick();
+      await page.keyboard.press('End');
+      await page.keyboard.type(word);
+      if (word === 'Later') break;
+      await page.keyboard.press('Escape');
+      for (let i = 0; i < 50 && !(await (await fetch(page.url().split(/[?#]/)[0])).text()).includes('Early'); i++) await page.waitForTimeout(100);
+    }
+    await page.reload({ waitUntil: 'commit' });
+    await page.unroute(saves);
+    await page.waitForTimeout(2000);
+    assert.match(await heading.innerText(), /EarlyLater/, 'the edit typed during a save stays on the page');
+    assert.match(await (await fetch(page.url().split(/[?#]/)[0])).text(), /EarlyLater/, 'and reaches the file');
+  }
+
   // lines typed or pasted into a text are line breaks: on the slide, in the file, and also while it is still typed
   await page.goto(`http://127.0.0.1:${port}/decks/lock.html#3`);
   await page.locator('.kit-side').waitFor({ state: 'attached' });

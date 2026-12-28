@@ -1,3 +1,15 @@
+### New since 1.1.2
+
+- **Nothing gets lost while a deck loads.** A change you make in that moment is kept, also when the assistant saves the same deck. If both of you changed the same slide, the assistant's version stays and Bardi says so.
+- **Your last edit is safe when you leave a deck.** Typing something while the edit before it was still being saved, then closing or reloading the deck, could drop it.
+- **The model menu** stays inside a small window, and a soft shade shows when there are more models.
+- **The update button** is above the release notes, so you no longer scroll to find it.
+- A very long word breaks on the cover of a new deck instead of running off it.
+- The cover of a new Arabic or Hebrew deck starts at the same distance from the edge as its other slides.
+- Words no longer stay highlighted after you stop typing with Escape.
+
+The rest of 1.1, if you come from 1.0:
+
 ### Your decks
 
 - **New deck.** Give it a title, pick a look, and fill in five slides or let the chat write it. The chat then opens next to your first slide, and its model menu shows versions and what each model is for.
