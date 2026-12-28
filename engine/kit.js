@@ -12,9 +12,23 @@
 (() => {
   // thumbnail inside the menu: no tools, and the slide shows finished instead of mid-animation
   // (the desktop app also shows decks in a frame, but from another origin, where frameElement is null)
-  // WebKit forgets a motion path inside a drawing once the drawing is zoomed. Those slides are scaled instead, which costs more memory
+  // WebKit forgets a motion path inside a drawing once the drawing is zoomed. A small picture of a slide stands still, so what rides on a path is put where it stops
+  const park = el => {
+    const c = getComputedStyle(el), d = /^path\("(.+)"\)$/.exec(c.offsetPath)?.[1];
+    if (!d) return;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    line.setAttribute('d', d);
+    const long = line.getTotalLength(), far = parseFloat(c.offsetDistance), at = Math.min(long, Math.max(0, c.offsetDistance.endsWith('%') ? long * far / 100 : far));
+    const p = line.getPointAtLength(at), a = line.getPointAtLength(Math.max(0, at - 1)), b = line.getPointAtLength(Math.min(long, at + 1));
+    const turn = (/auto|reverse/.test(c.offsetRotate) ? Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + (c.offsetRotate.includes('reverse') ? 180 : 0) : 0) + (parseFloat(c.offsetRotate.replace(/[a-z]+ /, '')) || 0);
+    Object.assign(el.style, { offsetPath: 'none', transform: `translate(${p.x}px, ${p.y}px) rotate(${turn}deg) ${c.transform === 'none' ? '' : c.transform}` });
+  };
   const rides = !!document.querySelector('[style*="offset-path"]') || [...document.querySelectorAll('style')].some(s => s.textContent.includes('offset-path'));
-  if (window.frameElement) { document.documentElement.classList.add('kit-embed'); if (rides) document.documentElement.classList.add('kit-rides'); return; }
+  if (window.frameElement) {
+    document.documentElement.classList.add('kit-embed');
+    if (rides && innerWidth !== 1920) document.querySelectorAll('.stage svg *').forEach(park); // at full size nothing is zoomed, and the assistant looks at the movement there (look.js)
+    return;
+  }
 
   // the second window of the presenter view: no editor, and nothing in it ever saves
   if (new URLSearchParams(location.search).has('presenter')) return void import('./present.js').then(m => m.presenterView());
@@ -864,8 +878,8 @@
   window.markSlide = (list, word) => { worked = list; doing = word === 'Checking' ? word : 'Editing'; document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i))); };
   const fitThumbs = grid => {
     const all = [...grid.querySelectorAll('.kit-thumb')], wide = all.map(t => t.clientWidth / 1920);
-    if (rides) all.forEach(t => { t.rides ??= [...t.querySelectorAll('svg *')].some(e => getComputedStyle(e).offsetPath !== 'none'); });
-    all.forEach((t, k) => { t.firstElementChild.style[t.rides ? 'scale' : 'zoom'] = wide[k]; });
+    if (rides) all.filter(t => !t.parked).forEach(t => { t.parked = true; t.querySelectorAll('svg *').forEach(park); });
+    all.forEach((t, k) => { t.firstElementChild.style.zoom = wide[k]; });
   };
   const fill = (grid, edit) => {
     const old = [...grid.children], at = cur();
