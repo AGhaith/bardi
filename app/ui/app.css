@@ -227,7 +227,7 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 :is(#store, #opened) .card .cover { transition: border-color .2s, transform .45s var(--ease), box-shadow .45s var(--ease); } :is(#store, #opened) .card:is(:hover, :focus-visible) .cover { transform: translateY(-5px); box-shadow: 0 18px 38px rgb(0 0 0 / .32); } :is(#store, #opened) .card:active { transform: none; } :is(#store, #opened) .card:active .cover { transform: translateY(-2px) scale(.985); transition-duration: .15s; } [data-theme="light"] :is(#store, #opened) .card:is(:hover, :focus-visible) .cover { box-shadow: 0 16px 34px rgb(96 66 20 / .2); }
 :is(#store, #opened) > * { max-width: 1240px; margin-inline: auto; }
 :is(#store, #opened) p { color: var(--muted); }
-:is(#store, #opened) :is(h1, h2, .about, .card span) { max-width: 100%; overflow-wrap: anywhere; }
+:is(#store, #opened) :is(h2, .about, .card span) { max-width: 100%; overflow-wrap: anywhere; }
 :is(#store, #opened) h1 { font-size: 30px; line-height: 1.1; letter-spacing: -.025em; } :is(#store, #opened) h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.02em; }
 :is(#store, #opened) h3 { font-size: 15px; margin-top: 32px; } :is(#store, #opened) h3 + .grid { margin-top: 14px; }
 :is(#store, #opened) .top { display: flex; align-items: end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; } :is(#store, #opened) .top p { margin-top: 6px; }
