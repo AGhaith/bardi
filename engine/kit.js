@@ -65,7 +65,9 @@
   let extra = null; // present.js, once loaded
   let typing = null; // the text with the cursor in it
   const noteOf = s => s.querySelector(':scope > aside.notes');
-  const mark = () => slidesNow().forEach(s => s.querySelectorAll(SEL).forEach(el => el.setAttribute('data-kit', '')));
+  // centred text keeps its full width: a box that hugs the words would move them (kit.css)
+  const mark = () => slidesNow().flatMap(s => [...s.querySelectorAll(SEL)]).map(el => [el, /center|right|end/.test(getComputedStyle(el).textAlign) ? 'wide' : ''])
+    .forEach(([el, how]) => el.setAttribute('data-kit', how));
 
   // ---------- document state: snapshot, load, history ----------
   const clean = root => {
@@ -840,7 +842,7 @@
     tile.className = 'kit-tile';
     tile.tabIndex = 0;
     tile.draggable = edit;
-    tile.innerHTML = `<div class="kit-thumb"><div class="kit-stage"></div></div>
+    tile.innerHTML = `<div class="kit-thumb stage"><div class="kit-stage"></div></div>
       <div class="kit-tile-foot"><span></span>
       ${edit ? `<button data-ov="dup" title="Duplicate slide" aria-label="Duplicate slide">${icon(I.copy)}</button><button data-ov="del" title="Delete slide" aria-label="Delete slide">${icon(I.trash)}</button>` : ''}</div>`;
     const stage = tile.querySelector('.kit-stage');

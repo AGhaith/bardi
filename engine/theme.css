@@ -116,6 +116,7 @@
     /* Mask the aurora outside the canvas without changing its motion or slide layout. */
     box-shadow: 0 0 0 2px var(--panel-line), 0 0 0 calc(100vmax / var(--stage-k, 1)) var(--letterbox);
   }
+  .slide :is(pattern, mask, clipPath, marker) { visibility: visible; } /* a thumbnail uses the ones of the real slide, and those of a hidden slide are empty */
   .slide {
     position: absolute; inset: 0;
     display: grid; align-content: center;

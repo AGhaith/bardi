@@ -40,7 +40,7 @@
 }
 /* opening a deck from the menu, and going back: its picture and the slide are one thing that grows and shrinks (index.html) */
 @view-transition { navigation: auto; types: page; }
-html:active-view-transition-type(page) .stage { view-transition-name: deck; }
+html:active-view-transition-type(page) .stage:not(.kit-thumb) { view-transition-name: deck; }
 html:active-view-transition-type(page)::view-transition-group(deck) { animation-duration: .42s; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
 html:active-view-transition-type(page)::view-transition-old(deck) { animation: none; } html:active-view-transition-type(page)::view-transition-new(deck) { display: none; } /* WebKit leaves the words out of the new one, so the old one makes the whole trip */
 html:active-view-transition-type(page)::view-transition-old(root), html:active-view-transition-type(page)::view-transition-new(root) { animation-duration: .28s; }
@@ -73,7 +73,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 }
 
 /* ---------- edit mode: sidebar, stage fits beside it ---------- */
-.kit-edit .stage { border-radius: 10px; box-shadow: 0 0 0 1px var(--kit-line), 0 30px 60px -20px var(--kit-shadow); }
+.kit-edit .stage:not(.kit-thumb) { border-radius: 10px; box-shadow: 0 0 0 1px var(--kit-line), 0 30px 60px -20px var(--kit-shadow); }
 
 /* edit mode: every slide in a strip along the bottom */
 .kit-strip {
@@ -189,7 +189,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 /* entrance animations jump to their end state and everything holds still */
 .kit-edit:not(.kit-play) *, .kit-edit:not(.kit-play) *::before, .kit-edit:not(.kit-play) *::after { animation-delay: -60s !important; animation-play-state: paused !important; }
 /* text blocks hug their words, so outlines and box-select match what you see */
-:where(.kit-edit .slide [data-kit]:is(h1, h2, h3, p, .big)) { width: fit-content; } /* :where, so that a width the deck sets wins */
+:where(.kit-edit .slide [data-kit='']:is(h1, h2, h3, p, .big)) { width: fit-content; } /* :where, so that a width the deck sets wins */
 .kit-edit .slide.is-active [data-kit] { cursor: grab; outline: 1px dashed transparent; outline-offset: 4px; border-radius: 4px; }
 .kit-edit .slide.is-active [data-kit]:hover { outline-color: var(--kit-accent); }
 .kit-edit .slide.is-active [data-kit].kit-sel { outline: 2px solid var(--kit-accent); }
@@ -255,8 +255,8 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px 24px; max-width: 1400px; margin: 0 auto; }
 .kit-tile { outline: none; cursor: pointer; animation: kitTile .4s var(--kit-ease) both; }
 @keyframes kitTile { from { opacity: 0; transform: translateY(10px); } }
-.kit-thumb {
-  position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px;
+.kit-thumb { /* also a .stage, so that what a deck writes for .stage h2 holds in here */
+  position: relative; width: auto; height: auto; transform: none; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px;
   border: 1px solid var(--kit-line); box-shadow: 0 16px 32px -16px var(--kit-shadow);
   transition: border-color .15s ease, transform .2s var(--kit-ease), box-shadow .2s var(--kit-ease);
 }
