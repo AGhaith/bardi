@@ -32,6 +32,7 @@ app/                Desktop app for Mac and Windows.
 service/            Online part of the app: backup, share links and the store.
 tests/              Checks for serve.py, the slides and the editor. The app and the service keep their own.
 docs/               This file, the privacy page and screenshots.
+site/               The website's front page. .github/workflows/pages.yml puts it online with decks/ and engine/ beside it.
 bardi.md            The skill that teaches agents to make good decks.
 ```
 
