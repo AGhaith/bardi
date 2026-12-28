@@ -154,7 +154,7 @@
     const at = cur(), [was, now] = load(last, at);
     // show the slide that changed, or the change happens out of sight
     const k = now.findIndex((s, n) => s !== was[n]);
-    if (k > -1 && (now[at] === was[at] || now.length !== was.length)) go(k);
+    if (k > -1 && (now[at] === was[at] || now.length !== was.length)) go(word === 'undo' && now.length < was.length ? k - 1 : k); // an added slide is gone: back to the one it came after
     persist();
     build();
   };
@@ -591,6 +591,7 @@
     typing = null;
     el.removeAttribute('contenteditable');
     if (el.contains(getSelection().anchorNode)) getSelection().removeAllRanges(); // or the words stay highlighted
+    if (el.matches('.kit-text') && !el.textContent.trim()) { unselect(el); el.remove(); } // without words nobody could find it again
     commit();
     positionBox();
   }
