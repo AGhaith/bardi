@@ -1372,6 +1372,7 @@
         toast('This deck was changed outside this tab. Saving is off here.');
         return version;
       }
+      if (res.status === 423) throw new Error('The deck is open in another program or read-only');
       if (!res.ok && !now) throw new Error(`${res.status} ${res.statusText}`);
       known = now || res.headers.get('ETag');
       if (last === sent && !leaving) forgetDraft(); else dateDraft(); // the file has it now. The next page may have loaded before that, and needs the draft
