@@ -1,5 +1,5 @@
 //! The same small server as serve.py: shows the library and lets the editor save into existing decks.
-use std::{fs, io, path::{Component, Path, PathBuf}, sync::Mutex, thread, time::UNIX_EPOCH};
+use std::{fs, io::{self, Read, Seek}, path::{Component, Path, PathBuf}, sync::Mutex, thread, time::UNIX_EPOCH};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 /// Browser storage (theme, drafts) belongs to an address, so the port should stay the same between starts.
@@ -73,10 +73,47 @@ fn mime(file: &Path) -> &'static str {
         "gif" => "image/gif",
         "webp" => "image/webp",
         "woff2" => "font/woff2",
-        "mp4" => "video/mp4",
+        "avif" => "image/avif",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "mp4" | "m4v" => "video/mp4",
+        "mov" => "video/quicktime",
+        "webm" => "video/webm",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "wav" => "audio/wav",
+        "ogg" => "audio/ogg",
         "json" => "application/json",
         _ => "application/octet-stream",
     }
+}
+
+/// The first and last byte a header like `bytes=100-`, `bytes=0-99` or `bytes=-100` asks for. Err: nothing there.
+fn part(range: Option<&str>, len: u64) -> Result<Option<(u64, u64)>, ()> {
+    let Some((from, to)) = range.and_then(|r| r.strip_prefix("bytes=")).and_then(|r| r.split_once('-')) else { return Ok(None) };
+    let (from, to) = match (from.parse::<u64>(), to.parse::<u64>()) {
+        (Ok(from), Ok(to)) if from <= to => (from, to.min(len.saturating_sub(1))),
+        (Ok(from), Err(_)) if to.is_empty() => (from, len.saturating_sub(1)),
+        (Err(_), Ok(last)) if from.is_empty() => (len.saturating_sub(last), len.saturating_sub(1)),
+        _ => return Ok(None), // several parts, or nonsense: the whole file is a right answer too
+    };
+    if from >= len || from > to { Err(()) } else { Ok(Some((from, to))) }
+}
+
+/// Videos and sounds are read from the disk as they play, and a player can ask for any part: jumping needs it.
+fn media(request: Request, file: &Path, kind: &str) -> io::Result<()> {
+    let mut source = fs::File::open(file)?;
+    let len = source.metadata()?.len();
+    let common = vec![header("Content-Type", kind), header("Cache-Control", "no-store"), header("Accept-Ranges", "bytes"), header("Content-Security-Policy", RULES)];
+    let Ok(range) = part(asked(&request, "Range"), len) else {
+        return request.respond(Response::empty(416).with_header(header("Content-Range", &format!("bytes */{len}"))));
+    };
+    let (from, to) = range.unwrap_or((0, len.saturating_sub(1)));
+    source.seek(io::SeekFrom::Start(from))?;
+    let size = if len == 0 { 0 } else { to - from + 1 };
+    let mut response = Response::new((if range.is_some() { 206 } else { 200 }).into(), common, source.take(size), Some(size as usize), None).with_chunked_threshold(usize::MAX);
+    if range.is_some() { response.add_header(header("Content-Range", &format!("bytes {from}-{to}/{len}"))) }
+    request.respond(response)
 }
 
 /// A deck can run any script, so a page from here may load and talk to this server only: a deck from somebody else
@@ -110,6 +147,11 @@ fn answer(mut request: Request, root: &Path, port: u16, signed_in: &dyn Fn(&str)
     }
     let Some(file) = resolve(root, request.url()) else { return fail(request, 404, "Not found") };
     match request.method() {
+        Method::Get | Method::Head if mime(&file).starts_with("video/") || mime(&file).starts_with("audio/") => {
+            // a paused video keeps its connection open, so it must not hold one of the few threads that answer everything else
+            thread::spawn(move || media(request, &file, mime(&file)));
+            Ok(())
+        }
         Method::Get | Method::Head => {
             // read under the lock, so the version sent always belongs to the content sent
             let (body, version) = {
@@ -161,7 +203,7 @@ pub fn save(file: &Path, body: &[u8]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
+    use std::io::Write;
 
     fn ask(port: u16, text: &str) -> String {
         let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
@@ -213,6 +255,27 @@ mod tests {
         assert!(send("GET", "/engine/kit.css", &me, "", "").contains("Access-Control-Allow-Origin: *"));
         assert!(!send("GET", "/decks/a%20b.html", &me, "", "").contains("Access-Control-Allow-Origin"));
         assert!(send("GET", "/decks/a.svg", &me, "", "").contains("; sandbox"));
+
+        fs::write(root.join("decks/a.mp4"), "0123456789").unwrap();
+        let clip = |range: &str| send("GET", "/decks/a.mp4", &me, range, "");
+        assert!(clip("").starts_with("HTTP/1.1 200") && clip("").ends_with("\r\n\r\n0123456789"));
+        let page = clip("Range: bytes=2-4\r\n");
+        assert!(page.starts_with("HTTP/1.1 206") && page.contains("Content-Range: bytes 2-4/10") && page.contains("Content-Length: 3") && page.ends_with("\r\n\r\n234"), "{page}");
+        assert!(clip("Range: bytes=7-\r\n").ends_with("\r\n\r\n789"));
+        assert!(clip("Range: bytes=-2\r\n").ends_with("\r\n\r\n89"));
+        assert!(clip("Range: bytes=0-999\r\n").contains("bytes 0-9/10"));
+        assert!(clip("Range: bytes=10-\r\n").starts_with("HTTP/1.1 416"));
+        assert!(clip("Range: bytes=x\r\n").starts_with("HTTP/1.1 200"));
+        // videos nobody reads to the end do not stop the rest
+        fs::write(root.join("decks/long.mp4"), vec![0; 20_000_000]).unwrap();
+        let waiting: Vec<_> = (0..6).map(|_| {
+            let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+            stream.write_all(format!("GET /decks/long.mp4 HTTP/1.1\r\nHost: {me}\r\n\r\n").as_bytes()).unwrap();
+            stream
+        }).collect();
+        thread::sleep(std::time::Duration::from_millis(100));
+        assert!(send("GET", "/", &me, "", "").ends_with("menu"));
+        drop(waiting);
         fs::remove_dir_all(root).unwrap();
     }
 }

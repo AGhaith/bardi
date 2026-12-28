@@ -29,10 +29,11 @@ export function startShare({ account, make, root, copy, invoke, play, offer, fil
     links = [...links.filter(l => l.path !== path), link];
     play('done');
   });
-  const stop = path => act('Turning the link off', async () => {
+  const unshare = async path => {
     await account.api(route('unshare', path), { method: 'POST' });
-    links = links.filter(l => l.path !== path);
-  });
+    links = links?.filter(l => l.path !== path);
+  };
+  const stop = path => act('Turning the link off', () => unshare(path));
   const savePicture = (svg, name) => act('Saving the code', async () => {
     const image = new Image(), size = 2000, canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
     image.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', `<svg width="${size}" height="${size}" `));
@@ -43,12 +44,18 @@ export function startShare({ account, make, root, copy, invoke, play, offer, fil
     note = `Saved in Downloads as ${saved}.`;
   });
   let note = '';
+  // across the window, so phones read it from a few steps away
+  const large = (svg, from) => {
+    const box = make('dialog', { className: 'code-large', innerHTML: svg, onclick: () => box.close(), onclose: () => { box.remove(); from.focus(); } });
+    box.setAttribute('aria-label', 'Code that opens the link. Press Escape to close');
+    document.body.append(box);
+    box.showModal();
+  };
 
   const linkCard = link => {
     const field = make('input', { value: link.url.replace('https://', ''), readOnly: true, ariaLabel: 'Link', onfocus: e => e.target.select() });
-    const svg = code(link.url.toUpperCase()), picture = make('div', { className: 'code', innerHTML: svg });
-    picture.setAttribute('role', 'img');
-    picture.setAttribute('aria-label', 'Code that opens the link');
+    const svg = code(link.url.toUpperCase()), picture = make('button', { className: 'code', innerHTML: svg, title: 'Show it large', onclick: () => { play('tap'); large(svg, picture); } });
+    picture.setAttribute('aria-label', 'Code that opens the link. Show it large');
     const copied = button('Copy link', async () => {
       try { await navigator.clipboard.writeText(link.url); } catch { field.value = link.url; field.select(); document.execCommand('copy'); }
       copied.textContent = 'Copied';
@@ -94,6 +101,15 @@ export function startShare({ account, make, root, copy, invoke, play, offer, fil
     root.replaceChildren(...kids, saving.box);
   }
   return {
+    /** Whether a deck has a link that works. */
+    async linked(path) {
+      const user = account.user();
+      if (!user) return false;
+      if (user.id !== owner) { owner = user.id; links = null; }
+      links ??= await (await account.api('/shares')).json();
+      return links.some(l => l.path === path);
+    },
+    unshare,
     /** Shows the panel for a deck. Called when it opens and when another deck comes on screen. */
     show(path) {
       if (path !== deck) { failed = note = ''; deck = path; }

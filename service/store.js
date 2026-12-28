@@ -1,7 +1,8 @@
 // The deck store. A deck has two files in the bardi-shared bucket: `object` is the page people watch, `object.source`
 // the deck they download. Nothing is listed before the store's keeper (STORE_KEEPER, a Neon Auth user id) approves it.
 const DECKS = 10; // per person
-const line = (value, most) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim().slice(0, most) : '';
+export const cut = (text, most) => text.slice(0, most).replace(/[\ud800-\udbff]$/, ''); // half an emoji cannot be stored
+const line = (value, most) => typeof value === 'string' ? cut(value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim(), most) : '';
 const zipped = bytes => bytes[0] === 0x1f && bytes[1] === 0x8b;
 
 export function store({ sql, shared, shareUrl, keeper, attempts, later, newId, json, no, BIGGEST }) {

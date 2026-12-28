@@ -60,8 +60,26 @@
   .theme:hover { border-color: var(--accent); }
   .theme svg { width: 20px; height: 20px; }
   .sub { color: var(--muted); max-width: 60ch; }
+  /* only in the desktop app, which can make and change files */
+  .new { position: absolute; right: 48px; top: 76px; height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #ebbe70; color: #191917; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .15s, transform .15s; }
+  .new[hidden] { display: none; }
+  .new:hover { background: #f3d08f; }
+  .new:active { transform: scale(.97); }
+  .grid li { position: relative; }
+  .more { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); cursor: pointer; opacity: 0; transform: translateY(-4px) scale(.86); transition: opacity .22s ease-out, transform .28s cubic-bezier(.2, 1.1, .3, 1), border-color .15s; }
+  .more svg { width: 18px; height: 18px; fill: currentColor; }
+  .more:hover { border-color: var(--accent); }
+  .grid li:is(:hover, :focus-within) .more { opacity: 1; transform: none; }
+  .grid li .more:active { transform: scale(.92); }
+  @media (hover: none) { .more { opacity: 1; transform: none; } }
   .keys { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 22px; font: 400 .8rem "JetBrains Mono", monospace; color: var(--muted); }
   kbd { font: inherit; color: var(--accent); margin-right: 8px; }
+
+  .find { display: block; width: min(340px, 100%); height: 44px; margin-top: 28px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; transition: border-color .15s, box-shadow .15s; }
+  .grid li[hidden] { display: none; }
+  .find::placeholder { color: var(--muted); opacity: 1; }
+  .find::-webkit-search-cancel-button { display: none; } /* Escape clears it */
+  .find:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 40px 32px; margin-top: 56px; list-style: none; padding: 0; }
   .deck { display: block; color: inherit; text-decoration: none; animation: rise .8s var(--ease) both; animation-delay: calc(var(--i) * 70ms + 150ms); }
@@ -94,6 +112,7 @@
     main { padding: 40px 20px 64px; }
     h1 img { width: 200px; }
     .theme { right: 20px; top: 40px; }
+    .new { position: static; margin: 4px 0 20px; }
     .keys { display: none; }
     .meta { flex-wrap: wrap; gap: 2px 16px; }
   }
@@ -121,8 +140,10 @@
 <main>
   <h1><img class="on-dark" src="engine/bardi-on-dark.svg" alt="Bardi" width="750" height="241"><img class="on-light" src="engine/bardi-on-light.svg" alt="Bardi" width="750" height="241"></h1>
   <button class="theme" id="theme" title="Light or dark (D)" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button>
-  <p class="sub" id="count"></p>
-  <p class="keys"><span><kbd>P</kbd>present</span><span><kbd>E</kbd>edit</span><span><kbd>M</kbd>menu</span><span><kbd>D</kbd>light or dark</span></p>
+  <button class="new" id="new" hidden>New deck</button>
+  <p class="sub" id="count" role="status"></p>
+  <p class="keys"><span><kbd>P</kbd>present</span><span><kbd>E</kbd>edit</span><span><kbd>M</kbd>menu</span><span><kbd>D</kbd>light or dark</span><span><kbd>/</kbd>search</span></p>
+  <input class="find" id="find" type="search" placeholder="Search your decks" aria-label="Search your decks" autocomplete="off" spellcheck="false">
   <ul class="grid" id="grid"></ul>
 </main>
 
@@ -133,14 +154,46 @@
   // agents write list.js, so an entry may lack something, and a mistake in it must not leave an empty page
   const decks = (window.DECKS || []).filter(d => d?.file);
   document.getElementById('count').textContent = !window.DECKS ? 'Your decks are safe, but decks/list.js has a mistake, so they cannot be shown here. Undo the last change to it, or ask your agent to repair it.'
-    : !decks.length ? 'No decks yet. Ask your agent to make one.' : decks.length === 1 ? '1 deck. Click it to open.' : `${decks.length} decks. Pick one to open it.`;
+    : !decks.length ? 'No decks yet. Make one, or ask your agent to.' : decks.length === 1 ? '1 deck. Click it to open.' : `${decks.length} decks. Pick one to open it.`;
   grid.innerHTML = decks.map((d, i) => `
     <li><a class="deck" href="${esc(d.file)}" style="--i:${i}">
       <div class="thumb"></div>
-      <div class="meta"><h2>${esc(d.title || d.file)}</h2><span>${[esc(d.session), d.slides && `${esc(d.slides)} slide${d.slides === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span></div>
-      <p>${esc(d.about)}</p>
+      <div class="meta"><h2 dir="auto">${esc(d.title || d.file)}</h2><span>${[esc(d.session), d.slides && `${esc(d.slides)} slide${d.slides === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span></div>
+      <p dir="auto">${esc(d.about)}</p>
     </a></li>`).join('');
 
+  // search
+  const find = document.getElementById('find'), count = document.getElementById('count'), all = count.textContent, items = [...grid.children];
+  // capital letters and accents do not matter
+  const plain = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(), texts = decks.map(d => plain([d.title || d.file, d.about, d.session].join(' ')));
+  const search = () => {
+    const words = plain(find.value).split(/\s+/).filter(Boolean);
+    items.forEach((li, i) => { li.hidden = !words.every(w => texts[i].includes(w)); });
+    const n = items.filter(li => !li.hidden).length;
+    count.textContent = !words.length ? all : n ? `${n} of ${decks.length} decks` : `No deck matches “${find.value.trim()}”.`;
+  };
+  find.oninput = () => { document.documentElement.classList.add('returned'); search(); }; // the cards do not arrive again
+  find.onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === 'Escape') { if (find.value) { find.value = ''; search(); } else find.blur(); }
+    if (e.key === 'Enter' && find.value.trim()) items.find(li => !li.hidden)?.firstElementChild.click();
+  };
+  if (find.value) search(); // the browser fills it in again after going back
+
+  // the desktop app asks the questions and changes the files; this page only says which deck (app/ui/manage.js)
+  if (window.parent !== window && !window.frameElement) {
+    const tell = data => window.parent.postMessage(data, '*');
+    const make = document.getElementById('new');
+    make.hidden = false;
+    make.onclick = () => tell({ manage: window.DECKS ? 'new' : 'repair' });
+    if (window.DECKS) addEventListener('DOMContentLoaded', () => tell({ manage: 'good' })); // after theme.js has said which page this is
+    else { make.textContent = 'Show my decks again'; count.textContent = 'Your decks are safe, but the list that shows them has a mistake.'; }
+    grid.querySelectorAll('li').forEach((li, i) => {
+      const more = Object.assign(document.createElement('button'), { className: 'more', title: 'More', ariaLabel: `Rename, duplicate or delete ${decks[i].title || decks[i].file}`, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' });
+      more.onclick = () => { const q = more.getBoundingClientRect(); tell({ manage: 'deck', file: decks[i].file, x: q.right, y: q.bottom }); };
+      li.append(more);
+    });
+  }
   // which picture becomes the slide: the one that was clicked, or the one of the deck you come back from
   const pair = url => grid.querySelectorAll('.deck').forEach(a => { a.querySelector('.thumb').style.viewTransitionName = a.href && a.href === url?.split('#')[0] ? 'deck' : ''; });
   grid.addEventListener('click', e => pair(e.target.closest('.deck')?.href));
@@ -150,6 +203,9 @@
     pair(document.referrer);
     e.viewTransition.finished.then(() => pair());
   });
+
+  // the app loaded this page again behind itself (theme.js): stay at the same place
+  try { const y = +sessionStorage.getItem('bardi-scroll'); sessionStorage.removeItem('bardi-scroll'); if (y) scrollTo(0, y); } catch {}
 
   // A card shows two small pictures of the deck, dark and light. A deck without them (new, or changed since) runs live in
   // its card, only near the screen, until its pictures are taken.
@@ -207,7 +263,11 @@
 
   document.getElementById('theme').onclick = toggleTheme;
   document.getElementById('theme').hidden = window.parent !== window; // the desktop app has one in its top bar
-  addEventListener('keydown', e => { if (e.key.toLowerCase() === 'd' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleTheme(); });
+  addEventListener('keydown', e => {
+    if (e.target === find || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.toLowerCase() === 'd') toggleTheme();
+    if (e.key === '/') { e.preventDefault(); find.focus(); find.select(); }
+  });
 </script>
 </body>
 </html>

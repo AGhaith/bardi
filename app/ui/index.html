@@ -22,22 +22,35 @@
   <button id="chat-tab" aria-expanded="false" aria-controls="panel">Chat</button>
 </header>
 <main>
-  <iframe id="deck" title="Your decks" allow="fullscreen; clipboard-write"></iframe>
+  <iframe id="deck" class="deck" title="Your decks" allow="fullscreen; clipboard-write"></iframe>
   <canvas id="sand" aria-hidden="true" hidden></canvas>
   <section id="store" aria-label="Deck store" hidden></section>
   <section id="opened" class="one" aria-label="Deck file" hidden></section>
   <aside id="panel" inert>
     <section id="chat" aria-label="Chat">
+      <div class="top">
+        <button type="button" id="chats-tab" aria-expanded="false" aria-controls="chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span></span><i class="dot new" id="chats-dot" title="A new answer" hidden></i></button>
+        <button type="button" id="fresh" title="New chat" aria-label="New chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+      <div id="chats" role="region" aria-label="All chats" tabindex="-1" hidden></div>
       <div id="log" role="log" aria-live="polite"></div>
-      <div id="notice" hidden><p></p><button class="main"></button></div>
+      <div id="notice" hidden><p></p><div class="row"></div></div>
+      <button type="button" id="resume" hidden></button>
+      <div id="drop" aria-hidden="true"><div><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14"/></svg><b>Drop to attach</b><span>Pictures, PDFs, PowerPoint, Word, Excel, videos and other files, up to 100 MB each</span></div></div>
+      <div id="queue" hidden><p></p><ul aria-label="Messages waiting"></ul></div>
       <form id="ask">
         <div id="about" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg><span></span></div>
+        <ul id="given" aria-label="Attached files" hidden></ul>
+        <p id="given-note" role="status"></p>
         <textarea id="text" rows="1" placeholder="Ask for a deck or a change" aria-label="Message"></textarea>
         <div class="tools">
+          <button type="button" id="add" title="Attach files" aria-label="Attach files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/></svg></button>
+          <input type="file" id="browse" multiple hidden>
           <button type="button" id="pick" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu"><b></b><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
-          <button type="button" id="fresh" title="New chat" aria-label="New chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           <button class="main" id="send" title="Send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M12 19V5M6 11l6-6 6 6"/><rect class="halt" x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
         </div>
+        <div id="command" role="group" aria-label="Commands" hidden></div>
+        <div id="btw" role="region" aria-label="Side question" hidden><div><b></b><button type="button" title="Close" aria-label="Close the side question"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><p class="quiet" role="status"></p><div class="body" aria-live="polite"></div></div>
         <div id="menu" role="dialog" aria-label="Agent and model" hidden>
           <div id="agents" role="radiogroup" aria-label="Agent"></div>
           <div id="models" role="listbox" aria-label="Model" tabindex="-1"></div>
@@ -49,5 +62,6 @@
     <section id="update" aria-label="Update" hidden></section>
   </aside>
 </main>
+<p id="said" role="status"></p>
 </body>
 </html>

@@ -101,8 +101,9 @@
   @keyframes driftB { to { transform: translate(26vw, -12vh) scale(3.2); } }
   @keyframes driftC { to { transform: translate(-14vw, -24vh) scale(4.6); } }
 
-  html { touch-action: pan-y pinch-zoom; } /* a sideways swipe belongs to deck.js */
+  html, .stage, .stage * { touch-action: pan-y pinch-zoom; } /* a sideways swipe belongs to deck.js, also on a slide, which scrolls by itself */
   .stage {
+    font-variant-ligatures: no-contextual; /* the mono font would draw != and <= as other signs */
     position: fixed; left: 0; top: 0; width: 1920px; height: 1080px;
     transform-origin: 0 0;
     transform: translate(var(--stage-x, 0px), var(--stage-y, 0px)) scale(var(--stage-k, 1));
@@ -142,7 +143,7 @@
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   /* headings surface from behind their own baseline while their tracking settles */
   .is-active :where(h1, h2)[data-a] { animation-name: surface; animation-duration: 1s; }
-  @keyframes surface { from { clip-path: inset(100% -.2em -.2em -.2em); transform: translateY(.35em); letter-spacing: .02em; } to { clip-path: inset(-.2em); } }
+  @keyframes surface { from { clip-path: inset(100% -.2em -.2em -.2em); transform: translateY(.35em); letter-spacing: var(--wide, .02em); } to { clip-path: inset(-.2em); } }
   /* panels unfold top to bottom */
   .is-active :where(.term, .table-wrap, .defn)[data-a] { animation-name: unfold; animation-duration: .9s; }
   @keyframes unfold { from { clip-path: inset(0 0 100% 0 round 12px); transform: translateY(8px); opacity: .4; } to { clip-path: inset(0 round 12px); } }
@@ -158,7 +159,7 @@
   }
   .term-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--panel-line); color: var(--muted); font-size: .85em; }
   .term-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--panel-line); }
-  .term-bar span { margin-left: 8px; }
+  .term-bar span { margin-inline-start: 8px; }
   .term pre { padding: 16px 18px; overflow-x: auto; white-space: pre; scrollbar-width: none; }
   .term pre::-webkit-scrollbar { display: none; }
   .k { color: var(--warn); } .s { color: var(--accent-2); } .c { color: var(--comment); } .p { color: var(--accent); } .n { color: var(--accent-2); }
@@ -198,9 +199,9 @@
 
   .table-wrap { overflow-x: auto; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 60px -24px var(--shadow); scrollbar-width: none; }
   table { width: 100%; border-collapse: collapse; font: 400 22px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
-  caption { text-align: left; padding: 12px 18px; color: var(--muted); font-size: .9em; }
+  caption { text-align: start; padding: 12px 18px; color: var(--muted); font-size: .9em; }
   caption .q { color: var(--fg); }
-  th, td { text-align: left; padding: 12px 18px; white-space: nowrap; }
+  th, td { text-align: start; padding: 12px 18px; white-space: nowrap; }
   th { color: var(--accent-2); font-weight: 500; background: var(--bg-2); }
   tbody tr + tr td { border-top: 1px solid var(--panel-line); }
   .is-active tbody tr { animation: wipe .8s var(--ease) both; animation-delay: calc(var(--i) * 160ms + 500ms); }
@@ -210,6 +211,8 @@
   .terms b { font-family: var(--mono); font-weight: 500; color: var(--accent); }
   .terms p { font-size: .95em; margin-top: 4px; }
 
+  /* two or four of them stand in two columns, so none is left empty; a deck's own rule still wins. Written with + because Safari misses a removed :nth-child */
+  :is(.steps, .terms):where(:has(> * + *):not(:has(> * + * + *)), :has(> * + * + * + *):not(:has(> * + * + * + * + *))) { grid-template-columns: 1fr 1fr; }
   .vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 56px; align-items: stretch; }
   .vs-mid { width: 1px; background: var(--line); }
   .vs h3 { font: 700 46px/1.05 var(--display); letter-spacing: -.025em; margin-bottom: 10px; }
@@ -264,10 +267,15 @@
   .progress { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); width: 0; transition: width .6s var(--ease), background .6s var(--ease); z-index: 2; }
   .counter { position: absolute; right: 48px; bottom: 28px; font: 500 18px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; z-index: 2; }
   .counter b { color: var(--fg); font-weight: 500; }
+  :root { --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='20 -4 2249 722'%3E%3Cpath fill='%23FDFCF9' d='M20 40H383A143 143 0 0 1 522.7 152.2H20ZM20 177H168.5V289.1H20ZM385.8 177H525.9A143 143 0 0 1 478.8 289.1H385.8ZM20 313.9H452.8A199.4 199.4 0 0 1 567.9 426.1H20ZM20 450.8H168.5V563H20ZM432.5 450.8H576A199.4 199.4 0 0 1 572.3 563H432.5ZM20 587.8H562.3A199.4 199.4 0 0 1 383 700H20ZM769 714Q729 714 693 700Q657 686 634 654.5Q611 623 611 570Q611 521 630 490.5Q649 460 681 441.5Q713 423 751 413.5Q789 404 826 397Q878 387 904 381Q930 375 939.5 367Q949 359 949 345Q949 316 927.5 301Q906 286 871 286Q849 286 827 294Q805 302 791 322.5Q777 343 778 381L634 371Q632 308 653 266.5Q674 225 710.5 201.5Q747 178 790.5 168Q834 158 877 158Q956 158 1007 187.5Q1058 217 1082.5 272.5Q1107 328 1107 407V501Q1107 534 1107 567.5Q1107 601 1107 634Q1107 667 1107 700H967Q967 664 967 627Q967 590 967 549H961Q957 594 931.5 631.5Q906 669 864.5 691.5Q823 714 769 714ZM836 596Q853 596 872.5 589.5Q892 583 909.5 568Q927 553 938 526.5Q949 500 949 461V437L976 434Q968 447 949.5 455Q931 463 908 467.5Q885 472 861.5 476.5Q838 481 818 488.5Q798 496 785.5 508.5Q773 521 773 543Q773 569 791.5 582.5Q810 596 836 596ZM1159 700V413V172H1299V382H1307Q1313 298 1330.5 249.5Q1348 201 1374.5 180.5Q1401 160 1434 160Q1452 160 1471.5 165Q1491 170 1510 181L1502 361Q1480 348 1459 341.5Q1438 335 1419 335Q1387 335 1365 353Q1343 371 1331.5 406Q1320 441 1320 491V700ZM1732 714Q1675 714 1629.5 683Q1584 652 1557.5 589Q1531 526 1531 430Q1531 339 1555 278.5Q1579 218 1623 188Q1667 158 1726 158Q1772 158 1807.5 177Q1843 196 1866 237Q1889 278 1898 344H1907Q1902 310 1897 277Q1892 244 1889.5 213Q1887 182 1887 155V0H2049V514V700H1908V537H1901Q1890 595 1867.5 634.5Q1845 674 1811.5 694Q1778 714 1732 714ZM1789 585Q1808 585 1826 576.5Q1844 568 1858 550Q1872 532 1880.5 505Q1889 478 1889 441V434Q1889 404 1883 380.5Q1877 357 1867 340.5Q1857 324 1844 313.5Q1831 303 1816.5 298Q1802 293 1788 293Q1757 293 1736 314Q1715 335 1705 368.5Q1695 402 1695 441Q1695 480 1706 513Q1717 546 1738 565.5Q1759 585 1789 585ZM2107 700V172H2269V700Z'/%3E%3Crect x='2107.0' y='0' width='162.0' height='132.0' rx='14' fill='%23EBBE70'/%3E%3C/svg%3E"); }
+  [data-theme="light"] { --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='20 -4 2249 722'%3E%3Cpath fill='%23191917' d='M20 40H383A143 143 0 0 1 522.7 152.2H20ZM20 177H168.5V289.1H20ZM385.8 177H525.9A143 143 0 0 1 478.8 289.1H385.8ZM20 313.9H452.8A199.4 199.4 0 0 1 567.9 426.1H20ZM20 450.8H168.5V563H20ZM432.5 450.8H576A199.4 199.4 0 0 1 572.3 563H432.5ZM20 587.8H562.3A199.4 199.4 0 0 1 383 700H20ZM769 714Q729 714 693 700Q657 686 634 654.5Q611 623 611 570Q611 521 630 490.5Q649 460 681 441.5Q713 423 751 413.5Q789 404 826 397Q878 387 904 381Q930 375 939.5 367Q949 359 949 345Q949 316 927.5 301Q906 286 871 286Q849 286 827 294Q805 302 791 322.5Q777 343 778 381L634 371Q632 308 653 266.5Q674 225 710.5 201.5Q747 178 790.5 168Q834 158 877 158Q956 158 1007 187.5Q1058 217 1082.5 272.5Q1107 328 1107 407V501Q1107 534 1107 567.5Q1107 601 1107 634Q1107 667 1107 700H967Q967 664 967 627Q967 590 967 549H961Q957 594 931.5 631.5Q906 669 864.5 691.5Q823 714 769 714ZM836 596Q853 596 872.5 589.5Q892 583 909.5 568Q927 553 938 526.5Q949 500 949 461V437L976 434Q968 447 949.5 455Q931 463 908 467.5Q885 472 861.5 476.5Q838 481 818 488.5Q798 496 785.5 508.5Q773 521 773 543Q773 569 791.5 582.5Q810 596 836 596ZM1159 700V413V172H1299V382H1307Q1313 298 1330.5 249.5Q1348 201 1374.5 180.5Q1401 160 1434 160Q1452 160 1471.5 165Q1491 170 1510 181L1502 361Q1480 348 1459 341.5Q1438 335 1419 335Q1387 335 1365 353Q1343 371 1331.5 406Q1320 441 1320 491V700ZM1732 714Q1675 714 1629.5 683Q1584 652 1557.5 589Q1531 526 1531 430Q1531 339 1555 278.5Q1579 218 1623 188Q1667 158 1726 158Q1772 158 1807.5 177Q1843 196 1866 237Q1889 278 1898 344H1907Q1902 310 1897 277Q1892 244 1889.5 213Q1887 182 1887 155V0H2049V514V700H1908V537H1901Q1890 595 1867.5 634.5Q1845 674 1811.5 694Q1778 714 1732 714ZM1789 585Q1808 585 1826 576.5Q1844 568 1858 550Q1872 532 1880.5 505Q1889 478 1889 441V434Q1889 404 1883 380.5Q1877 357 1867 340.5Q1857 324 1844 313.5Q1831 303 1816.5 298Q1802 293 1788 293Q1757 293 1736 314Q1715 335 1705 368.5Q1695 402 1695 441Q1695 480 1706 513Q1717 546 1738 565.5Q1759 585 1789 585ZM2107 700V172H2269V700Z'/%3E%3Crect x='2107.0' y='0' width='162.0' height='132.0' rx='14' fill='%23EBBE70'/%3E%3C/svg%3E"); }
+  /* the mark on the last slide while presenting, also in shared and exported decks. Drawn here only, so it is never saved into a deck */
+  html:not(.kit-embed) > body:not(.kit-edit) .stage:has(> .slide.is-active:last-of-type)::after { content: "Made with"; position: absolute; right: 48px; bottom: 72px; padding: 0 118px 0 18px; border-radius: 24px; font: 500 20px/48px var(--body); color: var(--fg); background: var(--mark) right 18px center / 90px auto no-repeat, var(--bg); z-index: 2; animation: mark .8s var(--ease) 1.2s backwards; }
+  @keyframes mark { from { opacity: 0; } }
   .brand { position: absolute; left: 48px; bottom: 26px; font: 800 26px/1 var(--display); letter-spacing: -.04em; color: var(--muted); z-index: 2; }
 
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
     .graph .packet { display: none; }
   }
 
@@ -275,7 +283,7 @@
   .bars { list-style: none; padding: 0; margin-top: 64px; display: grid; gap: 28px; }
   .bars li { display: grid; grid-template-columns: 260px calc((100% - 520px) * var(--v) / var(--max)) auto; align-items: center; gap: 28px; }
   .bars span { font-size: 36px; }
-  .bars i { height: 72px; border-radius: 0 8px 8px 0; background: color-mix(in oklab, var(--bg), var(--fg) 48%); }
+  .bars i { height: 72px; border-start-end-radius: 8px; border-end-end-radius: 8px; background: color-mix(in oklab, var(--bg), var(--fg) 48%); }
   .bars b { font: 600 44px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .bars .hit i { background: var(--accent); }
   .is-active .bars i { animation: fill-up 1s var(--ease) calc(var(--i, 0) * 120ms + .5s) backwards; }
@@ -296,8 +304,17 @@
   @keyframes draw-on { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
   .source { margin-top: 48px; font-size: 26px; color: var(--muted); }
 
+  /* right to left: dir="rtl" on <html>. Code stays as it is, joined letters are not pushed together, and things grow the way people read. */
+  :is(pre, code, .term, .counter) { direction: ltr; unicode-bidi: isolate; }
+  [dir="rtl"] { --wide: 0; }
+  [dir="rtl"] :is(h1, h2, h3, .big) { letter-spacing: 0; line-height: 1.25; }
+  [dir="rtl"] .progress { left: auto; right: 0; }
+  [dir="rtl"] :is(.steps div, .recap li)::before { transform-origin: right; }
+  [dir="rtl"] .is-active .bars i { animation-name: fill-left; }
+  @keyframes fill-left { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+
   /* edit mode: freeze looping effects so you edit a calm slide */
-  :is(.kit-edit, .kit-embed) :is(tr td, .steps div::before, .recap li::before, .graph .ring, .vs-mid::after, .cursor) { animation: none !important; }
+  :is(.kit-edit, .kit-embed:not(.kit-look)) :is(tr td, .steps div::before, .recap li::before, .graph .ring, .vs-mid::after, .cursor) { animation: none !important; }
   .kit-edit .graph .packet { display: none; }
 
   /* more blocks */

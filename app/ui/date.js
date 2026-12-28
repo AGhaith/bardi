@@ -37,7 +37,7 @@ export function dateField({ make, id, name, min, max, late = '', start, tick = (
   };
   const set = (kind, k, turn = true) => {
     if (k !== null) k = Math.max(0, Math.min(count(kind) - 1, k));
-    if (k === at[kind]) { if (turn) wheels[kind].go(k ?? rest[kind]); return; }
+    if (k === at[kind]) { paint(kind); if (turn) wheels[kind].go(k ?? rest[kind]); return; } // paint: a half-typed year may be showing
     at[kind] = k;
     tick();
     if (kind !== 'day') { // 31 March to April, or 29 February in a year without one
@@ -59,7 +59,7 @@ export function dateField({ make, id, name, min, max, late = '', start, tick = (
     if (step) { typed = ''; set(kind, k === null ? rest[kind] : k + step); }
     else if (e.key === 'ArrowLeft') next(kind, -1);
     else if (e.key === 'ArrowRight') next(kind);
-    else if (e.key === 'Backspace' || e.key === 'Delete') { typed = ''; if (k === null) next(kind, -1); else set(kind, null); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { typed = ''; if (parts[kind].classList.contains('blank')) next(kind, -1); else set(kind, null); }
     else if (e.key === ' ') open(!root.classList.contains('open'));
     else if (e.key === 'Enter') { if (root.classList.contains('open')) open(false); else input.form?.requestSubmit(); }
     else if (e.key === 'Escape' && root.classList.contains('open')) open(false);

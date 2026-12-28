@@ -1,28 +1,29 @@
-// Presenter view, laser pointer, spotlight and pen. kit.js imports this on first use, so decks carry no extra
+// Presenter view, laser pointer, spotlight, pen and black screen. kit.js imports this on first use, so decks carry no extra
 // script tag. Nothing here goes into a slide, so nothing here can be saved.
 const INK = '#ff3b26'; // laser and pen: has to stand out on any slide, light or dark
 const CHANNEL = 'bardi:' + location.pathname;
 
 // ---------- the deck's side: answer the presenter window, and draw over the slide ----------
-export function setup({ id, state, go }) {
+export function setup({ id, state, go, presenting }) {
   const channel = new BroadcastChannel(CHANNEL);
   let popup = null;
   // the channel reaches every tab in a browser. In the desktop app the deck is in a frame, where the channel
   // does not reach other windows, so the two windows also write to each other directly
   const send = to => {
     popup = to || popup;
-    const now = { type: 'state', from: id, ...state() };
+    const now = { type: 'state', from: id, black: tool === 'black', full: presenting(), ...state() };
     channel.postMessage(now);
     if (popup && !popup.closed) popup.postMessage(now, location.origin);
   };
   const hear = data => {
     if (data.to && data.to !== id) return; // meant for another tab of this deck
     if (data.type === 'go') go(data.n);
-    if (data.type === 'go' || data.type === 'hello') send();
+    if (data.type === 'black' && presenting() && data.on !== (tool === 'black')) toggle('black'); // it can arrive twice, once by each way
+    if (['go', 'black', 'hello'].includes(data.type)) send();
   };
   channel.onmessage = e => hear(e.data);
   addEventListener('message', e => {
-    if (e.origin !== location.origin || !['go', 'hello'].includes(e.data?.type)) return;
+    if (e.origin !== location.origin || !['go', 'black', 'hello'].includes(e.data?.type)) return;
     popup = e.source; // also finds the window again after this page was reloaded
     hear(e.data);
   });
@@ -52,7 +53,10 @@ export function setup({ id, state, go }) {
     const [x, y] = at;
     const disc = r => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 
-    if (tool === 'spot') {
+    if (tool === 'black') {
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, innerWidth, innerHeight);
+    } else if (tool === 'spot') {
       const r = radius * k;
       g.fillStyle = '#000c';
       g.fillRect(0, 0, innerWidth, innerHeight);
@@ -114,6 +118,7 @@ export function setup({ id, state, go }) {
   addEventListener('resize', queue);
 
   const clear = () => { strokes = []; drawing = null; queue(); };
+  const undo = () => { strokes.pop(); drawing = null; queue(); };
   const leave = () => {
     if (!tool) return;
     tool = null;
@@ -124,6 +129,7 @@ export function setup({ id, state, go }) {
     canvas = null;
     trail = [];
     navigator.keyboard?.unlock?.();
+    send();
   };
   const toggle = name => {
     const was = tool;
@@ -151,17 +157,18 @@ export function setup({ id, state, go }) {
     // in full screen, a short press of Esc then reaches the page instead of leaving full screen
     if (document.fullscreenElement) navigator.keyboard?.lock?.(['Escape']).catch(() => {});
     queue();
+    send();
     return name;
   };
 
-  return { send, open, toggle, leave, clear, active: () => tool };
+  return { send, open, toggle, leave, clear, undo, active: () => tool };
 }
 
 // ---------- the presenter window ----------
 const CSS = `
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; }
-  body { overflow: hidden; background: var(--kit-page); color: var(--kit-fg); font: 500 15px/1.4 var(--kit-font); -webkit-font-smoothing: antialiased; }
+  body { direction: ltr; overflow: hidden; background: var(--kit-page); color: var(--kit-fg); font: 500 15px/1.4 var(--kit-font); -webkit-font-smoothing: antialiased; }
   ::selection { background: var(--kit-fill); color: var(--kit-ink); }
   .pv { display: grid; height: 100%; padding: clamp(14px, 2vw, 28px); gap: clamp(12px, 1.6vw, 24px);
     grid-template: auto minmax(0, 1fr) / minmax(0, 1.7fr) minmax(0, 1fr); }
@@ -170,6 +177,7 @@ const CSS = `
   .pv-time.is-paused { color: var(--kit-muted); }
   .pv button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1px solid var(--kit-line); border-radius: 10px; background: var(--kit-solid); color: var(--kit-fg); font: inherit; cursor: pointer; }
   .pv button:hover:not(:disabled) { background: var(--kit-raise); }
+  .pv button[aria-pressed="true"], .pv button[aria-pressed="true"]:hover:not(:disabled) { background: var(--kit-fill); border-color: var(--kit-fill); color: var(--kit-ink); }
   .pv button:disabled { opacity: .4; cursor: default; }
   .pv :focus-visible { outline: 2px solid var(--kit-accent); outline-offset: 2px; }
   .pv svg { width: 18px; height: 18px; }
@@ -191,7 +199,7 @@ const CSS = `
   .pv-nav button:last-child { flex: 1; background: var(--kit-fill); border-color: var(--kit-fill); color: var(--kit-ink); font-weight: 700; }
   .pv-nav button:last-child:hover:not(:disabled) { background: var(--kit-fill); filter: brightness(1.08); }
   .pv-nav button:first-child { min-width: 32%; }
-  .pv-notes { flex: 1; min-height: 0; overflow-y: auto; padding: clamp(14px, 1.6vw, 22px); border: 1px solid var(--kit-line); border-radius: 12px; background: var(--kit-solid); font-size: clamp(20px, 1.9vw, 30px); font-weight: 400; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent; }
+  .pv-notes { flex: 1; min-height: 0; overflow-y: auto; padding: clamp(14px, 1.6vw, 22px); border: 1px solid var(--kit-line); border-radius: 12px; background: var(--kit-solid); font-size: clamp(20px, 1.9vw, 30px); font-weight: 400; line-height: 1.45; unicode-bidi: plaintext; white-space: pre-line; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent; }
   .pv-notes.is-empty { color: var(--kit-muted); font-size: 16px; }
   .pv-lost { color: var(--kit-warn); margin-left: 8px; }
 `;
@@ -216,6 +224,7 @@ export async function presenterView() {
         <span class="pv-time" role="timer" aria-label="Time elapsed">0:00</span>
         <button data-act="pause" aria-label="Pause the timer" title="Pause the timer">${PAUSE}</button>
         <button data-act="reset">Reset</button>
+        <button data-act="black" aria-pressed="false" title="Black screen for the audience (B)" disabled>Black screen</button>
         <span class="pv-lost" role="status"></span>
         <div class="pv-now"><div class="pv-clock" aria-label="Time now"></div><div class="pv-count">Slide <b></b> of <span></span></div></div>
       </header>
@@ -282,6 +291,8 @@ export async function presenterView() {
     heard = Date.now();
     i = data.i;
     html = data.html || html;
+    $('[data-act="black"]').disabled = !data.full; // the deck has to be presenting
+    $('[data-act="black"]').setAttribute('aria-pressed', data.black);
     render();
   };
   channel.onmessage = e => hear(e.data);
@@ -297,6 +308,7 @@ export async function presenterView() {
   const acts = {
     prev: () => go(i - 1),
     next: () => go(i + 1),
+    black: () => { const b = $('[data-act="black"]'); if (!b.disabled) post({ type: 'black', on: b.getAttribute('aria-pressed') !== 'true' }); },
     reset: () => { banked = 0; if (since) since = Date.now(); tick(); },
     pause: b => {
       if (since) { banked += Date.now() - since; since = 0; }
@@ -317,6 +329,7 @@ export async function presenterView() {
     const to = { ArrowRight: i + 1, ArrowDown: i + 1, PageDown: i + 1, ' ': i + 1, Enter: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, PageUp: i - 1, Backspace: i - 1, Home: 0, End: 1e4 }[e.key];
     if (to !== undefined) { e.preventDefault(); go(to); }
     else if (e.key.toLowerCase() === 'd') window.toggleTheme();
+    else if (['b', '.'].includes(e.key.toLowerCase()) && !e.repeat) acts.black();
   }, true);
 
   const started = Date.now();

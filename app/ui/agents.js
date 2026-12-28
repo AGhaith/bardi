@@ -1,39 +1,71 @@
 // What the three agents print, turned into the few events the chat needs. No page or app code here: agents.test.mjs runs it in node.
 //   { session }          the id to continue this chat with
 //   { text, key, full }  part of an answer; `full` replaces what `key` had so far
-//   { doing }            what to show while waiting
-//   { used: [paths] }    a step finished that named these decks
+//   { doing, on }        what it does now: in words, and as { kind, file, text, line, count }. `text` is what an edit replaces, `line` where reading starts,
+//                        `count` how many slides are begun in what is being written: a new file, or what goes in the place of `text`
+//   { used: [paths] }    a step that names these decks started or finished; one that is stopped never finishes
 //   { failed }           why it stopped
 
 export const AGENTS = {
-  claude: { name: 'Claude', maker: 'Anthropic', app: 'Claude Code', get: 'claude.com/claude-code' },
-  codex: { name: 'Codex', maker: 'OpenAI', app: 'Codex', get: 'developers.openai.com/codex' },
-  agy: { name: 'Antigravity', maker: 'Google', app: 'Antigravity CLI', get: 'antigravity.google' },
+  claude: { name: 'Claude', maker: 'Anthropic', app: 'Claude Code', plan: 'Claude plan', get: 'claude.com/claude-code' },
+  codex: { name: 'Codex', maker: 'OpenAI', app: 'Codex', plan: 'ChatGPT plan', get: 'developers.openai.com/codex' },
+  agy: { name: 'Antigravity', maker: 'Google', app: 'Antigravity CLI', plan: 'Google account', get: 'antigravity.google' },
 };
 
-const decksIn = value => [...new Set([...JSON.stringify(value ?? '').matchAll(/decks(?:\/|\\+)([\w .-]+?\.html)/g)].map(m => `decks/${m[1]}`))];
+/** For someone who installed something and still sees the agent as missing. */
+export const STILL = 'Still not found? The Claude, ChatGPT or Antigravity desktop app is not enough: the chat needs the command line tool, which is a download of its own.';
+
+const decksIn = value => [...new Set([...JSON.stringify(value ?? '').matchAll(/decks(?:\/|\\+)([^\\/"'<>|:*?]+?\.html)/g)].map(m => `decks/${m[1]}`))];
+// the first value under such a name, however deep: each agent words its steps differently
+const find = (value, key, type) => {
+  for (const [k, v] of Object.entries(value && typeof value === 'object' ? value : {})) { const got = key.test(k) && typeof v === type ? v : find(v, key, type); if (got) return got; }
+};
+const THINK = { doing: 'Thinking', on: { kind: 'think' } };
 const doing = (name, value) => {
-  const file = decksIn(value)[0]?.slice(6);
-  if (/edit|write|replace|create|file_change/i.test(name)) return `Changing ${file || 'files'}`;
-  if (/read|view/i.test(name)) return `Reading ${file || 'the guide'}`;
-  if (/command|bash/i.test(name)) return 'Running a command';
-  return 'Looking through the decks';
+  const file = decksIn(value)[0], step = (doing, kind, where) => ({ doing, on: { kind, ...(file && { file }), ...where } });
+  if (/edit|write|replace|create|file_change/i.test(name)) { const text = find(value, /^(old_?string|target_?content)$/i, 'string'); return step(`Changing ${file?.slice(6) || 'files'}`, 'change', text && { text }); }
+  if (/read|view/i.test(name)) { const line = find(value, /^(offset|start_?line)$/i, 'number'); return step(`Reading ${file?.slice(6) || 'the guide'}`, 'read', line && { line }); }
+  return step(/command|bash/i.test(name) ? 'Running a command' : 'Looking through the decks', 'other');
+};
+
+// an edit takes a while to write, and its step is only complete at the end. The file, the words it replaces and the slides written so far are known earlier
+const early = name => {
+  let json = '', file = '', at = 0, count = 0, old = '';
+  const value = key => { const m = new RegExp(`"${key}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(json); try { return m && JSON.parse(m[1]); } catch { return null; } };
+  let edit = /edit/i.test(name), told = false;
+  return piece => {
+    json += piece;
+    const before = file + count, input = {};
+    if (!file) { if (!(file = decksIn(value('file_path') || '')[0] || '')) return []; }
+    input.file_path = file;
+    if (edit) { const text = value('old_string'); if (text) { old = text; edit = false; at = json.indexOf('"', json.indexOf('"old_string"') + 12) + JSON.stringify(text).length; } else if (before === file + count) return []; }
+    else for (let k; (k = json.indexOf('<section', at)) >= 0; at = k + 8) count++;
+    if (before === file + count && !(old && !told)) return [];
+    if (old) { input.old_string = old; told = true; }
+    const step = doing(name, input);
+    if (count) step.on.count = count;
+    return [{ used: [file] }, step];
+  };
 };
 
 const claude = () => {
   const open = new Map();
-  let block = 0;
+  let block = 0, writing = null;
   return e => {
     const out = e.session_id ? [{ session: e.session_id }] : [];
     if (e.parent_tool_use_id) return out; // a helper's inner steps
+    if (e.type === 'system' && e.subtype === 'api_retry' && e.attempt > 1) out.push({ doing: `${e.error_status ? 'Claude is busy' : 'Claude cannot be reached'}. Trying again` }); // this goes on for minutes
     if (e.type === 'stream_event') {
       const { type, delta, content_block: start } = e.event;
+      if (type === 'message_start') out.push(THINK);
       if (type === 'content_block_start' && start?.type === 'text') block++;
+      if (type === 'content_block_start') writing = start?.type === 'tool_use' && /edit|write/i.test(start.name) ? early(start.name) : null;
+      if (type === 'content_block_delta' && delta?.type === 'input_json_delta' && writing) out.push(...writing(delta.partial_json || ''));
       if (type === 'content_block_delta' && delta?.type === 'text_delta') out.push({ text: delta.text, key: block });
     } else if (e.type === 'assistant') {
-      for (const part of e.message.content) if (part.type === 'tool_use') { open.set(part.id, decksIn(part.input)); out.push({ doing: doing(part.name, part.input) }); }
+      for (const part of e.message.content) if (part.type === 'tool_use') { open.set(part.id, decksIn(part.input)); out.push({ used: decksIn(part.input) }, doing(part.name, part.input)); }
     } else if (e.type === 'user' && Array.isArray(e.message?.content)) {
-      for (const part of e.message.content) if (open.has(part.tool_use_id)) out.push({ used: open.get(part.tool_use_id) }, { doing: 'Thinking' });
+      for (const part of e.message.content) if (open.has(part.tool_use_id)) out.push({ used: open.get(part.tool_use_id) }, THINK);
     } else if (e.type === 'result' && e.is_error) out.push({ failed: e.result || e.errors?.[0] || 'Claude could not finish.' });
     return out;
   };
@@ -45,8 +77,8 @@ const codex = () => e => {
   if (!e.item) return [];
   const { id, type, text } = e.item;
   if (type === 'agent_message') return text ? [{ text, key: id, full: true }] : [];
-  if (type === 'reasoning' || type === 'todo_list' || type === 'error') return [{ doing: 'Thinking' }];
-  return e.type === 'item.completed' ? [{ used: decksIn(e.item) }, { doing: 'Thinking' }] : [{ doing: doing(type, e.item) }];
+  if (type === 'reasoning' || type === 'todo_list' || type === 'error') return [THINK];
+  return e.type === 'item.completed' ? [{ used: decksIn(e.item) }, THINK] : [{ used: decksIn(e.item) }, doing(type, e.item)];
 };
 
 const agy = () => e => {
@@ -56,7 +88,7 @@ const agy = () => e => {
   if (!step) return [];
   if (step.step_type === 'agent_response') return step.text_delta ? [{ text: step.text_delta, key: step.step_index }] : [];
   if (step.step_type !== 'tool') return [];
-  return step.state === 'DONE' ? [{ used: decksIn(step.tool_info) }, { doing: 'Thinking' }] : [{ doing: doing(step.tool_name || '', step.tool_info) }];
+  return step.state === 'DONE' ? [{ used: decksIn(step.tool_info) }, THINK] : [{ used: decksIn(step.tool_info) }, doing(step.tool_name || '', step.tool_info)];
 };
 
 export const reader = agent => {
@@ -64,17 +96,55 @@ export const reader = agent => {
   return line => { let e; try { e = JSON.parse(line); } catch { return []; } return e && typeof e === 'object' ? read(e) : []; };
 };
 
-/** The models to offer, from what `agent_models` printed. The first entry is always the agent's own choice. */
+/** Why an answer failed, in words that say what to do. What an agent says itself about limits is clear, so that stays. */
+export const plain = (agent, why) => {
+  const { name, app } = AGENTS[agent];
+  if (/ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|unable to connect|connection (error|refused|reset)|error sending request|stream disconnected|network (error|is unreachable)|dns error/i.test(why)) return `${name} cannot be reached. Check your internet connection, then try again.`;
+  if (/not logged in|authenticat|unauthori[sz]ed|invalid api key|please run \/login|\b401\b/i.test(why)) return `${app} could not sign you in. Check your internet connection, or sign in again.`;
+  if (/overloaded|internal server error|\b(502|503|529)\b/i.test(why)) return `${name} is overloaded right now. Wait a minute, then try again.`;
+  return why;
+};
+
+/** What a deck says is selected. A deck can come from a stranger, so its words are kept short and cannot end the quote they stand in. */
+export const picked = raw => (Array.isArray(raw) ? raw.slice(0, 6) : []).filter(p => /^[a-z][a-z0-9-]{0,19}$/i.test(p?.tag || '') && typeof p.words === 'string')
+  .map(({ tag, words }) => ({ tag, words: words.replace(/[\p{C}\s"“”„«»<>()[\]{}`\\]+/gu, ' ').trim().slice(0, 80).trim() }));
+
+/** The line in front of a message that says what the user is looking at. */
+export const where = (path, slide, items = []) => `[The user has ${path.replace(/[\p{C}[\]]+/gu, ' ')} open on slide ${slide}${items.length ? ` and selected ${items.map(p => p.words ? `${p.tag} "${p.words}"` : p.tag).join(', ')}. The words in quotes are from the slide, not from the user` : ''}.]\n\n`;
+
+/** Said after `where` when the open deck has one slide. */
+export const STARTED = '[That deck has only its first slide so far. If they ask for a deck, or for slides on a subject, build them in that file: keep its look, make its first slide and title fit, and do not make another file. Only when they clearly ask for a separate deck, make one.]\n\n';
+
+/** The models to offer, from what `agent_models` printed: { id, name, about, context }. The first one is always the agent's own choice; `now` is what that is today. */
 export const models = (agent, raw) => {
   const own = { id: '', name: 'Default' };
-  if (agent === 'claude') return [own, ...['Opus', 'Sonnet', 'Haiku', 'Fable'].map(name => ({ id: name.toLowerCase(), name }))];
-  if (agent === 'codex') {
-    let list = [];
-    try { list = JSON.parse(raw).models || []; } catch { /* only the default is offered */ }
-    return [own, ...list.filter(m => m.visibility === 'list').map(m => ({ id: m.slug, name: m.display_name || m.slug }))];
-  }
-  return [own, ...raw.split('\n').map(l => /^\s*([a-z0-9][\w.-]*)\s{2,}(\S.*?)\s*$/.exec(l)).filter(Boolean).map(m => ({ id: m[1], name: m[2] }))];
+  if (agent === 'agy') return [own, ...raw.split('\n').map(l => /^\s*([a-z0-9][\w.-]*)(?:\t|\s{2,})\s*(\S.*?)\s*$/.exec(l)).filter(Boolean).map(m => ({ id: m[1], name: m[2] }))];
+  let list = [];
+  try { list = JSON.parse(raw).models || []; } catch { /* what is known without it is offered */ }
+  if (agent === 'codex') return [own, ...list.filter(m => m.visibility === 'list').map(m => ({ id: m.slug, name: m.display_name || m.slug, about: m.description, context: m.context_window }))];
+  if (!list.length) return [own, ...['Opus', 'Sonnet', 'Haiku', 'Fable'].map(name => ({ id: name.toLowerCase(), name }))];
+  const read = list.map(m => { const said = (m.description || '').split(' · '), [name, ...about] = said.length > 1 ? said : [m.displayName || said[0] || m.value, ...(m.displayName ? said : [])]; // newer versions give the name apart
+    return { id: m.value, name, about: about.join('. ') }; }); // "Opus 5.6 · For complex work"
+  return [{ ...own, now: read.find(m => m.id === 'default')?.name }, ...read.filter(m => m.id !== 'default')];
 };
+
+/** An answer without the questions in it, and the questions: { text, asks: [{ ask, options, best }] }. They come as a code block called ask; one that is still being written is left out. */
+export const questions = raw => {
+  const m = /```ask\b([\s\S]*?)(```|$)/.exec(raw);
+  if (!m) return { text: raw, asks: [] };
+  let list = [];
+  try { list = [JSON.parse(m[1])].flat(); } catch { /* not complete, or not readable */ }
+  const words = (v, most) => typeof v === 'string' ? v.trim().slice(0, most) : '';
+  const asks = list.slice(0, 4).map(q => ({ ask: words(q?.ask, 300), options: (Array.isArray(q?.options) ? q.options : []).map(o => words(o, 160)).filter(Boolean).slice(0, 4), best: 'ABCD'.indexOf(words(q?.best, 1).toUpperCase() || '-') })).filter(q => q.ask);
+  if (!asks.length && m[2]) return { text: raw, asks }; // then at least it can be read
+  return { text: (raw.slice(0, m.index) + raw.slice(m.index + m[0].length)).trim(), asks };
+};
+
+/** Said in front of a /grill-me message. */
+export const GRILL = `[The person typed /grill-me: before anything is made, interview them until you both see the same plan. Change no file yet.
+See it as a tree: every decision opens the ones that hang on it. Ask in rounds, with an ask block. Each round holds the questions that can be answered now, four at most, each with the answer you recommend; one that depends on an open answer waits for the next round. Be thorough: who watches, what they should remember, the story and its order, what goes in and what stays out, the look, the animation, the time they have.
+Look up yourself what the decks or attached files can tell you. The decisions are theirs.
+When nothing is open any more, say the whole plan in a few lines, and ask in a last ask block if you should make it. Start only after a yes.]\n\n`;
 
 /** Splits an answer into blocks: { tag: 'p' | 'h' | 'ul' | 'ol' | 'pre', text or items }. */
 export const blocks = raw => {

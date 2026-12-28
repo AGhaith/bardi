@@ -5,8 +5,10 @@ ever write are existing decks/*.html.
 """
 import http.server
 import os
+import re
 import sys
 import threading
+import time
 import webbrowser
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -38,7 +40,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         # a deck comes with its version, which the editor names again when it saves
         target = self.deck()
         if not target:
-            return super().do_GET()
+            return self.send_part() or super().do_GET()
         with target.open("rb") as file:
             version = etag(os.fstat(file.fileno()))  # of the file being sent, even if it is replaced meanwhile
             body = file.read()
@@ -48,6 +50,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("ETag", version)
         self.end_headers()
         self.wfile.write(body)
+
+    def send_part(self):
+        """Send the part of a file a video player asks for. Without it, jumping inside a video fails."""
+        wanted = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        path = Path(self.translate_path(self.path))
+        if not wanted or not path.is_file():
+            return False
+        with path.open("rb") as file:
+            size = os.fstat(file.fileno()).st_size
+            first, last = int(wanted[1]), min(int(wanted[2] or size), size - 1)
+            if first > last:
+                self.send_error(416)
+                return True
+            self.send_response(206)
+            self.send_header("Content-Type", self.guess_type(str(path)))
+            self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+            self.send_header("Content-Length", str(last - first + 1))
+            self.end_headers()
+            file.seek(first)
+            left = last - first + 1
+            while left and (piece := file.read(min(left, 1 << 16))):
+                self.wfile.write(piece)
+                left -= len(piece)
+        return True
 
     def end_headers(self):
         # always serve the latest saved version
@@ -65,22 +91,38 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         with SAVING:
-            # an agent or another tab changed the file since this tab loaded it: keep that version
-            if self.headers.get("If-Match") != etag(target.stat()):
-                self.send_error(412, "The deck changed outside this tab")
-                return
             tmp = target.with_suffix(".html.tmp")
-            tmp.write_bytes(body)
-            os.replace(tmp, target)  # all or nothing: a crash never leaves half a file
+            try:
+                for wait in (.1, .2, .3, .4, 0):
+                    # an agent or another tab changed the file since this tab loaded it: keep that version
+                    if self.headers.get("If-Match") != etag(target.stat()):
+                        self.send_error(412, "The deck changed outside this tab")
+                        return
+                    try:
+                        tmp.write_bytes(body)
+                        os.replace(tmp, target)  # all or nothing: a crash never leaves half a file
+                        break
+                    except PermissionError:  # Windows: another program has the deck open, often only for a moment
+                        time.sleep(wait)
+                else:
+                    self.send_error(423, "The deck is open in another program or read-only")
+                    return
+            finally:
+                tmp.unlink(missing_ok=True)
             version = etag(target.stat())
         self.send_response(204)
         self.send_header("ETag", version)
         self.end_headers()
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # on Windows, reusing the address lets a second start share the port instead of failing
+    allow_reuse_address = os.name != "nt"
+
+
 def main():
     try:
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        server = Server(("127.0.0.1", PORT), Handler)
     except OSError:
         # already running from an earlier start: just open it
         webbrowser.open(URL)

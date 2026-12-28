@@ -29,7 +29,7 @@ fn main() {
     }));
     builder
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(agents::Running::default())
+        .manage(agents::Both::default())
         .manage(update::Found::default())
         .manage(opened::Opened::default())
         .setup(|app| {
@@ -54,6 +54,8 @@ fn main() {
                 .title("Bardi")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(900.0, 600.0)
+                .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled) // the assistant goes on, and gets its pictures, while another window covers this one
+                .disable_drag_drop_handler() // else the page never hears of a file dropped on the chat
                 .visible(false) // ui/app.js shows it once it has something to show
                 // the presenter view is the only second window; its label is in no capability, so it cannot call the app
                 .on_new_window(move |url, features| {
@@ -79,6 +81,13 @@ fn main() {
             library::list_files,
             library::read_file,
             library::write_file,
+            library::attach_file,
+            library::attach_path,
+            library::read_attached,
+            library::place_attached,
+            library::keep_attached,
+            library::taken_names,
+            library::delete_deck,
             library::save_picture,
             library::save_deck,
             opened::opened_file,
@@ -104,7 +113,7 @@ fn main() {
                     if let Some(file) = urls.iter().find_map(|u| u.to_file_path().ok()) { opened::open(app, file); }
                     if let Some(window) = app.get_webview_window("main").filter(|w| w.is_visible().unwrap_or(false)) { let _ = window.unminimize(); let _ = window.set_focus(); }
                 }
-                tauri::RunEvent::Exit => app.state::<agents::Running>().stop(),
+                tauri::RunEvent::Exit => app.state::<agents::Both>().stop(),
                 // a presenter window left open must not keep the app running
                 tauri::RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == "main" => app.exit(0),
                 _ => {}
@@ -135,12 +144,13 @@ fn decks_cannot_leave_for_a_website() {
     for no in ["https://example.com/?all=decks", "http://127.0.0.1:4001/", "https://bardi-share.bardi-backup.workers.dev.evil.example/", "file:///etc/passwd", "http://localhost:4000/"] { assert!(!ask(no), "{no}"); }
 }
 
-/// The browser may be sent to a sign-in page, the privacy notes or a new report, and nowhere else.
+/// The browser may be sent to a sign-in page, the privacy notes, a new report or an assistant's own page, and nowhere else.
 fn may_open(url: &tauri::Url) -> bool {
     let host = url.host_str().unwrap_or("");
     url.scheme() == "https" && url.username().is_empty() && url.port().is_none()
         && (host == "accounts.google.com" || host.ends_with(".neon.tech") || url.as_str() == "https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md"
-            || host == "github.com" && url.path() == "/AGhaith/bardi/issues/new")
+            || host == "github.com" && url.path() == "/AGhaith/bardi/issues/new"
+            || ["https://claude.com/claude-code", "https://developers.openai.com/codex", "https://antigravity.google/"].contains(&url.as_str()))
 }
 
 #[tauri::command]
@@ -159,7 +169,10 @@ fn only_sign_in_and_privacy_pages_open_in_the_browser() {
     assert!(ask("https://ep-a.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/sign-in/social/init?x=1"));
     assert!(ask("https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md"));
     assert!(ask("https://github.com/AGhaith/bardi/issues/new?title=x"));
-    for no in ["http://accounts.google.com/", "https://accounts.google.com.evil.example/", "https://evilneon.tech/", "https://a@accounts.google.com/", "https://github.com/other", "file:///etc/passwd"] {
+    for get in ["https://claude.com/claude-code", "https://developers.openai.com/codex", "https://antigravity.google"] { // AGENTS in ui/agents.js
+        assert!(ask(get), "{get}");
+    }
+    for no in ["http://accounts.google.com/", "https://accounts.google.com.evil.example/", "https://evilneon.tech/", "https://a@accounts.google.com/", "https://github.com/other", "https://claude.com/other", "file:///etc/passwd"] {
         assert!(!ask(no), "{no}");
     }
 }

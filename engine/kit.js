@@ -4,9 +4,10 @@
 //
 // Edit mode: click to select (Shift adds), drag on empty space to box-select, drag to move (snaps to
 // alignment and equal spacing, Ctrl = free), corner handles scale, side handles set width,
-// double-click edits text, T adds a text box, Ctrl+D duplicates, Delete removes, Ctrl+Z / Ctrl+Shift+Z.
+// double-click edits text, T adds a text box, Ctrl+D duplicates, Delete removes, Ctrl+Z / Ctrl+Shift+Z,
+// Ctrl+C / Ctrl+X / Ctrl+V also between slides and decks.
 // D switches between light and dark. Notes for each slide are typed under it; S opens the presenter view.
-// While presenting: L laser pointer, H spotlight, I pen (ink). present.js has all four.
+// While presenting: L laser pointer, H spotlight, I pen (ink), B black screen. present.js has all five.
 // O opens the slide overview: click to jump; in edit mode drag to reorder, duplicate or delete slides.
 (() => {
   // thumbnail inside the menu: no tools, and the slide shows finished instead of mid-animation
@@ -55,6 +56,13 @@
     return root;
   };
   const htmlOf = s => clean(s.cloneNode(true)).outerHTML;
+  // "Slide 3: ..." is what a screen reader says. The number follows the slide's place, and alone it does not make a slide a changed one.
+  const LABEL = /^(<section\b[^>]*?\saria-label="Slide )(\d+)/;
+  const unnumbered = html => html.replace(LABEL, '$1');
+  const number = () => slidesNow().forEach((s, k) => {
+    const was = s.getAttribute('aria-label'), now = was?.replace(/^Slide \d+/, `Slide ${k + 1}`);
+    if (now !== was) s.setAttribute('aria-label', now);
+  });
   // the look belongs to the deck, so it is part of every snapshot: undo, saving and the presenter view all get it
   const LOOK = /^<!--look:([\w-]*)-->/;
   const slidesText = () => slidesNow().map(htmlOf).join('\n');
@@ -103,7 +111,11 @@
     select([]);
     to.push(last);
     last = from.pop();
-    load(last, cur());
+    const was = slidesNow().map(htmlOf), at = cur();
+    load(last, at);
+    // show the slide that changed, or the change happens out of sight
+    const now = slidesNow().map(htmlOf), k = now.findIndex((h, n) => h !== was[n]);
+    if (k > -1 && (now[at] === was[at] || now.length !== was.length)) go(k);
     persist();
     build();
   };
@@ -139,6 +151,7 @@
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
     text: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+    bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
     dot: '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
@@ -146,6 +159,7 @@
     check: '<path d="M20 6 9 17l-5-5"/>',
     warn: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
     play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"/>',
+    add: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 9v6M9 12h6"/>',
     slides: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     export: '<path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/>',
     screens: '<rect x="2" y="3" width="14" height="10" rx="2"/><path d="M20 8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-2M6 17h2"/>',
@@ -187,9 +201,15 @@
       <button class="kit-row" data-act="redo">${icon(I.redo)}<span>Redo</span></button>
     </div>
     <h4>Insert</h4>
+    <button class="kit-row" data-act="add">${icon(I.add)}<span>New slide</span>${key('N')}</button>
     <button class="kit-row" data-act="text">${icon(I.text)}<span>Text box</span>${key('T')}</button>
     <h4>Selection</h4>
     <p class="kit-sel-info">Nothing selected</p>
+    <span class="kit-said" role="status"></span>
+    <div class="kit-style" role="group" aria-label="Text style">
+      <button class="kit-row" data-act="bold" title="${keys('Bold (Ctrl+B)')}" aria-pressed="false" disabled>${icon(I.bold)}<span>Bold</span></button>
+      ${[['fg', 'Text colour'], ['muted', 'Quiet colour'], ['accent', 'Accent colour']].map(([c, name]) => `<button data-color="${c}" title="${name}" aria-label="${name}" aria-pressed="false" disabled></button>`).join('')}
+    </div>
     <button class="kit-row" data-act="dup" disabled>${icon(I.copy)}<span>Duplicate</span>${key('Ctrl D')}</button>
     <button class="kit-row" data-act="delete" disabled>${icon(I.trash)}<span>Delete</span>${key('Del')}</button>
     <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
@@ -198,7 +218,7 @@
   const drawLooks = () => side.querySelectorAll('[data-look-name]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lookName === (document.documentElement.dataset.look || '')));
   drawLooks();
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
-  const selInfo = side.querySelector('.kit-sel-info');
+  const selInfo = side.querySelector('.kit-sel-info'), said = side.querySelector('.kit-said');
   // screen pixels map to stage pixels through the deck's single scale
   const K = () => parseFloat(document.documentElement.style.getPropertyValue('--stage-k')) || 1;
   const marquee = document.createElement('div');
@@ -241,6 +261,13 @@
     el.textContent = field.value;
   });
   field.addEventListener('focusout', () => commit());
+  // words are saved at every pause, not only on leaving the box
+  let pause;
+  body.addEventListener('input', e => {
+    if (e.target !== field && e.target !== typing?.el) return;
+    clearTimeout(pause);
+    pause = setTimeout(commit, 1200);
+  });
 
   const toast = (msg, ms = 2400) => {
     body.querySelector('.kit-toast')?.remove(); // two at once would sit on top of each other
@@ -266,9 +293,41 @@
     if (!add) { sel.forEach(el => el.classList.remove('kit-sel')); sel.clear(); }
     for (const el of els) { sel.add(el); el.classList.add('kit-sel'); }
     needsSel.forEach(b => { b.disabled = !sel.size; });
+    drawStyle();
     selInfo.textContent = sel.size ? `${sel.size} ${sel.size === 1 ? 'item' : 'items'} selected` : 'Nothing selected';
     positionBox();
+    report();
   };
+  // bold and the deck's own three text colours, so a deck keeps its look when the look or theme changes
+  const texts = () => [...new Set([...sel].flatMap(el => [el, ...el.querySelectorAll('[data-kit]')]))].filter(el => el.innerText?.trim() && (!el.querySelector('[data-kit]') || [...el.childNodes].some(n => n.nodeType === 3 && n.data.trim())));
+  const isBold = el => getComputedStyle(el).fontWeight >= 600, hue = b => getComputedStyle(b).color; // a swatch wears its own colour
+  function drawStyle() {
+    const els = texts(), bold = side.querySelector('[data-act="bold"]');
+    bold.disabled = !els.length;
+    bold.setAttribute('aria-pressed', els.length > 0 && els.every(isBold));
+    side.querySelectorAll('[data-color]').forEach(b => {
+      b.disabled = !els.length;
+      b.setAttribute('aria-pressed', els.length > 0 && els.every(el => getComputedStyle(el).color === hue(b)));
+    });
+  }
+  // the item's own style wins when it already looks as asked, so nothing is written that is not needed
+  const style = (name, value, fits) => {
+    const els = texts();
+    if (!els.length) return;
+    for (const el of els) {
+      el.style[name] = '';
+      if (!fits(el)) el.style[name] = value;
+      if (!el.getAttribute('style')) el.removeAttribute('style');
+    }
+    commit();
+    positionBox();
+    drawStyle();
+  };
+  const toggleBold = () => { const on = !texts().every(isBold); style('fontWeight', on ? 700 : 400, el => isBold(el) === on); };
+  const paint = b => style('color', `var(--${b.dataset.color})`, el => getComputedStyle(el).color === hue(b));
+  // the desktop app shows this above a message and sends it along (app/ui/app.js)
+  const looking = () => ({ slide: cur() + 1, picked: [...sel].slice(0, 6).map(el => ({ tag: el.localName, words: (el.innerText || el.textContent || el.getAttribute('aria-label') || el.alt || '').trim().slice(0, 200) })) });
+  const report = () => { if (parent !== window && !frameElement) parent.postMessage(looking(), '*'); };
   const unselect = el => { el.classList.remove('kit-sel'); sel.delete(el); select([...sel]); };
 
   const wake = () => {
@@ -287,6 +346,8 @@
     document.querySelectorAll('.kit-bar [data-mode], .kit-side [data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === m));
     if (m === 'present') { stopTyping(); select([]); field.blur(); }
     else extra?.leave();
+    window.playMedia?.();
+    extra?.send(); // the presenter window shows whether the deck is presenting
     syncNote();
     build();
     wake();
@@ -358,20 +419,92 @@
     commit();
     select(copies);
   };
-  const remove = () => {
+  const ROW = 'li, .steps > div, .terms > div, .why > div, .rules > div';
+  const remove = word => {
     if (!sel.size) return;
     const n = sel.size;
-    // flowing items stay in place, invisible, so nothing else jumps; free text boxes really go
-    for (const el of sel) el.classList.contains('kit-text') ? el.remove() : (el.style.visibility = 'hidden');
+    // flowing items stay in place, invisible, so nothing else jumps; free text boxes really go, and so do rows of a list while it has others
+    for (const el of sel) {
+      const list = el.matches(ROW) ? el.parentElement : null, rescale = list && fitBars(list);
+      if (list && list.children.length > 1 || el.classList.contains('kit-text')) el.remove(); else el.style.visibility = 'hidden';
+      rescale?.();
+    }
     select([]);
     commit();
-    toast(keys(`Deleted ${n} ${n === 1 ? 'item' : 'items'}. Ctrl+Z brings it back.`));
+    toast(keys(`${word || 'Deleted'} ${n} ${n === 1 ? 'item' : 'items'}. Ctrl+Z brings it back.`));
   };
+
+  // ---------- copy, cut, paste ----------
+  // The clipboard gets the words only. The items stay in this browser, so a website cannot put markup into a deck.
+  const CLIP = 'bardi-clip', wordy = el => !el.querySelector('svg, canvas, img, video, table, div, ul, ol');
+  const editing = e => mode === 'edit' && ov.hidden && !typing && e.target !== field;
+  const free = (el, stage) => { // the same words in a text box: same size and weight anywhere, with the colours and fonts of the deck they land in
+    if (el.classList.contains('kit-text')) return clean(el.cloneNode(true)).outerHTML;
+    const t = document.createElement('p'), cs = getComputedStyle(el), k = K(), q = el.getBoundingClientRect(), at = stage.getBoundingClientRect();
+    const probe = document.createElement('i'), size = parseFloat(el.style.scale) || 1;
+    stage.append(probe);
+    const same = (name, tokens) => {
+      const hit = tokens.find(v => { probe.style[name] = `var(${v})`; return cs.getPropertyValue(v) && getComputedStyle(probe)[name] === cs[name]; });
+      return hit ? `var(${hit})` : cs[name];
+    };
+    const color = same('color', ['--fg', '--muted', '--accent']), fontFamily = same('fontFamily', cs.fontWeight > 600 ? ['--display', '--body', '--mono'] : ['--body', '--display', '--mono']);
+    probe.remove();
+    t.className = 'kit-text';
+    t.innerHTML = clean(el.cloneNode(true)).innerHTML;
+    for (const name of ['fontSize', 'fontWeight', 'fontStretch', 'fontStyle', 'letterSpacing', 'lineHeight', 'textAlign', 'textTransform']) t.style[name] = cs[name];
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = new Set([...range.getClientRects()].map(r => Math.round(r.bottom / 8))).size; // one line stays one line in a wider font
+    const wide = lines < 2 ? 'max-content' : Math.ceil(q.width / k / size) + 1 + 'px';
+    Object.assign(t.style, { color, fontFamily, left: Math.round((q.left - at.left) / k) + 'px', top: Math.round((q.top - at.top) / k) + 'px', width: wide, maxWidth: 'none', scale: el.style.scale });
+    return t.outerHTML;
+  };
+  const copy = e => {
+    if (!editing(e) || !sel.size) return false;
+    const els = outermost([...sel]).filter(wordy);
+    if (!els.length) return toast('Only text can be copied. To repeat a drawing, duplicate it or its slide.', 4000), false;
+    const stage = document.querySelector('.stage'), text = els.map(el => el.innerText.trim()).join('\n') || ' ';
+    try { localStorage.setItem(CLIP, JSON.stringify({ text, items: els.map(el => free(el, stage)) })); } catch { /* the words still travel */ }
+    e.clipboardData.setData('text/plain', text);
+    e.preventDefault();
+    return els.length === outermost([...sel]).length || (select(els), true);
+  };
+  document.addEventListener('copy', e => { if (copy(e)) toast(`Copied ${sel.size} ${sel.size === 1 ? 'item' : 'items'}`); });
+  document.addEventListener('cut', e => { if (copy(e)) remove('Cut'); });
+  document.addEventListener('paste', e => {
+    if (!editing(e)) return;
+    const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+    if (!text.trim()) return;
+    e.preventDefault();
+    let clip = null;
+    try { clip = JSON.parse(localStorage.getItem(CLIP)); } catch { /* words from somewhere else */ }
+    const slide = slidesNow()[cur()], tpl = document.createElement('template');
+    if (clip?.text.trim() === text.trim()) tpl.innerHTML = clip.items.join('');
+    else {
+      const t = document.createElement('p');
+      t.className = 'kit-text';
+      t.textContent = text.trim();
+      Object.assign(t.style, { left: '480px', top: '400px', width: '960px', maxWidth: 'none', whiteSpace: 'pre-line' });
+      tpl.content.append(t);
+    }
+    const fresh = [...tpl.content.children], taken = new Set([...slide.querySelectorAll('[data-kit]')].filter(el => !hidden(el)).map(el => { const q = el.getBoundingClientRect(); return `${Math.round(q.left)},${Math.round(q.top)}`; }));
+    const note = noteOf(slide);
+    fresh.forEach(el => { el.removeAttribute('id'); el.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); if (note) note.before(el); else slide.append(el); });
+    // never exactly on top of what is there
+    const busy = () => fresh.some(el => { const q = el.getBoundingClientRect(); return [0, 1, -1].some(a => [0, 1, -1].some(b => taken.has(`${Math.round(q.left) + a},${Math.round(q.top) + b}`))); });
+    for (let n = 0; n < 40 && busy(); n++) fresh.forEach(el => { const [x, y] = getT(el); place(el, x + 24, y + 24); });
+    mark();
+    commit();
+    select(fresh);
+  });
+  // Safari's engine offers these commands without a text selection only when asked to
+  for (const name of ['beforecopy', 'beforecut']) document.addEventListener(name, e => { if (editing(e) && sel.size) e.preventDefault(); });
+  document.addEventListener('beforepaste', e => { if (editing(e)) e.preventDefault(); });
 
   // ---------- text editing ----------
   const startTyping = (el, selectAll) => {
     stopTyping();
-    typing = { el, html: el.innerHTML };
+    typing = { el, html: el.innerHTML, chart: chartOf(el) };
     el.setAttribute('contenteditable', 'plaintext-only');
     el.focus();
     if (selectAll) getSelection().selectAllChildren(el);
@@ -390,13 +523,49 @@
     const el = itemAt(e);
     if (!el) return;
     select([el]);
-    startTyping(el);
+    const row = el.closest('.bars li'), cell = row && (e.target.closest('.bars b, .bars span') || row.querySelector('b'));
+    startTyping(cell || el, cell?.localName === 'b');
+    if (cell?.localName === 'b') return;
+    // the cursor goes where the click was
+    const at = document.caretPositionFromPoint?.(e.clientX, e.clientY), range = at ? new Range() : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+    if (at) range.setStart(at.offsetNode, at.offset);
+    if (range && typing.el.contains(range.startContainer)) getSelection().setBaseAndExtent(range.startContainer, range.startOffset, range.startContainer, range.startOffset);
   });
+  // a number typed into a bar chart moves its bar
+  const amount = words => { // "1,200 km" is 1200 and "1,5" is 1.5
+    const n = words.replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) & 15).replace('٫', '.').match(/\d[\d.,٬\s]*/)?.[0];
+    return n ? parseFloat(n.replace(/[,٬\s](?=\d{3}(?!\d))/g, '').replace(',', '.')) : NaN;
+  };
+  const value = row => parseFloat(row.style.getPropertyValue('--v'));
+  // called before a change; what it returns, called after, sets the longest bar as the scale again. Room the author left above the bars stays
+  const fitBars = chart => {
+    const longest = () => Math.max(...[...chart.children].map(value)), most = longest(), max = parseFloat(chart.style.getPropertyValue('--max'));
+    return () => { if (max > 0) chart.style.setProperty('--max', max > most ? Math.max(max, longest()) : longest() || 1); };
+  };
+  const chartOf = cell => {
+    const row = cell.closest('.bars li');
+    if (cell.localName !== 'b' || !row || !(value(row) >= 0)) return;
+    const was = amount(cell.textContent), scale = was && value(row) ? value(row) / was : 1, rescale = fitBars(row.parentElement);
+    return () => {
+      const now = amount(cell.textContent);
+      if (!(now >= 0)) return;
+      row.style.setProperty('--v', +(now * (Math.abs(scale - 1) < .05 ? 1 : scale)).toFixed(4)); // "3.0" on a bar of 3.03 is only rounded; "1.2M" on 1200000 is a scale
+      rescale();
+    };
+  };
+  document.addEventListener('input', () => typing?.chart?.());
   document.addEventListener('focusout', e => { if (typing && e.target === typing.el) stopTyping(); });
 
   const track = (onMove, onUp) => {
+    const end = () => {
+      removeEventListener('pointermove', onMove);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      onUp();
+    };
     addEventListener('pointermove', onMove);
-    addEventListener('pointerup', () => { removeEventListener('pointermove', onMove); onUp(); }, { once: true });
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
   };
 
   // ---------- box select ----------
@@ -490,6 +659,7 @@
     box.style.display = 'none';
     track(ev => {
       let dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved && Math.hypot(dx, dy) < 4) return; // a click with an unsteady hand
       let gx = null, gy = null;
       const equal = { x: false, y: false };
       if (!ev.ctrlKey && !ev.metaKey) {
@@ -562,13 +732,13 @@
     } else {
       // sides: width, text re-wraps; the opposite side stays put
       setOrigin(el, 'left top');
-      const s = parseFloat(el.style.scale) || 1, k0 = K(), w0 = el.getBoundingClientRect().width / s / k0, [tx] = getT(el);
+      const s = parseFloat(el.style.scale) || 1, k0 = K(), q = el.getBoundingClientRect(), w0 = q.width / s / k0, still = h === 'w' ? 'right' : 'left';
       track(ev => {
         const d = (ev.clientX - sx) / s / k0;
         const w = Math.max(40, h === 'e' ? w0 + d : w0 - d);
         el.style.maxWidth = 'none';
         el.style.width = w.toFixed(2) + 'px';
-        if (h === 'w') place(el, tx + (w0 - w) * s, getT(el)[1]);
+        nudgePx(el, q[still] - el.getBoundingClientRect()[still], 0); // centred or right-to-left text does not grow to the right
         positionBox();
       }, done);
     }
@@ -589,7 +759,7 @@
     if (!sel.has(el)) select([el]);
     drag(e);
   });
-  addEventListener('resize', () => { positionBox(); build(); });
+  addEventListener('resize', () => { positionBox(); build(); strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 
   // ---------- slide thumbnails: overview (O) and the strip along the bottom in edit mode ----------
   const tileFor = (s, edit) => {
@@ -607,6 +777,7 @@
     c.classList.remove('slide');
     c.classList.add('is-active', 'kit-thumb-slide');
     c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    c.querySelectorAll('[autoplay]').forEach(n => n.removeAttribute('autoplay'));
     Object.assign(c.style, { display: cs.display, alignContent: cs.alignContent, padding: cs.padding });
     // fixed 16:9 stage, with the deck's background decor (glows, logo) behind the slide
     const decor = [...document.querySelectorAll('body > [aria-hidden="true"]:not(.slide), .stage > [aria-hidden="true"]:not(.slide)')].map(n => {
@@ -631,14 +802,24 @@
     const k = slidesNow().indexOf(s);
     document.querySelectorAll(`.kit-tile[data-i="${k}"]`).forEach(tile => copyCanvases(s, tile));
   };
+  // the slides the assistant is changing or checking say so (theme.js)
+  let worked = [], doing = 'Editing';
+  const label = (tile, k) => {
+    const on = worked.includes(k + 1), sign = tile.querySelector('.kit-work');
+    tile.setAttribute('aria-label', `Slide ${k + 1}${on ? `, ${doing.toLowerCase()}` : ''}`);
+    if (on && !sign) tile.firstElementChild.insertAdjacentHTML('beforeend', '<div class="kit-work" aria-hidden="true"><i></i><i></i><b>Editing</b></div>');
+    if (!on) return sign?.remove();
+    tile.querySelector('.kit-work b').textContent = doing;
+  };
+  window.markSlide = (list, word) => { worked = list; doing = word === 'Checking' ? word : 'Editing'; document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i))); };
   const fill = (grid, edit) => {
     const old = [...grid.children], at = cur();
     // a slide that did not change keeps its thumbnail; building one copies the whole slide
     slidesNow().forEach((s, k) => {
-      const html = htmlOf(s), hit = old.findIndex(t => t.html === html);
+      const html = unnumbered(htmlOf(s)), hit = old.findIndex(t => t.html === html);
       const tile = hit > -1 ? old.splice(hit, 1)[0] : Object.assign(tileFor(s, edit), { html });
       tile.dataset.i = k;
-      tile.setAttribute('aria-label', `Slide ${k + 1}`);
+      label(tile, k);
       tile.classList.toggle('is-current', k === at);
       tile.querySelector('.kit-tile-foot span').textContent = String(k + 1).padStart(2, '0');
       if (grid.children[k] !== tile) grid.insertBefore(tile, grid.children[k] || null);
@@ -666,7 +847,7 @@
     if (mode !== 'edit') return;
     const keep = strip.scrollLeft;
     fill(strip, true);
-    strip.scrollLeft = keep;
+    if (strip.scrollLeft !== keep) strip.scrollLeft = keep; // setting it at all would stop a scroll on its way
   };
   // rebuild whatever slide lists are showing
   function build() {
@@ -680,13 +861,37 @@
     stripQueued = true;
     requestAnimationFrame(() => { stripQueued = false; buildStrip(); });
   };
+  // the tools, and the desktop app around them, take the accent of the slide on screen
+  const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const rgb = colour => { dot.clearRect(0, 0, 1, 1); dot.fillStyle = '#888'; dot.fillStyle = colour; dot.fillRect(0, 0, 1, 1); return [...dot.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const bright = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const [x, y] = [bright(a), bright(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  const tools = 'adoptedStyleSheets' in document ? new CSSStyleSheet() : null; // not an attribute: that would be saved
+  if (tools) document.adoptedStyleSheets = [...document.adoptedStyleSheets, tools];
+  let worn = '';
+  const wearAccent = () => {
+    const own = getComputedStyle(slidesNow()[cur()] || document.documentElement), kit = getComputedStyle(document.documentElement);
+    const token = name => own.getPropertyValue(name).trim();
+    if (!tools || !token('--accent')) return;
+    const panel = rgb(kit.getPropertyValue('--kit-solid')), end = rgb(kit.getPropertyValue('--kit-fg'));
+    const readable = (c, least) => { for (let k = 0; k < 10 && contrast(c, panel) < least; k++) c = c.map((v, i) => v + (end[i] - v) * .15); return c.map(Math.round); };
+    const accent = readable(rgb(token('--accent')), 4.8), dark = bright(panel) < .2, given = rgb(token('--accent-fill') || token('--accent')), fill = dark ? readable(given, 3) : given;
+    const ink = [rgb(token('--on-accent') || '#191917'), [25, 25, 23], [255, 255, 255]].find(c => contrast(c, fill) >= 4.5) || [0, 0, 0];
+    const css = { accent, fill, ink }, text = Object.entries(css).map(([k, c]) => `--kit-${k}: rgb(${c.join(' ')});`).join(' ');
+    if (text !== worn) tools.replaceSync(`:root:root { ${text} ${worn && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'transition: --kit-accent .5s ease, --kit-fill .5s ease, --kit-ink .5s ease;' : ''} }`);
+    worn = text;
+    if (parent !== window && !frameElement) parent.postMessage({ accents: Object.fromEntries(Object.entries(css).map(([k, c]) => [k, c.join(' ')])) }, '*');
+  };
+  new MutationObserver(wearAccent).observe(document.documentElement, { attributeFilter: ['data-theme', 'data-look'] });
+  wearAccent();
   // keep the highlighted thumbnail in step with the slide on screen
   const deckShow = window.show;
   window.show = n => {
     const from = cur();
     deckShow?.(n);
     const at = cur();
-    if (at !== from) { commit(); extra?.clear(); }
+    if (at !== from) { commit(); extra?.clear(); report(); wearAccent(); }
+    if (extra?.active() === 'black') extra.leave(); // the next slide is there to be seen
     syncNote();
     extra?.send();
     document.querySelectorAll('.kit-strip .kit-tile, .kit-overview .kit-tile').forEach(t => t.classList.toggle('is-current', Number(t.dataset.i) === at));
@@ -717,6 +922,7 @@
   const keepActive = fn => {
     const active = slidesNow()[cur()];
     const result = fn();
+    number();
     const n = slidesNow().indexOf(active);
     go(n > -1 ? n : Math.min(result ?? 0, slidesNow().length - 1));
     commit();
@@ -731,6 +937,18 @@
   const dupSlide = (k, root) => {
     keepActive(() => { const c = clean(slidesNow()[k].cloneNode(true)); slidesNow()[k].after(c); mark(); });
     focusTile(k + 1, root);
+  };
+  const addSlide = () => {
+    stopTyping();
+    const k = cur() + 1, s = document.createElement('section');
+    s.className = 'slide';
+    s.setAttribute('aria-label', `Slide ${k + 1}: New slide`);
+    s.innerHTML = '\n  <div class="wrap">\n    <h2 data-a>New slide</h2>\n    <p class="lead" data-a style="--i:2">Write what it is about.</p>\n  </div>\n';
+    keepActive(() => { slidesNow()[cur()].after(s); mark(); });
+    go(k);
+    const title = s.querySelector('h2');
+    select([title]);
+    startTyping(title, true);
   };
   const delSlide = (k, root) => {
     if (slidesNow().length === 1) return toast('A deck needs at least one slide');
@@ -805,11 +1023,28 @@
     e.stopImmediatePropagation();
   };
 
+  // the next item for Tab; past the last one the browser takes over, so the buttons are always within reach
+  const walk = by => {
+    const all = visibleItems(), at = all.findLastIndex(el => sel.has(el)), next = all[at + by];
+    select(next ? [next] : []);
+    said.textContent = next ? next.getAttribute('aria-label') || next.innerText?.trim().replace(/\s+/g, ' ').slice(0, 120) || 'Drawing' : '';
+    return !!next;
+  };
+  const enter = el => {
+    const first = el.localName === 'div' && !el.matches('.kit-text') && el.querySelector('[data-kit]');
+    if (first) return select([first]);
+    if (el.innerText === undefined) return; // a drawing has no words
+    const number = el.matches('.bars li') && el.querySelector('b');
+    startTyping(number || el, !!number);
+    if (!number) { getSelection().selectAllChildren(el); getSelection().collapseToEnd(); }
+  };
+
   // ---------- keys: run before the deck's own navigation ----------
   addEventListener('keydown', e => {
     if (e.target.isContentEditable || e.target === field) {
       if (e.key === 'Escape') { e.target.blur(); e.preventDefault(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && typing) { e.preventDefault(); toggleBold(); }
       e.stopImmediatePropagation();
       return;
     }
@@ -826,12 +1061,15 @@
     if (!ov.hidden) return overviewKeys(e);
     if (!edit && !mod && !e.altKey && TOOLS[key]) return done(), e.repeat || useTool(...TOOLS[key]);
     if (mod && key === 's') return done(), save();
+    if (mod && key === 'z' && extra?.active() === 'pen') return done(), extra.undo();
     if (edit && mod && (key === 'z' || key === 'y')) return done(), (key === 'y' || e.shiftKey ? redo : undo)();
+    if (edit && mod && key === 'b') return done(), toggleBold();
     if (edit && mod && key === 'd' && !strip.contains(document.activeElement)) return done(), duplicate();
     // a focused thumbnail in the strip: keys act on that slide
     const st = document.activeElement?.closest?.('.kit-strip .kit-tile');
     if (edit && st) {
       const k = Number(st.dataset.i);
+      if (e.key === 'Enter' && st === document.activeElement) return done(), go(k);
       if (e.key === 'Delete' || e.key === 'Backspace') return done(), delSlide(k, strip);
       if (mod && key === 'd') return done(), dupSlide(k, strip);
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -840,6 +1078,11 @@
       }
     }
     if (mod || e.altKey) return;
+    // without a mouse: Tab walks the items, Enter types in one, F6 goes to the sidebar and back
+    const free = !document.activeElement || document.activeElement === body;
+    if (edit && e.key === 'Tab' && free && walk(e.shiftKey ? -1 : 1)) return done();
+    if (edit && e.key === 'Enter' && free && sel.size === 1) return done(), e.repeat || enter([...sel][0]);
+    if (edit && e.key === 'F6') return done(), free ? (side.querySelector('[data-act="bold"]:enabled') || side.querySelector('a, button')).focus() : document.activeElement.blur();
     const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (edit && sel.size && arrows[e.key]) {
       const n = e.shiftKey ? 32 : 4, [dx, dy] = arrows[e.key];
@@ -850,6 +1093,7 @@
     else if (e.key === 'Escape' && sel.size) select([]);
     else if (key === 'o') openOverview();
     else if (edit && key === 't') addText();
+    else if (edit && key === 'n' && !mod && !e.altKey) addSlide();
     else if (edit && key === 'a') play();
     else if (key === 'd' && !mod) toggleTheme();
     else if (key === 'm') location.href = '../index.html';
@@ -860,6 +1104,7 @@
   const onTool = e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (e.detail) b.blur(); // after a mouse click Space and Enter turn the slides again
     const a = b.dataset.act, look = b.dataset.lookName;
     if (look !== undefined) { stopTyping(); wear(look); drawLooks(); commit(); }
     else if (b.dataset.mode === 'present') present();
@@ -873,6 +1118,9 @@
     else if (a === 'undo') undo();
     else if (a === 'redo') redo();
     else if (a === 'text') { closeOverview(); addText(); }
+    else if (a === 'add') { closeOverview(); addSlide(); }
+    else if (a === 'bold') toggleBold();
+    else if (b.dataset.color) paint(b);
     else if (a === 'dup') duplicate();
     else if (a === 'delete') remove();
     else if (a === 'save') save();
@@ -902,7 +1150,7 @@
   const noteless = h => h.replace(NOTE, '').replace(/\s*<\/section>$/, '</section>');
   // the author's text of a slide whose only change is its note, with the new note put in
   const withNote = h => {
-    const written = source.bare.get(noteless(h));
+    const written = source.bare.get(unnumbered(noteless(h)));
     if (written === undefined) return h;
     const note = h.match(NOTE)?.[0].replace(' hidden=""', ' hidden');
     return note ? written.replace(/\s*<\/section>$/, end => `\n  ${note}${end}`) : written;
@@ -922,8 +1170,8 @@
     });
     if (!at.length || html.join('\n') !== orig.replace(LOOK, '')) return; // slides built some other way: save the page itself
     source = {
-      slides: new Map(html.map((h, k) => [h, written[k]])),
-      bare: new Map(html.map((h, k) => [noteless(h), written[k].replace(/\s*<aside class="notes"[^>]*>[\s\S]*?<\/aside>/, '')])),
+      slides: new Map(html.map((h, k) => [unnumbered(h), written[k]])),
+      bare: new Map(html.map((h, k) => [unnumbered(noteless(h)), written[k].replace(/\s*<aside class="notes"[^>]*>[\s\S]*?<\/aside>/, '')])),
       gaps: at.slice(1).map(([a], k) => text.slice(at[k][1], a)),
       head: text.slice(0, at[0][0]),
       tail: text.slice(at.at(-1)[1]),
@@ -936,7 +1184,7 @@
     const tail = now.length === source.count ? source.tail : source.tail.replace(/(id="tot">)\d+/, (_, id) => id + String(now.length).padStart(2, '0'));
     const look = document.documentElement.dataset.look;
     const head = source.head.replace(/<html\b[^>]*>/, tag => tag.replace(/\s+data-look="[^"]*"/, '').replace(/>$/, look ? ` data-look="${look}">` : '>'));
-    return head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(h) ?? withNote(h))).join('') + tail;
+    return head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(unnumbered(h)) ?? withNote(h)).replace(LABEL, (_, words) => words + h.match(LABEL)[2])).join('') + tail;
   };
   const fileName = decodeURIComponent(location.pathname.split('/').pop()) || 'deck.html';
 
@@ -952,7 +1200,13 @@
     if (!response.ok) throw new Error(`Could not load ${url}: ${response.status}`);
     return response;
   };
-  const embeddedURL = async (ref, base, assets) => {
+  // a file that cannot be loaded keeps its address and is named at the end, so one lost picture does not stop the export
+  const embeddedURL = (ref, base, assets) => packedURL(ref, base, assets).catch(err => {
+    console.warn('Left out of the export:', ref, err);
+    assets.lost.add(decodeURI(ref.split(/[?#]/)[0].split('/').pop() || ref));
+    return ref;
+  });
+  const packedURL = async (ref, base, assets) => {
     if (ref.startsWith('#') || ref.startsWith('data:')) return ref;
     const url = new URL(ref, base).href;
     if (!assets.has(url)) assets.set(url, (async () => {
@@ -1003,17 +1257,18 @@
     const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     request.catch(err => console.warn('Full screen unavailable:', err.message));
   };
-  const portableHTML = async () => {
+  const portableHTML = async (lost = new Set()) => {
     const doc = new DOMParser().parseFromString(deckText(), 'text/html');
     doc.documentElement.dataset.theme = document.documentElement.dataset.theme; // export looks the way it does now
-    const assets = new Map();
+    const assets = Object.assign(new Map(), { lost });
     await document.fonts.ready;
     doc.querySelectorAll('aside.notes').forEach(n => n.remove()); // the file goes to the audience
     await inlineStyles(doc, assets);
     await inlineScripts(doc);
-    for (const image of doc.querySelectorAll('img[src]')) {
-      image.setAttribute('src', await embeddedURL(image.getAttribute('src'), document.baseURI, assets));
+    for (const [tag, name] of [['img, video, audio, source', 'src'], ['video', 'poster'], ['image', 'href']]) {
+      for (const el of doc.querySelectorAll(tag)) if (el.hasAttribute(name)) el.setAttribute(name, await embeddedURL(el.getAttribute(name), document.baseURI, assets));
     }
+    doc.querySelectorAll('img[srcset]').forEach(n => n.removeAttribute('srcset')); // the browser would prefer it to the packed picture
     const fullscreen = doc.createElement('script');
     fullscreen.textContent = `document.addEventListener('keydown', ${fullscreenKeys});`;
     doc.body.append(fullscreen);
@@ -1029,12 +1284,13 @@
     stopTyping();
     toast('Preparing HTML…');
     try {
-      const html = await portableHTML();
+      const lost = new Set(), html = await portableHTML(lost);
       const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
       const link = Object.assign(document.createElement('a'), { href: url, download: fileName.replace(/\.html$/i, '') + '-deck.html' });
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      toast('HTML exported. Send the downloaded file.');
+      if (lost.size) toast(`HTML exported, but these files could not be loaded and are missing: ${[...lost].join(', ')}`, 9000);
+      else toast('HTML exported. Send the downloaded file.');
     } catch (err) {
       console.error('HTML export failed:', err);
       toast('Export failed. Open the deck through serve.py and try again.');
@@ -1103,7 +1359,7 @@
       setSave('saved', `to ${fileName}`);
       return known;
     } catch (err) {
-      setSave('error', `${err.message}. Is serve.py still running?`);
+      setSave('error', `${err.message}.${err instanceof TypeError ? ' Is serve.py still running?' : ''}`); // no answer at all is a TypeError
       return version;
     }
   };
@@ -1175,6 +1431,7 @@
     // leaving right after an edit: do not wait for the timer
     addEventListener('pagehide', () => { leaving = true; stopTyping(); commit(); if (saveTimer) write(); });
     addEventListener('pageshow', () => { leaving = false; });
+    window.settle = () => { stopTyping(); commit(); return saveTimer ? write() : opened; }; // before the app loads this deck again (theme.js)
   } else {
     setSave('local');
     handles('readonly', st => st.get(location.pathname))
@@ -1183,13 +1440,13 @@
   }
 
   // ---------- presenting tools: present.js loads the first time one is needed ----------
-  const TOOLS = { l: ['laser', 'Laser pointer'], h: ['spot', 'Spotlight. Scroll to resize'], i: ['pen', 'Pen'] };
+  const TOOLS = { l: ['laser', 'Laser pointer'], h: ['spot', 'Spotlight. Scroll to resize'], i: ['pen', 'Pen'], b: ['black'], '.': ['black'] };
   let id = Math.random().toString(36).slice(2, 8); // names this tab to its presenter window, across reloads
   try { id = sessionStorage.getItem('bardi-tab') || id; sessionStorage.setItem('bardi-tab', id); } catch {}
   let dirty = false;
   const state = () => ({ i: cur(), html: (dirty ||= last !== orig) ? last : null });
   let loading = null;
-  const withExtra = fn => (loading ||= import('./present.js').then(m => (extra = m.setup({ id, state, go }))))
+  const withExtra = fn => (loading ||= import('./present.js').then(m => (extra = m.setup({ id, state, go, presenting: () => mode === 'present' }))))
     .then(fn)
     .catch(err => {
       loading = null;
@@ -1200,7 +1457,7 @@
     withExtra(x => x.open() || toast('Pop-up blocked. Allow pop-ups for this page, then press S again.', 7000));
   }
   function useTool(name, label) {
-    withExtra(x => { if (mode === 'present' && x.toggle(name)) toast(`${label}. Esc to stop.`); });
+    withExtra(x => { if (mode === 'present' && x.toggle(name) && label) toast(`${label}. Esc to stop.`); });
   }
   // a presenter window that is already open finds this tab again after a reload
   const greet = ({ data, source }) => {

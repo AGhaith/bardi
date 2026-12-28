@@ -1,0 +1,211 @@
+// The editor's behaviour, on a copy of the project in a temporary folder. Needs Playwright, like check-slides.mjs.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const copy = mkdtempSync(join(tmpdir(), 'bardi-editor-'));
+for (const name of ['engine', 'decks', 'index.html', 'serve.py']) cpSync(join(root, name), join(copy, name), { recursive: true });
+
+// serve.py without its fixed port and without opening a browser
+const server = spawn('python3', ['-c', `
+import http.server, serve
+serve.Handler.log_message = lambda *a: None
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), serve.Handler)
+serve.HOSTS.add(f'127.0.0.1:{server.server_port}')
+print(server.server_port, flush=True)
+server.serve_forever()`], { cwd: copy, stdio: ['ignore', 'pipe', 'inherit'] });
+const port = await new Promise((resolve, reject) => {
+  server.stdout.once('data', d => resolve(Number(d)));
+  server.once('exit', () => reject(new Error('serve.py did not start')));
+});
+const deck = `http://127.0.0.1:${port}/decks/welcome.html`;
+const file = async () => (await fetch(deck)).text();
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(deck + '#5');
+  await page.locator('.kit-strip .kit-tile').first().waitFor();
+
+  const slide = () => page.evaluate(() => [...document.querySelectorAll('.slide')].findIndex(s => s.classList.contains('is-active')) + 1);
+  const title = page.locator('.slide.is-active :is(h1, h2)[data-kit]').first();
+  const moved = () => title.evaluate(el => el.style.translate);
+  const box = await title.boundingBox(), x = box.x + 30, y = box.y + box.height / 2;
+  const drag = async (dx, dy) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+
+  await drag(2, 1);
+  assert.equal(await moved(), '', 'a click with an unsteady hand moves nothing');
+  await drag(60, 40);
+  const there = await moved();
+  assert.notEqual(there, '', 'a drag moves the item');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('End');
+  assert.notEqual(await slide(), 5);
+  await page.keyboard.press('Control+z');
+  assert.equal(await slide(), 5, 'undo shows the slide it changed');
+  assert.equal(await moved(), '');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Control+Shift+z');
+  assert.equal(await slide(), 5, 'redo shows the slide it changed');
+  assert.equal(await moved(), there);
+
+  const saved = async words => {
+    for (let n = 0; n < 40; n++) {
+      if ((await file()).includes(words)) return true;
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+  };
+  await page.locator('.kit-notes textarea').click();
+  await page.keyboard.type('remember the numbers');
+  assert.ok(await saved('remember the numbers'), 'a note is saved while it is being typed');
+  await page.keyboard.type(' twice');
+  assert.match(await page.locator('.kit-notes textarea').inputValue(), /remember the numbers twice$/, 'the caret stays in the notes');
+  await page.keyboard.press('Escape');
+  assert.ok(await saved('numbers twice'));
+
+  await title.dblclick();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' again');
+  assert.ok(await saved(' again</h'), 'words are saved while they are being typed');
+  await page.keyboard.type(' and on');
+  assert.match(await title.innerText(), / again and on$/, 'typing goes on after a save');
+  await page.keyboard.press('Escape');
+  assert.ok(await saved(' again and on</h'));
+
+  const key = process.platform === 'darwin' ? 'Meta' : 'Control', boxes = page.locator('.slide.is-active .kit-text');
+  await title.click();
+  await page.keyboard.press(key + '+c');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press(key + '+v');
+  assert.match(await boxes.last().innerText(), / again and on$/, 'text can be copied to another slide');
+  await page.keyboard.press(key + '+x');
+  assert.equal(await boxes.count(), 0, 'cut takes it away');
+  await page.evaluate(() => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'Pasted <img src=x>');
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  assert.equal(await boxes.last().innerHTML(), 'Pasted &lt;img src=x&gt;', 'words from elsewhere never become markup');
+  assert.ok(await saved('Pasted &lt;img'));
+
+  assert.doesNotMatch(await file(), /contenteditable|kit-sel|data-kit=/, 'nothing of the editor is in the file');
+  await page.keyboard.press('p');
+  await page.waitForFunction(() => document.fullscreenElement);
+  const black = () => page.locator('.kit-fx[data-tool="black"]').count();
+  await page.keyboard.press('b');
+  await page.locator('.kit-fx').waitFor();
+  assert.equal(await black(), 1, 'B makes the screen black');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await black(), 0, 'the next slide brings the deck back');
+
+  // the pen takes back one stroke at a time
+  const ink = () => page.evaluate(() => { const c = document.querySelector('.kit-fx'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((n, v, k) => n + (k % 4 === 3 && v > 0), 0); });
+  const draw = async y => { await page.mouse.move(300, y); await page.mouse.down(); await page.mouse.move(700, y, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(100); };
+  await page.keyboard.press('i');
+  await page.locator('.kit-fx[data-tool="pen"]').waitFor();
+  await draw(300);
+  const first = await ink();
+  await draw(400);
+  assert.ok(first > 0 && await ink() > first, 'the pen draws');
+  for (const left of [first, 0, 0]) { await page.keyboard.press(key + '+z'); await page.waitForTimeout(100); assert.equal(await ink(), left, 'one stroke is taken back'); }
+
+  // a side handle moves its own side only, wherever the text starts
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // a title that is still arriving changes its width
+  for (const [n, dir, side] of [[1, 'ltr', 'e'], [2, 'rtl', 'e'], [3, 'rtl', 'w']]) {
+    await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?${n}#2`);
+    await page.locator('.kit-strip .kit-tile').first().waitFor();
+    await page.evaluate(d => document.documentElement.setAttribute('dir', d), dir);
+    await page.waitForTimeout(400); // the stage finds its size
+    await title.click();
+    const handle = await page.locator(`.kit-box [data-h="${side}"]`).boundingBox(), before = await title.boundingBox(), by = side === 'e' ? 50 : -50;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 + by, handle.y + handle.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    const after = await title.boundingBox(), left = after.x - before.x, right = left + after.width - before.width;
+    assert.ok(Math.abs(left - (side === 'w' ? by : 0)) < 2 && Math.abs(right - (side === 'e' ? by : 0)) < 2, `${dir}, handle ${side}: left ${left}, right ${right}`);
+    await page.keyboard.press(key + '+z');
+  }
+
+  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?n#11`);
+  await page.locator('.kit-strip .kit-tile').first().waitFor();
+  const count = await page.locator('.slide').count();
+  await page.keyboard.press('End');
+  await page.keyboard.press('n');
+  await page.keyboard.type('Next year');
+  assert.equal(await page.locator('.slide').count(), count + 1, 'N adds one slide, and is a letter while typing');
+  assert.equal(await page.locator('.slide').last().locator('h2').innerText(), 'Next year', 'typing replaces its heading');
+  await page.waitForTimeout(1200);
+  assert.ok(await page.evaluate(() => { const t = document.querySelector('.kit-strip .is-current').getBoundingClientRect(), s = document.querySelector('.kit-strip').getBoundingClientRect(); return t.left >= s.left && t.right <= s.right + 1; }), 'its thumbnail is in view');
+  await page.locator('.kit-strip .kit-tile').nth(1).getByRole('button', { name: 'Duplicate slide' }).click();
+  const labels = await page.evaluate(() => [...document.querySelectorAll('.slide')].map(s => s.getAttribute('aria-label')));
+  assert.ok(labels.every((l, k) => l.startsWith(`Slide ${k + 1}: `)), 'the slide numbers a screen reader says follow the order');
+
+  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?bars#10`);
+  await page.waitForTimeout(400); // the stage finds its size
+  const chart = page.locator('.slide.is-active .bars').first(), style = (el, name) => el.evaluate((e, n) => e.style.getPropertyValue(n).trim(), name);
+  await chart.locator('b').nth(2).dblclick();
+  await page.keyboard.type('6,000 m');
+  assert.equal(await style(chart.locator('li').nth(2), '--v'), '6000', 'a typed number moves its bar');
+  assert.equal(await style(chart, '--max'), '6000', 'and the longest bar sets the scale');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Delete');
+  assert.equal(await chart.locator('li').count(), 3, 'a deleted bar leaves no gap');
+  assert.equal(await style(chart, '--max'), '3.03', 'and the next longest sets the scale');
+
+  await title.click();
+  await page.locator('[data-color="accent"]').click();
+  assert.equal(await title.evaluate(e => e.style.color), 'var(--accent)', 'text takes a colour of the deck');
+  await page.keyboard.press('Control+b');
+  assert.equal(await title.evaluate(e => e.style.fontWeight), '400');
+  await page.keyboard.press('Control+b');
+  assert.equal(await title.evaluate(e => e.style.fontWeight), '', 'bold again is its own weight again');
+
+  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?steps#2`);
+  await page.waitForTimeout(400); // the stage finds its size
+  const steps = page.locator('.slide.is-active .steps').first(), columns = () => steps.evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
+  assert.equal(await columns(), 3);
+  await steps.locator('h3').nth(1).click({ modifiers: ['Alt'] });
+  await page.keyboard.press('Delete');
+  assert.equal(await columns(), 2, 'two steps share the width');
+
+  await page.goto(`http://127.0.0.1:${port}/decks/blocks.html?keys#2`);
+  await page.waitForTimeout(400);
+  const chosen = page.locator('.stage .kit-sel');
+  await page.keyboard.press('Tab');
+  assert.equal(await chosen.evaluate(e => e.localName), 'h2', 'Tab selects without a mouse');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('!');
+  await page.keyboard.press('Escape');
+  assert.match(await chosen.innerText(), /!$/, 'Enter types at the end');
+  await page.keyboard.press('F6');
+  await page.keyboard.press('Enter');
+  assert.equal(await chosen.evaluate(e => e.style.fontWeight), '400', 'Enter presses the focused button');
+  assert.match(page.url(), /#2$/, 'and does not turn the slide');
+  await page.keyboard.press('F6');
+  for (let i = 0; i < 40 && await chosen.count(); i++) await page.keyboard.press('Tab');
+  assert.equal(await chosen.count(), 0, 'and Tab leaves the slide after the last one');
+
+  assert.deepEqual(errors, []);
+  console.log('The editor behaves.');
+} finally {
+  await browser.close();
+  server.removeAllListeners('exit');
+  server.kill();
+  rmSync(copy, { recursive: true });
+}

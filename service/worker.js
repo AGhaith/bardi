@@ -2,7 +2,7 @@
 // The app only ever holds a person's own session, never a database or storage key.
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { store } from './store.js';
+import { cut, store } from './store.js';
 
 const APP = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'];
 const BIGGEST = 20 * 1024 * 1024, ROOM = 100 * 1024 * 1024; // one file, one account
@@ -166,7 +166,7 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     if (body.length > BIGGEST) return no(413, 'That deck is larger than 20 MB.');
     if (body[0] !== 0x1f || body[1] !== 0x8b) return no(400, 'That is not a packed deck.');
     let title = '';
-    try { title = decodeURIComponent(request.headers.get('X-Title') || '').slice(0, 120); } catch { /* no title */ }
+    try { title = cut(decodeURIComponent(request.headers.get('X-Title') || ''), 120); } catch { /* no title */ }
     const [{ used, known }] = await sql`select (select coalesce(sum(size), 0) from public.files where owner = ${owner}) + (select coalesce(sum(size), 0) from public.shares where owner = ${owner} and path <> ${path}) as used, exists(select from neon_auth."user" where id = ${owner}) as known`;
     if (!known) return no(401, 'This account was deleted.');
     if (Number(used) + body.length > ROOM) return no(413, 'Your backup and shared decks are full (100 MB).');

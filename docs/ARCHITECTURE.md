@@ -22,13 +22,15 @@ engine/             What every deck and the menu run on.
   kit.js, kit.css   The editor. Every class and variable starts with kit-.
   present.js        Presenter view, laser, spotlight and pen. kit.js imports it on first use.
   picture.js        Takes a small picture of a deck's first slide for the menu, and keeps it in the browser.
+  water.js          Water over the slide the assistant is changing, in the desktop app, and only there. It bends a picture of the slide, never the slide.
+  look.html, look.js  Pictures of slides at several moments of their animation, for the assistant in the desktop app.
   scene.js          3D scenes: clock, rendering, thumbnails. Only decks with 3D load it.
   three.js          three.js in one file. Do not edit.
   fonts/            Self-hosted fonts and their license.
   bardi-on-*.svg    The logo, for dark and light backgrounds.
 app/                Desktop app for Mac and Windows.
 service/            Online part of the app: backup, share links and the store.
-tests/              Checks for serve.py. The app and the service keep their own.
+tests/              Checks for serve.py, the slides and the editor. The app and the service keep their own.
 docs/               This file, the privacy page and screenshots.
 site/               The website's front page. .github/workflows/pages.yml puts it online with decks/ and engine/ beside it.
 bardi.md            The skill that teaches agents to make good decks.
@@ -74,7 +76,7 @@ A slide's notes are an `<aside class="notes" hidden>` that is its last child. Th
 
 The presenter window is the deck's address with `?presenter=<tab>`. `kit.js` hands it straight to `present.js`, so it never runs the editor or saves. It shows the current and next slide in two frames of the deck, and talks to the deck's tab over a `BroadcastChannel`: it asks to move, and the tab answers with the slide number and, after edits, the slides. It works on its own if the tab is closed.
 
-Laser, spotlight and pen draw on one canvas added to `body` while a tool is on. Pen strokes are kept in stage pixels.
+Laser, spotlight, pen and the black screen draw on one canvas added to `body` while a tool is on. Pen strokes are kept in stage pixels.
 
 ## 3D
 
@@ -97,6 +99,10 @@ export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 `app/src/chat.md` is what every assistant is told, on top of `AGENTS.md` and the skill `bardi.md`. Claude Code and Codex get it as instructions, Antigravity with the first message. Its limits are also enforced: `chat` in `agents.rs` reads the app's own files before a message and puts back any that changed, so only decks, the list and pictures can change.
 
+A message also says where the user is: the deck, the slide and what is selected on it. The deck reports that itself (`report` in `kit.js`), and a deck can come from a stranger, so `picked` and `where` in `app/ui/agents.js` shorten it and keep it inside its quotes.
+
+After an answer that changed slides, the assistant is shown them, twice at most. `app/ui/look.js` works out which slides look different, opens `engine/look.html` in a frame nobody sees, and passes the pictures on with a message of its own. `engine/look.js` holds the animations of a slide and sets them to seven moments, so nothing has to play. The pictures are deleted when the answer is done. If all is well the assistant says OK, and the chat does not show it.
+
 ## Updates
 
 `app/src/update.rs` asks GitHub for `latest.json` when the app starts and every six hours. The person decides when to download and when to restart. Only a file signed with the release key is installed; the matching public key is `pubkey` in `app/tauri.conf.json`. Every installed app trusts that one key. Lose it and no installed app can update again, so keep a copy somewhere safe.
@@ -109,13 +115,13 @@ To release:
 
 ## Deck store
 
-`app/ui/store.js` shows the store and `service/store.js` keeps it. An upload has two files: the page people watch, which runs in the same closed frame as a shared deck, and the deck they download, with its pictures. They are made on the author's computer and could differ, so the keeper sees every piece of code in the download before approving it. A downloaded deck runs next to the person's other decks. `on_navigation` in `main.rs` and the server's policy keep it from sending anything away, but it could still change them.
+`app/ui/store.js` shows the store and `service/store.js` keeps it. An upload has two files: the page people watch, which runs in the same closed frame as a shared deck, and the deck they download, with its pictures. They are made on the author's computer and could differ, so the keeper sees every piece of code in the download before approving it. The author's decks that are waiting or were declined are listed at the top of the store, so they can be withdrawn even without the deck's file. A downloaded deck runs next to the person's other decks. `on_navigation` in `main.rs` and the server's policy keep it from sending anything away, but it could still change them.
 
 `app/ui/sand.js` draws the desert behind it with one small WebGL shader. It stops when the store closes, and stands still for people who ask for less motion. Words sit straight on it, so keep its colours within the contrast rule in both themes.
 
 ## Deck files
 
-A `.bardi` file is gzipped JSON: `{ "bardi": 1, "html": …, "images": { "decks/img/a.webp": base64 } }`. The HTML is the deck file as it is, notes included. Raise the number only if an older app could not read the file. `app/ui/opened.js` writes and reads it, and `app/src/opened.rs` takes the file from the system: an event on the Mac, an argument on Windows, where a second start hands it to the app that is open.
+A `.bardi` file is gzipped JSON: `{ "bardi": 1, "html": …, "images": { "decks/img/a.webp": base64 } }`. `images` also holds videos and sounds. The HTML is the deck file as it is, notes included. Raise the number only if an older app could not read the file. `app/ui/opened.js` writes and reads it, and `app/src/opened.rs` takes the file from the system: an event on the Mac, an argument on Windows, where a second start hands it to the app that is open.
 
 A file can come from anyone, so it is shown before it is added. The server gives that page (`/opened/deck`) a sandbox policy: no address of its own, nothing but its own content and `engine/`. Adding uses `arrange()` in `bundle.js`, the same as the store, so no file here is replaced. From then on it runs next to the other decks, which is why the page warns about code and shows it.
 
@@ -123,7 +129,7 @@ The file type is declared twice: `fileAssociations` in `app/tauri.conf.json`, an
 
 ## Sharing
 
-The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `service/`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep one empty module around the square, or phones stop reading it.
+The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `service/`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep the rings pale, and two empty modules around the square, or phones have trouble reading it.
 
 ## The server
 
@@ -147,9 +153,9 @@ The icon has three drawings in `app/icons/source/`: `icon-16.svg` for 16 and 24 
 ```
 app/src/main.rs     Starts everything and opens the window.
 app/src/server.rs   serve.py again, in Rust, with the same four protections.
-app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates add new example decks and refresh the ones nobody changed (`.delivered` holds them as delivered). A deck the person edited, deleted or made is never touched.
+app/src/library.rs  The folder with the decks. The first start copies the repo's files there; updates add new example decks and refresh the ones nobody changed (`.delivered` holds them as delivered). A deck the person edited, deleted or made is never touched. Any other file they changed, such as one in `engine/`, is replaced, and their version is kept in `replaced-by-update/`.
 app/src/agents.rs   Runs Claude Code, Codex or the Antigravity CLI for the chat.
-app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), welcome.js (first launch; img/ holds the dune pictures behind it), backup.js (account and backup), profile.js (picture and username in Account), join.js (the questions after a first sign-in), date.js (the date field; use it wherever a date is asked), sync.js, pack.js (makes uploads smaller), sound.js (made in code, no audio files).
+app/ui/             The window: app.js (panel and chat), agents.js (reads what the agents print), desert.js (a full page with the dunes from img/ behind it), welcome.js (first launch) and newdeck.js (a new deck), which both use it, backup.js (account and backup), profile.js (picture and username in Account), join.js (the questions after a first sign-in), date.js (the date field; use it wherever a date is asked), sync.js, pack.js (makes uploads smaller), sound.js (made in code, no audio files).
 app/tests/          Tests of the window's scripts.
 ```
 
@@ -157,9 +163,11 @@ app/tests/          Tests of the window's scripts.
 
 **Chat.** Each message starts the agent's own command line tool once, and later messages continue its session. `agents.rs` gives every agent the same limits: it may read and change files in the library, but not outside it. `agents.js` turns their three output formats into the same few events. To add an agent, add its arguments in `arguments()`, its reader and name in `agents.js`, and a case in `agents.test.mjs`. If someone switches agents in the middle of a chat, the new one is sent what it missed.
 
-**Undo.** Before each message `library.rs` copies the decks to `.history/` in the library and keeps the last 30 copies. Undo puts the changed files back, after making another copy, so it can be undone too.
+**Undo.** Before each message `library.rs` copies the decks to `.history/` in the library and keeps the last 30 copies. A deck that did not change shares one file with the copy before. Undo puts the changed files back, after making another copy, so it can be undone too. In `decks/list.js` it puts back only the entries that answer changed, because the person may have made or renamed decks since.
 
-**Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup. `pack.js` compresses decks and shrinks large pictures in the uploaded copy only. A fingerprint of the original goes with it, so the smaller copy is not taken for a different picture.
+**New, rename, duplicate, delete.** The menu page (`index.html`) only says which deck was clicked. The questions and the changes to files are in the app’s own page (`app/ui/manage.js`), so a deck’s code cannot do any of it, and the app listens only while the menu is open. `list.js` in `app/ui/` changes one entry of `decks/list.js` as text and never runs the file. `newdeck.js` asks for a title, a look and who writes it; `starter.js` holds the slides of a new deck. `listAll` adds an entry for any deck file without one, when the app starts and after each answer. The app keeps the text of the last list the menu could read. If `list.js` gets a mistake, a button in the menu puts that text back. Links, store entries and backups go by file name, so a new deck never takes the name of a deleted one (`taken_names` in `library.rs`).
+
+**Backup.** `sync.js` decides what to do with each file by comparing three things: this computer, the backup, and what both had last time. A deck changed on two computers is kept twice, never overwritten. Deleting a deck does not delete its backup. Videos, sounds and AVIF pictures are not backed up yet, because the service refuses them, and Account says how many are left out. `pack.js` compresses decks and shrinks large pictures in the uploaded copy only. A fingerprint of the original goes with it, so the smaller copy is not taken for a different picture.
 
 **Google sign-in.** The app asks the service to start, keeps a secret half called `challenge`, and opens Google's page in the browser. Google returns through the service to `http://127.0.0.1:<port>/signed-in` with the other half. `server.rs` passes that to the window, and only both halves together give a session. To see the welcome screens again, remove `welcomed` from the app's local storage.
 

@@ -1,13 +1,17 @@
-// Packs a deck with its pictures for the store, and works out how a downloaded one fits among the decks already here.
-const PICTURE = /(?<![\w./-])img\/([^"'()\s\\?#<>&]+\.(?:png|jpe?g|gif|webp|svg))/gi;
+// Packs a deck with its pictures and videos for the store, and works out how a downloaded one fits among the decks already here.
+const FILE = /(?<![\w./-])(?:\.\/)?img\/[^"'()\s\\?#<>&]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|m4a|wav|ogg)(?![\w-])/gi;
 const plain = name => { try { return decodeURIComponent(name); } catch { return name; } };
 
-/** Every picture a deck names: [{ref: as written, path: on disk}]. */
-export const pictures = html => [...new Set([...html.matchAll(PICTURE)].map(m => m[0]))].map(ref => ({ ref, path: 'decks/' + plain(ref) }));
+const onDisk = ref => 'decks/' + plain(ref.replace(/^\.\//, ''));
+
+/** Every picture, video and sound a deck names, as paths on disk. */
+export const pictures = html => [...new Set((html.match(FILE) || []).map(onDisk))];
+/** The deck with other addresses for them. `to(path)` gives the new one, or nothing to leave it as it is. */
+export const readdress = (html, to) => html.replace(FILE, ref => to(onDisk(ref)) ?? ref);
 
 /** A file name made from a title that no file has yet. */
 export function freeName(title, taken, folder = 'decks/', end = '.html') {
-  const slug = title.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'deck';
+  const slug = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'deck';
   for (let n = 1; ; n++) {
     const path = `${folder}${slug}${n > 1 ? `-${n}` : ''}${end}`;
     if (!taken.has(path)) return path;
@@ -27,8 +31,8 @@ export const toBytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0))
 /** What to write for a downloaded deck. `has(path)` gives the bytes of a file here. Pictures already here are used again; other pictures of the same name keep theirs. */
 export async function arrange({ html, images }, title, taken, has) {
   if (typeof html !== 'string' || !images || typeof images !== 'object') throw new Error('This deck is damaged.');
-  const files = [], names = new Set(taken);
-  for (const { ref, path } of pictures(html)) {
+  const files = [], names = new Set(taken), moved = new Map();
+  for (const path of pictures(html)) {
     if (typeof images[path] !== 'string' || !/^decks\/img\/[^/\\]+$/.test(path)) continue;
     const bytes = toBytes(images[path]);
     let to = path;
@@ -37,13 +41,13 @@ export async function arrange({ html, images }, title, taken, has) {
       if (here.length === bytes.length && here.every((b, k) => b === bytes[k])) continue;
       const end = path.slice(path.lastIndexOf('.'));
       to = freeName(`${title} ${path.slice(10, -end.length)}`, names, 'decks/img/', end);
-      html = html.split(ref).join(encodeURI(to.slice(6)));
+      moved.set(path, encodeURI(to.slice(6)));
     }
     names.add(to);
     files.push({ path: to, bytes });
   }
   const path = freeName(title, taken);
-  return { path, files: [...files, { path, bytes: new TextEncoder().encode(html) }] };
+  return { path, files: [...files, { path, bytes: new TextEncoder().encode(readdress(html, p => moved.get(p))) }] };
 }
 
 /** The parts of a deck that can do something, for the person who approves it. */

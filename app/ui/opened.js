@@ -1,10 +1,10 @@
-// A deck in one .bardi file: the slides, their pictures and the notes, zipped. It is made here, and shown in a locked frame before it is added.
-import { arrange, pictures, scripts, toText } from './bundle.js';
+// A deck in one .bardi file: the slides, their pictures and videos and the notes, zipped. It is made here, and shown in a locked frame before it is added.
+import { arrange, pictures, readdress, scripts, toText } from './bundle.js';
 import { pack } from './pack.js';
 import { listMissing } from './sync.js';
 
-const LIST = 'decks/list.js', LARGEST = 300 * 1024 * 1024, KIND = /\.(\w+)$/, text = new TextDecoder();
-const MIME = { png: 'png', jpg: 'jpeg', jpeg: 'jpeg', gif: 'gif', webp: 'webp', svg: 'svg+xml' };
+const LIST = 'decks/list.js', LARGEST = 300 * 1024 * 1024, ROOM = 100 * 1024 * 1024, KIND = /\.(\w+)$/, text = new TextDecoder();
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg' };
 
 /** Unzips, but stops early: a small file can unpack into something that fills the memory. */
 async function unzip(bytes) {
@@ -28,8 +28,8 @@ export async function unzipDeck(bytes) {
 
 /** The deck as a page that needs nothing from the library but the engine. */
 function preview({ html, images }) {
-  for (const { ref, path } of pictures(html)) if (typeof images[path] === 'string') html = html.split(ref).join(`data:image/${MIME[KIND.exec(path)[1].toLowerCase()]};base64,${images[path].replace(/[^\w+/=]/g, '')}`);
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const inside = path => typeof images[path] === 'string' ? `data:${MIME[KIND.exec(path)[1].toLowerCase()]};base64,${images[path].replace(/[^\w+/=]/g, '')}` : null;
+  const doc = new DOMParser().parseFromString(readdress(html, inside), 'text/html');
   doc.querySelectorAll('script[src$="/kit.js"], script[src$="/theme.js"], aside.notes').forEach(el => el.remove()); // the editor, which has nothing to save here
   doc.documentElement.dataset.theme = document.documentElement.dataset.theme;
   return new TextEncoder().encode('<!doctype html>\n' + doc.documentElement.outerHTML);
@@ -49,7 +49,7 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
     draw();
     const { title, slides } = deck;
     try {
-      const { path, files } = await arrange(deck, title, new Set((await invoke('list_files')).map(f => f.path)), read);
+      const { path, files } = await arrange(deck, title, new Set(await invoke('taken_names')), read);
       for (const file of files) await write(file.path, file.bytes);
       await write(LIST, new TextEncoder().encode(listMissing(text.decode(await read(LIST)), [{ path, title, about: '', slides, date: new Date().toISOString().slice(0, 10) }])));
       busy = false;
@@ -97,14 +97,18 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
   const fileBox = path => {
     const box = make('div', { className: 'offer' });
     const render = (note = '', wrong = '', wait = false) => box.replaceChildren(make('h3', { textContent: 'Bardi file' }),
-      p('One file with the slides, pictures and your notes. Anyone with the Bardi app can open, present and change it.'),
+      p('One file with the slides, pictures, videos and your notes. Anyone with the Bardi app can open, present and change it.'),
       wait ? p('Saving the file', 'wait') : make('button', { className: 'again', textContent: 'Save as a file', onclick: save }), ...(note ? [p(note)] : []), ...(wrong ? [problem(wrong)] : []));
     async function save() {
       render('', '', true);
       try {
-        const { source, title } = await copy(path), images = {}, here = new Set((await invoke('list_files')).map(f => f.path));
-        for (const { path: picture } of pictures(source)) if (here.has(picture)) images[picture] = toText(await read(picture));
-        const name = await invoke('save_deck', await zip(source, images), { headers: { name: encodeURIComponent(title) } });
+        const { source, title } = await copy(path), images = {}, here = new Map((await invoke('list_files')).map(f => [f.path, f.size])), parts = pictures(source).filter(f => here.has(f));
+        const tooLarge = new Error('This deck is larger than 100 MB, which is more than Bardi opens. Use shorter videos or smaller pictures, then try again.');
+        if (parts.reduce((sum, f) => sum + here.get(f), 0) > ROOM) throw tooLarge; // before any of it is read
+        for (const part of parts) images[part] = toText(await read(part));
+        const file = await zip(source, images);
+        if (file.length > ROOM) throw tooLarge;
+        const name = await invoke('save_deck', file, { headers: { name: encodeURIComponent(title) } });
         play('done');
         render(`Saved in Downloads as ${name}.`);
       } catch (why) { render('', plain(why)); }
