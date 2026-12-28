@@ -411,6 +411,7 @@ const loadModels = async () => {
 const closeMenu = (focus = true) => { menu.hidden = true; pick.setAttribute('aria-expanded', 'false'); if (focus) text.focus(); };
 pick.onclick = () => {
   if (!menu.hidden) return closeMenu();
+  menu.style.setProperty('--room', `${$('ask').getBoundingClientRect().top - $('panel').getBoundingClientRect().top - 88}px`); // above a long message, without the agents and the edges
   menu.hidden = false;
   pick.setAttribute('aria-expanded', 'true');
   drawMenu();
