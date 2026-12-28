@@ -287,12 +287,13 @@ try {
   await page.waitForFunction(() => { const r = document.querySelector('.stage').getBoundingClientRect(); return r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight; });
 
   // a deck's own styles count in its thumbnails, and stay out of the editor's headings
-  writeFileSync(join(copy, 'decks/rules.html'), copyOf.replace('</head>', '<style>.slide > .wrap { padding-top: 77px; } h2, h4, p, b, span, button, svg { position: absolute; top: 333px; } svg, path { stroke-width: 9; }</style></head>').replace('</section>', '<svg><circle style="offset-path:path(\'M0 0H9\');offset-distance:100%"/></svg></section>'));
+  writeFileSync(join(copy, 'decks/rules.html'), copyOf.replace('</head>', '<style>.slide > .wrap { padding-top: 77px; } .stage h1 { width: 333px; } h2, h4, p, b, span, button, svg { position: absolute; top: 333px; } svg, path { stroke-width: 9; }</style></head>').replace('</section>', '<svg><circle style="offset-path:path(\'M0 0H9\');offset-distance:100%"/></svg></section>'));
   await page.goto(`http://127.0.0.1:${port}/decks/rules.html#2`);
   await page.waitForSelector('.kit-side [data-act="slides"]', { state: 'attached' });
   await page.evaluate(() => document.querySelector('.kit-side [data-act="slides"]').click());
   await page.waitForSelector('.kit-overview .kit-tile:nth-child(2) .wrap', { state: 'attached' });
   assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.querySelector('.kit-overview .kit-tile:nth-child(2) .wrap')).paddingTop, ...['.kit-ov-head h2', '.kit-ov-head p', '.kit-side h4', '.kit-side p', '.kit-side .kit-row span', '.kit-tile-foot button', '.kit-tile-foot svg'].map(q => getComputedStyle(document.querySelector(q)).position), getComputedStyle(document.querySelector('.kit-side path')).strokeWidth]), ['77px', ...Array(7).fill('static'), '2px']);
+  assert.equal(await page.evaluate(() => { const h = document.querySelector('.stage h1'); return h.hasAttribute('data-kit') && getComputedStyle(h).width; }), '333px', 'a width the deck sets holds while editing');
   await page.waitForFunction(() => { const a = document.querySelector('.kit-overview .kit-stage'); return a.style.zoom && a.querySelector('circle').style.transform.startsWith('translate(9px'); }); // WebKit loses a motion path in a zoomed drawing
 
   // a browser that takes no new address for now (Safari, after 100 in 10 seconds) must not stop the deck

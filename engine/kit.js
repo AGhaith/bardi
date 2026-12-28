@@ -23,10 +23,18 @@
     const turn = (/auto|reverse/.test(c.offsetRotate) ? Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + (c.offsetRotate.includes('reverse') ? 180 : 0) : 0) + (parseFloat(c.offsetRotate.replace(/[a-z]+ /, '')) || 0);
     Object.assign(el.style, { offsetPath: 'none', transform: `translate(${p.x}px, ${p.y}px) rotate(${turn}deg) ${c.transform === 'none' ? '' : c.transform}` });
   };
+  // Lines must break where they do on the slide. In a zoomed page WebKit gives big words the wider shapes for small print, and "pretty" breaks too early.
+  const apple = navigator.vendor.startsWith('Apple');
+  const still = root => {
+    if (rides) root.querySelectorAll('svg *').forEach(park);
+    if (apple) [...root.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())).map(e => [e, getComputedStyle(e)])
+      .map(([e, c]) => [e, `${c.fontVariationSettings === 'normal' ? '' : c.fontVariationSettings + ', '}"opsz" ${parseFloat(c.fontSize)}`, c.textWrapStyle === 'pretty'])
+      .forEach(([e, v, early]) => Object.assign(e.style, { fontOpticalSizing: 'none', fontVariationSettings: v, ...(early && { textWrap: 'wrap' }) }));
+  };
   const rides = !!document.querySelector('[style*="offset-path"]') || [...document.querySelectorAll('style')].some(s => s.textContent.includes('offset-path'));
   if (window.frameElement) {
     document.documentElement.classList.add('kit-embed');
-    if (rides && innerWidth !== 1920) document.querySelectorAll('.stage svg *').forEach(park); // at full size nothing is zoomed, and the assistant looks at the movement there (look.js)
+    if (innerWidth !== 1920) still(document.querySelector('.stage')); // at full size nothing is zoomed, and the assistant looks at the movement there (look.js)
     return;
   }
 
@@ -878,7 +886,7 @@
   window.markSlide = (list, word) => { worked = list; doing = word === 'Checking' ? word : 'Editing'; document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i))); };
   const fitThumbs = grid => {
     const all = [...grid.querySelectorAll('.kit-thumb')], wide = all.map(t => t.clientWidth / 1920);
-    if (rides) all.filter(t => !t.parked).forEach(t => { t.parked = true; t.querySelectorAll('svg *').forEach(park); });
+    all.filter(t => !t.still).forEach(t => { t.still = true; still(t); });
     all.forEach((t, k) => { t.firstElementChild.style.zoom = wide[k]; });
   };
   const fill = (grid, edit) => {

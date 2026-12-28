@@ -189,7 +189,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 /* entrance animations jump to their end state and everything holds still */
 .kit-edit:not(.kit-play) *, .kit-edit:not(.kit-play) *::before, .kit-edit:not(.kit-play) *::after { animation-delay: -60s !important; animation-play-state: paused !important; }
 /* text blocks hug their words, so outlines and box-select match what you see */
-.kit-edit .slide [data-kit]:is(h1, h2, h3, p, .big) { width: fit-content; }
+:where(.kit-edit .slide [data-kit]:is(h1, h2, h3, p, .big)) { width: fit-content; } /* :where, so that a width the deck sets wins */
 .kit-edit .slide.is-active [data-kit] { cursor: grab; outline: 1px dashed transparent; outline-offset: 4px; border-radius: 4px; }
 .kit-edit .slide.is-active [data-kit]:hover { outline-color: var(--kit-accent); }
 .kit-edit .slide.is-active [data-kit].kit-sel { outline: 2px solid var(--kit-accent); }
