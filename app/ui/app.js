@@ -1,6 +1,6 @@
 import { AGENTS, STILL, blocks, models, picked, plain, reader, where } from './agents.js';
 import { startBackup } from './backup.js';
-import { LARGEST, MOST, prepare, tell, used } from './attach.js';
+import { LARGEST, MOST, prepare, tell, used, fromPaths } from './attach.js';
 import { dropChat, keepChat, nameFor, newest, readChats, startList } from './chats.js';
 import { entryOf, listAll, swap, titleIn } from './list.js';
 import { startOpened } from './opened.js';
@@ -157,10 +157,10 @@ const write = (el, raw) => blocks(raw).forEach((block, k) => {
   if (old) old.replaceWith(fresh); else el.append(fresh);
 });
 const fileRow = file => make('button', { className: 'file', title: `Open ${file.slice(6)}`, onclick: () => openDeck(file) }, make('span', { textContent: file.slice(6) }), make('em', { textContent: 'Open' }));
-const FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5v12H7zM14 3.5v5h5"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
+const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5v-13h6l2 2.5h9v10.5z"/></svg>', FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5v12H7zM14 3.5v5h5"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
 const chip = given => {
   const el = make('li', { className: given.kind === 'video' ? 'chip video' : 'chip', title: given.name }), face = make('i');
-  if (given.thumb) face.style.backgroundImage = `url("${given.thumb}")`; else face.innerHTML = FILE;
+  if (given.thumb) face.style.backgroundImage = `url("${given.thumb}")`; else face.innerHTML = given.kind === 'folder' ? FOLDER : FILE;
   el.append(face, make('span', { textContent: given.name }));
   return el;
 };
@@ -389,7 +389,7 @@ const idle = () => at.path === '/' && !store?.open && !file?.open; // the page w
 const stamps = async () => new Map((await invoke('list_files')).map(f => [f.path, f.stamp]));
 let glances = ''; // where the pictures are that the assistant looks at
 let stopped = false, blocked = false; // blocked: a message waits for another chat's answer
-async function ask(message, given = []) {
+async function ask(message, given = [], aside = '') {
   const own = chat, here = () => own === chat; // another chat may be opened meanwhile
   const agent = use.agent, thread = own.sessions[agent], read = reader(agent), { name } = AGENTS[agent];
   busy = own;
@@ -447,7 +447,7 @@ async function ask(message, given = []) {
     await new Promise(r => setTimeout(r, 60));
     place = where(at.path.slice(1), at.slide, at.picked);
   }
-  const pass = (earlier, prompt = place + tell(given) + (message || 'Look at what I attached.'), shown = given.flatMap(g => g.parts.filter(p => /\.(png|jpe?g|gif|webp)$/i.test(p)).map(p => `${g.id}/${p}`)).slice(0, 20)) => {
+  const pass = (earlier, prompt = place + aside + tell(given) + (message || 'Look at what I attached.'), shown = given.flatMap(g => g.parts.filter(p => /\.(png|jpe?g|gif|webp)$/i.test(p)).map(p => `${g.id}/${p}`)).slice(0, 20)) => {
     const events = Object.assign(new Channel(), { onmessage: hear }); // a channel serves one call only
     const told = earlier.length ? `[Earlier in this chat:\n${earlier.map(t => `${t.who === 'you' ? 'User' : 'Bardi'}: ${tell(t.given)}${t.text}`).join('\n').slice(-8000)}]\n\n` : '';
     return invoke('chat', { agent, model: use.model[agent] || null, session: session || null, prompt: told + prompt, pictures: shown, events }).catch(why => { turn.failed ||= String(why); });
@@ -554,7 +554,7 @@ const attach = files => {
   let problem = '';
   for (const file of files) {
     if (adding.length >= MOST) { problem = `A message can hold ${MOST} files. The rest was left out.`; break; }
-    if (!file.size) { problem = `“${file.name}” is empty, or a folder. Add the files in it instead.`; continue; }
+    if (!file.size) { problem = `“${file.name}” is empty, or a folder. For a folder, write its path in the message${/Mac/.test(navigator.platform) ? '. Option-Command-C copies it in Finder' : ''}.`; continue; }
     if (file.size > LARGEST) { problem = `“${file.name}” is larger than 100 MB. Use a smaller file.`; continue; }
     const id = crypto.randomUUID().slice(0, 8), a = { given: { id, name: file.name, kind: '' } };
     adding.push(a);
@@ -578,15 +578,22 @@ addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault()
 addEventListener('dragleave', e => { if (e.relatedTarget && !$('chat').contains(e.relatedTarget)) over(false); });
 addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); over(false); if ($('chat').contains(e.target)) { if (!$('chats').hidden) flip(false); attach([...e.dataTransfer.files]); } });
 
+let sending = false; // while files are read
 const submit = async message => {
-  if (!message && !adding.length || !await ready() || busy) return;
+  if (sending || !message && !adding.length || !await ready() || busy || sending) return;
+  sending = true;
+  const slow = setTimeout(() => { $('given-note').textContent = 'Reading what you named'; }, 400);
   await Promise.all(adding.map(a => a.busy));
+  const save = (path, body) => invoke('attach_file', body, { headers: { path: encodeURIComponent(path) } });
+  const found = await fromPaths(message, { take: (id, words) => invoke('attach_path', { id, words }), read: async path => new Uint8Array(await invoke('read_attached', { path })), save }).catch(() => ({ given: [], aside: '[A path in this message could not be read.]\n\n' }));
+  clearTimeout(slow);
+  sending = false;
   if (busy || !message && !adding.length) return;
-  const given = adding.map(a => a.given);
+  const given = [...adding.map(a => a.given), ...found.given];
   adding = [];
   text.value = '';
   drawAdding();
-  ask(message, given);
+  ask(message, given, found.aside);
 };
 text.addEventListener('input', grow);
 text.addEventListener('keydown', e => {

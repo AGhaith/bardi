@@ -82,6 +82,8 @@ fn main() {
             library::read_file,
             library::write_file,
             library::attach_file,
+            library::attach_path,
+            library::read_attached,
             library::place_attached,
             library::keep_attached,
             library::taken_names,

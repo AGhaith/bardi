@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { office, safeName, tell, unzip, used } from '../ui/attach.js';
+import { fromPaths, office, safeName, tell, unzip, used } from '../ui/attach.js';
 
 const zip = files => { // the smallest zip that Office files need
   const parts = [], list = []; let at = 0;
@@ -36,4 +36,15 @@ assert.ok(tell([cat, clip]).includes('.attached/k2/still-1.jpg') && tell([cat, c
 assert.ok(!tell([{ id: 'k3', name: 'a.pdf', kind: 'file', main: 'a.pdf', parts: ['a.pdf'] }]).includes('img/'));
 assert.deepEqual(used([cat, clip], '<img src="img/k1-Cat.png">'), [['k1/Cat.png', 'decks/img/k1-Cat.png']]);
 assert.equal(used([{ ...cat, main: 'é.png', parts: [] }], '<img src="./img/k1-%C3%A9.png">').length, 1);
+
+// a path in a message
+const saved = [], asked = [], here = { '~/My Talk': { name: 'My Talk', folder: true, files: ['notes.md', 'old/deck.pptx', 'pics/cat.png'], left: 2 }, '/tmp/a.txt': { name: 'a.txt', folder: false, files: ['a.txt'], left: 0 } };
+const hands = { read: async path => path.endsWith('pptx') ? new Uint8Array(await office.sample) : new TextEncoder().encode('hello'), save: async path => { saved.push(path); },
+  take: async (id, words) => { asked.push(words); if (words.startsWith('~/.ssh')) throw 'That is a hidden folder.'; const path = Object.keys(here).find(p => words.startsWith(p)); return path ? { path, ...here[path] } : null; } };
+office.sample = zip({ 'ppt/presentation.xml': '<p:sldId id="1" r:id="r1"/>', 'ppt/_rels/presentation.xml.rels': '<Relationship Id="r1" Target="slides/slide1.xml"/>', 'ppt/slides/slide1.xml': '<a:p><a:t>Hi</a:t></a:p>' });
+const talk = await fromPaths('Use ~/My Talk and “/tmp/a.txt”, not ~/.ssh or /no/such or and/or 1 / 2 or https://a.b/c', hands);
+assert.deepEqual(talk.given.map(g => [g.name, g.kind, g.parts]), [['My Talk', 'folder', ['notes.md', 'old/deck.pptx', 'pics/cat.png', 'old/deck.pptx.parts/deck.txt']], ['a.txt', 'file', ['a.txt']]]);
+assert.ok(asked.length === 4 && /“~\/.ssh” was not opened. That is a hidden folder/.test(talk.aside) && /Nothing was found on this computer at “\/no\/such”/.test(talk.aside), asked.join('|') + talk.aside);
+assert.match(tell(talk.given), /a folder with 3 files. 2 more were left out[\s\S]*Its files: notes.md, old\/deck.pptx[\s\S]*img\/\w+-pics-cat.png/);
+assert.deepEqual(used(talk.given, `<img src="img/${talk.given[0].id}-pics-cat.png">`), [[`${talk.given[0].id}/pics/cat.png`, `decks/img/${talk.given[0].id}-pics-cat.png`]]);
 console.log('attach ok');
