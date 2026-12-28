@@ -216,6 +216,32 @@ try {
     assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
   }
 
+  // lines typed or pasted into a text are line breaks: on the slide, in the file, and also while it is still typed
+  await page.goto(`http://127.0.0.1:${port}/decks/lock.html#3`);
+  await page.locator('.kit-side').waitFor({ state: 'attached' });
+  if (!await page.evaluate(() => document.body.classList.contains('kit-edit'))) await page.keyboard.press('e');
+  const lines = page.locator('.slide.is-active h2').first(), tall = () => lines.evaluate(e => e.offsetHeight);
+  await lines.dblclick();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('one');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('two');
+  const two = await tall();
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(async () => (await (await fetch(location.pathname, { cache: 'no-store' })).text()).includes('>one<br>two<')); // saved while it is typed
+  await page.keyboard.press('Escape');
+  assert.equal(await tall(), two, 'the second line stays');
+  assert.equal(await lines.innerHTML(), 'one<br>two');
+  await lines.dblclick();
+  await lines.evaluate(e => { e.innerHTML = 'one<div>two</div><div><br></div><div>three</div>'; }); // what WebKit makes of pasted lines
+  await page.keyboard.press('Escape');
+  assert.equal(await lines.innerHTML(), 'one<br>two<br><br>three');
+  const as = await lines.evaluate(e => { e.innerHTML = 'one\n      line'; return e.innerHTML; });
+  await lines.dblclick();
+  assert.equal(await lines.innerText(), 'one line', 'spacing in the file does not show while typing');
+  await page.keyboard.press('Escape');
+  assert.equal(await lines.innerHTML(), as, 'and a text that was not changed stays as the author wrote it');
+
   // undo puts back the one slide that changed, in its place, and leaves every other slide as it is
   await page.goto(`http://127.0.0.1:${port}/decks/dot.html#3`);
   await page.locator('.kit-side').waitFor({ state: 'attached' });

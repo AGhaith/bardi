@@ -39,6 +39,7 @@
   const cur = () => slidesNow().findIndex(s => s.classList.contains('is-active'));
   const go = n => window.show?.(n);
   let extra = null; // present.js, once loaded
+  let typing = null; // the text with the cursor in it
   const noteOf = s => s.querySelector(':scope > aside.notes');
   const mark = () => slidesNow().forEach(s => s.querySelectorAll(SEL).forEach(el => el.setAttribute('data-kit', '')));
 
@@ -48,7 +49,7 @@
       n.classList?.remove('is-active', 'is-past', 'kit-sel');
       if (n === root) n.removeAttribute('aria-hidden'); // set by show(); inside a slide it is the author's
       n.removeAttribute('data-kit');
-      n.removeAttribute('contenteditable');
+      if (n.hasAttribute('contenteditable')) { inFlow(n); n.removeAttribute('contenteditable'); } // saved while it is typed
       if (n.tagName === 'PRE') n.style.removeProperty('font-size'); // set at runtime by the deck's fitCode()
       if (n.getAttribute('class') === '') n.removeAttribute('class');
       if (n.getAttribute('style') === '') n.removeAttribute('style');
@@ -295,7 +296,7 @@
   };
 
   // ---------- selection ----------
-  let mode = 'edit', idle, typing = null;
+  let mode = 'edit', idle;
   const sel = new Set();
   const positionBox = () => {
     const one = sel.size === 1 && mode === 'edit' && !typing && ov.hidden ? [...sel][0] : null;
@@ -518,15 +519,38 @@
   // ---------- text editing ----------
   const startTyping = (el, selectAll) => {
     stopTyping();
-    typing = { el, html: el.innerHTML, chart: chartOf(el) };
+    typing = { el, html: el.innerHTML, chart: chartOf(el), keeps: /pre|break/.test(getComputedStyle(el).whiteSpace) };
+    if (!typing.keeps) tidy(el);
+    typing.tidy = el.innerHTML;
     el.setAttribute('contenteditable', 'plaintext-only');
     el.focus();
     if (selectAll) getSelection().selectAllChildren(el);
     positionBox();
   };
+  const textIn = el => { const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), all = []; while (walk.nextNode()) all.push(walk.currentNode); return all; };
+  // Chromium shows every newline and space of the file while plain text is typed: take out those that are not seen otherwise
+  const tidy = el => textIn(el).forEach((t, k, all) => {
+    let words = t.data.replace(/[ \t\r\n]+/g, ' ');
+    if (!k || t.previousSibling?.nodeName === 'BR') words = words.replace(/^ /, '');
+    if (k === all.length - 1 || t.nextSibling?.nodeName === 'BR') words = words.replace(/ $/, '');
+    if (words !== t.data) t.data = words;
+  });
+  // what typing leaves, as line breaks: newlines in Chromium, and <div>s for pasted lines in WebKit. A <div> in a <p> would tear the text apart when the file is read
+  const inFlow = el => {
+    if (!typing || typing.keeps) return;
+    textIn(el).filter(t => t.data.includes('\n')).forEach(t => t.replaceWith(...t.data.split('\n').flatMap((words, k) => k ? [document.createElement('br'), words] : [words])));
+    if (!typing.html.includes('<div')) flat(el);
+  };
+  const flat = el => [...el.querySelectorAll('div')].map(d => [d, d.previousSibling && d.previousSibling.nodeName !== 'BR', d.nextSibling && d.nextSibling.nodeName !== 'DIV']).forEach(([d, before, after]) => {
+    if (before) d.before(document.createElement('br'));
+    if (after) d.after(document.createElement('br'));
+    if (d.innerHTML === '<br>') d.remove(); else d.replaceWith(...d.childNodes);
+  });
   function stopTyping() {
     if (!typing) return;
     const { el } = typing;
+    if (el.innerHTML !== typing.tidy) inFlow(el);
+    else if (typing.tidy !== typing.html) el.innerHTML = typing.html;
     typing = null;
     el.removeAttribute('contenteditable');
     commit();
