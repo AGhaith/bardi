@@ -1,4 +1,4 @@
-/* Shared present/edit toolkit for every deck. Uses the app's own palette (same as the menu), never the deck's. */
+/* Shared present/edit toolkit for every deck. Uses the app's own palette (same as the menu), with the deck's accent: kit.js sets --kit-accent, --kit-fill and --kit-ink. */
 @import url('fonts/fonts.css');
 
 :root {
@@ -20,6 +20,10 @@
   --kit-font: "Bricolage Grotesque", system-ui, sans-serif;
   --kit-mono: "JetBrains Mono", ui-monospace, monospace;
 }
+/* another deck or look: the colours glide */
+@property --kit-accent { syntax: '<color>'; inherits: true; initial-value: #ebbe70; }
+@property --kit-fill { syntax: '<color>'; inherits: true; initial-value: #ebbe70; }
+@property --kit-ink { syntax: '<color>'; inherits: true; initial-value: #191917; }
 [data-theme="light"] {
   --kit-page: #fdfcf9;
   --kit-bg: #fffefcf2;
@@ -157,7 +161,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
   .kit-bar button:not(.is-on):hover, .kit-bar a:hover,
   .kit-side a:hover, .kit-side button:not(.is-on, :disabled, .kit-save, [data-look-name], [data-color]):hover { background: var(--kit-hover); color: var(--kit-fg); }
   .kit-side :is(.kit-looks button, [data-color]:enabled):hover { border-color: var(--kit-fg); }
-  .kit-side .kit-save:hover { background: #f3d08f; }
+  .kit-side .kit-save:hover { background: color-mix(in oklab, var(--kit-fill), white 25%); }
 }
 
 /* ---------- toasts ---------- */
@@ -203,7 +207,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-box [data-h="e"] { right: -4px; }
 
 /* box select */
-.kit-marquee { display: none; position: fixed; z-index: 19; pointer-events: none; border: 1px solid var(--kit-accent); background: #ebbe7014; border-radius: 2px; }
+.kit-marquee { display: none; position: fixed; z-index: 19; pointer-events: none; border: 1px solid var(--kit-accent); background: color-mix(in srgb, var(--kit-accent) 8%, transparent); border-radius: 2px; }
 
 /* alignment guides */
 .kit-guide { display: none; position: fixed; z-index: 19; pointer-events: none; background: var(--kit-accent); opacity: .45; }
@@ -256,12 +260,13 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 /* the slide the assistant is changing: water in its thumbnail, as on the slide itself */
 .kit-work { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: kitWork .3s ease both; }
 .kit-work i {
-  position: absolute; left: 0; bottom: 0; width: 200%; height: 62%; background: var(--kit-fill); opacity: .3;
+  position: absolute; left: 0; bottom: 0; width: 200%; height: 62%; background: var(--kit-fg); opacity: .16;
   -webkit-mask: var(--wave) 0 0 / 100% 100%; mask: var(--wave) 0 0 / 100% 100%; /* both waves in one picture: repeated, a seam shows */
   --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 60' preserveAspectRatio='none'%3E%3Cpath d='M0 8C35 8 65 0 100 0S165 8 200 8S265 0 300 0S365 8 400 8V60H0Z'/%3E%3C/svg%3E");
   animation: kitWave 5s linear infinite;
 }
-.kit-work i + i { height: 52%; opacity: .45; animation-duration: 3.4s; animation-direction: reverse; }
+.kit-work i + i { height: 52%; opacity: .2; animation-duration: 3.4s; animation-direction: reverse; }
+[data-theme="light"] .kit-work i { opacity: .07; } [data-theme="light"] .kit-work i + i { opacity: .1; }
 .kit-work b { position: absolute; left: 6px; bottom: 6px; padding: 3px 7px; border-radius: 5px; background: var(--kit-fill); color: var(--kit-ink); font: 600 .7rem/1.2 var(--kit-font); }
 .kit-ov-grid .kit-work b { left: 10px; bottom: 10px; font-size: .8rem; }
 @keyframes kitWork { from { opacity: 0; } }

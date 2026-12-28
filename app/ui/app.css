@@ -3,6 +3,11 @@
   --accent: #ebbe70; --fill: #ebbe70; --on-fill: #191917; --warn: #ffa08c; --good: #8fd0c3;
   --panel: 380px; --bar: 44px; --ease: cubic-bezier(.32, .72, 0, 1);
 }
+/* the accent of the deck on screen (app.js); it glides from one to the next */
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #ebbe70; }
+@property --fill { syntax: '<color>'; inherits: true; initial-value: #ebbe70; }
+@property --on-fill { syntax: '<color>'; inherits: true; initial-value: #191917; }
+@media (prefers-reduced-motion: no-preference) { :root { transition: --accent .5s ease, --fill .5s ease, --on-fill .5s ease; } }
 [data-theme="light"] {
   --bg: #fdfcf9; --surface: #f6f4ec; --raised: #fffefb; --line: #dad7cb; --fg: #191917; --muted: #5f5e55;
   --accent: #80560f; --warn: #a8341c; --good: #17645a;
@@ -25,7 +30,7 @@ button:hover, button[aria-expanded="true"] { background: var(--surface); color: 
 button:active { transform: scale(.97); }
 button:disabled { opacity: .5; pointer-events: none; }
 button.main { background: var(--fill); color: var(--on-fill); font-weight: 600; }
-button.main:hover { background: #f3d08f; color: var(--on-fill); }
+button.main:hover { background: color-mix(in oklab, var(--fill), white 25%); color: var(--on-fill); }
 button.stop { background: var(--raised); color: var(--fg); }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
 #home, #sound, #theme { padding: 0 7px; }

@@ -860,13 +860,36 @@
     stripQueued = true;
     requestAnimationFrame(() => { stripQueued = false; buildStrip(); });
   };
+  // the tools, and the desktop app around them, take the accent of the slide on screen
+  const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const rgb = colour => { dot.clearRect(0, 0, 1, 1); dot.fillStyle = '#888'; dot.fillStyle = colour; dot.fillRect(0, 0, 1, 1); return [...dot.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const bright = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const [x, y] = [bright(a), bright(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  const tools = 'adoptedStyleSheets' in document ? new CSSStyleSheet() : null; // not an attribute: that would be saved
+  if (tools) document.adoptedStyleSheets = [...document.adoptedStyleSheets, tools];
+  let worn = '';
+  const wearAccent = () => {
+    const own = getComputedStyle(slidesNow()[cur()] || document.documentElement), kit = getComputedStyle(document.documentElement);
+    const token = name => own.getPropertyValue(name).trim();
+    if (!tools || !token('--accent')) return;
+    const panel = rgb(kit.getPropertyValue('--kit-solid')), end = rgb(kit.getPropertyValue('--kit-fg'));
+    const readable = (c, least) => { for (let k = 0; k < 10 && contrast(c, panel) < least; k++) c = c.map((v, i) => v + (end[i] - v) * .15); return c.map(Math.round); };
+    const accent = readable(rgb(token('--accent')), 4.8), dark = bright(panel) < .2, given = rgb(token('--accent-fill') || token('--accent')), fill = dark ? readable(given, 3) : given;
+    const ink = [rgb(token('--on-accent') || '#191917'), [25, 25, 23], [255, 255, 255]].find(c => contrast(c, fill) >= 4.5) || [0, 0, 0];
+    const css = { accent, fill, ink }, text = Object.entries(css).map(([k, c]) => `--kit-${k}: rgb(${c.join(' ')});`).join(' ');
+    if (text !== worn) tools.replaceSync(`:root:root { ${text} ${worn && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'transition: --kit-accent .5s ease, --kit-fill .5s ease, --kit-ink .5s ease;' : ''} }`);
+    worn = text;
+    if (parent !== window && !frameElement) parent.postMessage({ accents: Object.fromEntries(Object.entries(css).map(([k, c]) => [k, c.join(' ')])) }, '*');
+  };
+  new MutationObserver(wearAccent).observe(document.documentElement, { attributeFilter: ['data-theme', 'data-look'] });
+  wearAccent();
   // keep the highlighted thumbnail in step with the slide on screen
   const deckShow = window.show;
   window.show = n => {
     const from = cur();
     deckShow?.(n);
     const at = cur();
-    if (at !== from) { commit(); extra?.clear(); report(); }
+    if (at !== from) { commit(); extra?.clear(); report(); wearAccent(); }
     if (extra?.active() === 'black') extra.leave(); // the next slide is there to be seen
     syncNote();
     extra?.send();

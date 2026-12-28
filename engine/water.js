@@ -8,10 +8,10 @@ varying vec2 v; uniform sampler2D slide; uniform float t, level, stir, has, ligh
 // how far the swell pushes the picture. Every wave is long for its height, so letters sway and never tear
 vec2 swell(vec2 q) {
   vec2 b = vec2(0.);
-  b += vec2(.8, .6) * sin(dot(q, vec2(3.1, 2.2)) + t * .85) * .0105;
-  b += vec2(-.5, .87) * sin(dot(q, vec2(-3.4, 5.3)) + t * 1.1 + 1.7) * .0065;
-  b += vec2(.97, -.26) * sin(dot(q, vec2(2.4, 9.2)) - t * 1.35 + b.y * 40.) * .0036;
-  b += vec2(.3, .95) * sin(dot(q, vec2(13., -4.)) + t * 1.8 + b.x * 60.) * .0013;
+  b += vec2(.8, .6) * sin(dot(q, vec2(3.1, 2.2)) + t * .85) * .0165;
+  b += vec2(-.5, .87) * sin(dot(q, vec2(-3.4, 5.3)) + t * 1.1 + 1.7) * .0102;
+  b += vec2(.97, -.26) * sin(dot(q, vec2(2.4, 9.2)) - t * 1.35 + b.y * 26.) * .0055;
+  b += vec2(.3, .95) * sin(dot(q, vec2(13., -4.)) + t * 1.8 + b.x * 40.) * .002;
   return b;
 }
 float net(vec2 p) { // light that the surface gathers into a net
@@ -26,11 +26,11 @@ float net(vec2 p) { // light that the surface gathers into a net
 }
 void main() {
   vec2 q = v * vec2(1.778, 1.);
-  float tall = .007 + .02 * stir, line = level * 1.1 - .05 + tall * (sin(q.x * 3.6 + t * 1.5) + .5 * sin(q.x * 8.3 - t * 2.1) + .2 * sin(q.x * 17. + t * 3.1));
+  float tall = .009 + .024 * stir, line = level * 1.1 - .05 + tall * (sin(q.x * 3.6 + t * 1.5) + .5 * sin(q.x * 8.3 - t * 2.1) + .2 * sin(q.x * 17. + t * 3.1));
   float deep = line - v.y, in_ = smoothstep(0., .0022, deep);
   if (deep < -.03) { gl_FragColor = vec4(0.); return; }
   float d = smoothstep(0., .3, deep);
-  vec2 bend = swell(q) * (.35 + .65 * d) + vec2(0., .012 * exp(-deep * 34.)); // the picture is pulled up right under the line
+  vec2 bend = swell(q) * (.35 + .65 * d) + vec2(0., .018 * exp(-deep * 30.)); // the picture is pulled up right under the line
   vec2 p = clamp(v + bend, .001, .999);
   float soft = d * (1. + .8 * sin(dot(q, vec2(1.7, 2.6)) - t * .6)); // the blur wanders, so some of the slide is always clear
   vec2 r = vec2(.5625, 1.) * soft * .0042, split = bend * .06;
@@ -42,11 +42,11 @@ void main() {
   }
   c = mix(ground, c / 9., has);
   float web = clamp(LIGHT, 0., 1.);
-  c *= mix(1., .9, d); // deeper is a little darker
-  c += mix(vec3(1., .88, .68) * .2, vec3(-.09, -.1, -.13), light) * web * d; // on a light slide the net is a shade instead
+  // clear water: it only makes the slide's own colours lighter or darker
+  c = c * (1. + mix(.55, -.13, light) * web * d) + (1. - light) * .07 * web * d;
   float rim = exp(-pow(deep / .0032, 2.)), under = exp(-max(deep, 0.) * 46.);
-  c += mix(vec3(1., .9, .72) * .16, vec3(-.07, -.05, -.02), light) * under;
-  vec3 edge = mix(vec3(1., .93, .8), vec3(.72, .5, .2), light);
+  c += mix(.12, -.06, light) * under;
+  vec3 edge = mix(vec3(1.), c * .55, light);
   float a = max(in_, rim * .8);
   gl_FragColor = vec4(mix(c * in_, edge * a, rim * .75), a);
 }`.replace('LIGHT', 'pow(max(0., 1.17 - pow(net(q) / 4. / .005, 1.4)), 8.)');

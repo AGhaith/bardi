@@ -35,10 +35,20 @@ const about = () => {
   const [one, ...more] = at.picked;
   $('about').lastElementChild.textContent = `${at.path.slice(7)}, slide ${at.slide}${more.length ? `, ${at.picked.length} things selected` : one ? `, ${one.words ? `“${one.words}”` : 'one thing'} selected` : ''}`;
 };
+// the app around a deck wears the accent of its slide, checked there (kit.js) to be readable. The menu and the store stay sand
+var accents = null; // `var`: as `sea`
+function tint() {
+  const on = at.path.startsWith('/decks/') && !deck.hidden ? accents : null;
+  for (const [name, key] of [['--accent', 'accent'], ['--fill', 'fill'], ['--on-fill', 'ink']]) {
+    if (/^\d{1,3} \d{1,3} \d{1,3}$/.test(on?.[key])) document.documentElement.style.setProperty(name, `rgb(${on[key]})`);
+    else document.documentElement.style.removeProperty(name);
+  }
+}
 addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow) return;
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
   if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; return about(); }
+  if (e.data?.accents) { accents = e.data.accents; return tint(); }
   if (typeof e.data?.bardi !== 'string') return;
   requestAnimationFrame(() => stir(true)); // a deck that was loaded again shows its water again
   const url = new URL(e.data.bardi, origin);
@@ -52,6 +62,7 @@ addEventListener('message', e => {
   head();
   if (showing === 'share') { if (inDeck) share.show(at.path.slice(1)); else show('share'); }
   about();
+  tint();
   document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
 });
 let lost = false; // the chats could not be read: then their files must stay
@@ -74,6 +85,7 @@ const shop = open => {
   if (file?.open) file.close();
   if (open) { if (showing === 'share') show('share'); store.show(); } else store?.hide();
   deck.hidden = open;
+  tint();
   $('store-tab').setAttribute('aria-expanded', open);
   head();
 };
