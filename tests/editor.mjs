@@ -230,6 +230,10 @@ try {
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map((s, k) => s === kept[k])), text.map((_, k) => k !== 2), 'only that slide is new');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.getAttribute('aria-label').match(/\d+/)[0])), text.map((_, k) => String(k + 1)));
 
+  // a browser that takes no new address for now (Safari, after 100 in 10 seconds) must not stop the deck
+  await page.evaluate(() => { History.prototype.replaceState = () => { throw new DOMException('too many', 'SecurityError'); }; show(0); show(2); });
+  assert.match(await page.locator('.kit-strip .is-current').getAttribute('aria-label'), /^Slide 3/, 'the strip follows');
+
   // the file changes while the page is loading: the page must not keep the old slides, and never write them over the new ones
   const lock = `http://127.0.0.1:${port}/decks/lock.html`;
   let landed = false;

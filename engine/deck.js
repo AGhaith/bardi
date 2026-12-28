@@ -102,7 +102,15 @@ function show(n) {
   document.getElementById('tot').textContent = pad(slides.length);
   bar.style.width = ((i + 1) / slides.length * 100) + '%';
   aurora.style.transform = `translate(${-i * 3}vw, ${i % 2 ? 4 : -4}vh) rotate(${i * 6}deg)`;
-  history.replaceState(history.state, '', '#' + (i + 1)); // keep the toolkit's Back-to-menu marker
+  address();
+}
+
+let retry;
+function address() {
+  clearTimeout(retry);
+  if (location.hash === '#' + (i + 1)) return;
+  try { history.replaceState(history.state, '', '#' + (i + 1)); } // keep the toolkit's Back-to-menu marker
+  catch { retry = setTimeout(address, 1000); } // Safari allows 100 in 10 seconds, and a key held down makes more
 }
 
 document.addEventListener('keydown', e => {
