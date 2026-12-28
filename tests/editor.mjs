@@ -338,6 +338,24 @@ try {
   await page.waitForFunction(() => put > 0);
   assert.equal(await page.evaluate(() => put), 1, 'only the changed thumbnail is put in');
 
+  // Next pressed again before a slow slide is up: every press counts, and the talk never goes back
+  await page.goto(`http://127.0.0.1:${port}/decks/own.html#1`);
+  await page.waitForSelector('.kit-strip .kit-tile:nth-child(3)');
+  await page.evaluate(() => { const was = show; window.show = k => { const t = performance.now(); while (performance.now() - t < 150); was(k); }; });
+  const [talk] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('s')]);
+  await talk.waitForFunction(() => document.querySelector('.pv-count span')?.textContent > 2 && !document.querySelector('.pv-lost').textContent);
+  await talk.waitForTimeout(1000);
+  const counted = await talk.evaluate(async () => {
+    const count = document.querySelector('.pv-count b'), seen = [];
+    new MutationObserver(() => seen.push(Number(count.textContent))).observe(count, { childList: true });
+    for (let n = 0; n < 2; n++) { document.querySelector('[data-act="next"]').click(); await new Promise(r => setTimeout(r, 60)); }
+    await new Promise(r => setTimeout(r, 1500));
+    return seen;
+  });
+  assert.equal(counted.at(-1), 3, 'both presses count');
+  assert.ok(counted.every((n, k) => !k || n >= counted[k - 1]), `the presenter window never goes back: ${counted}`);
+  await talk.close();
+
   // a window that is almost 16:9 is filled in a talk: no thin dark line at the edge
   await page.goto(`http://127.0.0.1:${port}/decks/dot.html#1`);
   await page.setViewportSize({ width: 1366, height: 768 });
