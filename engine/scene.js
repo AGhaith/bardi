@@ -152,6 +152,6 @@
     });
     changed.observe(document.querySelector('.stage'), { subtree: true, childList: true, attributeFilter: ['class'] });
     changed.observe(document.body, { attributeFilter: ['class'] });
-    changed.observe(root, { attributeFilter: ['data-theme'] });
+    changed.observe(root, { attributeFilter: ['data-theme', 'data-look'] });
   });
 })();
