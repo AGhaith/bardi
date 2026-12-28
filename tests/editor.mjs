@@ -298,6 +298,12 @@ try {
   assert.deepEqual(await page.evaluate(() => ['.stage > .slide h2', '.kit-overview h2:not(.kit-ov-head h2)'].map(q => { const c = getComputedStyle(document.querySelector(q)); return [c.textAlign, c.width === 'fit-content' || document.querySelector(q).dataset.kit]; })), [['center', 'wide'], ['center', undefined]], 'centred text keeps its box, and what a deck writes for .stage reaches the thumbnails');
   await page.waitForFunction(() => { const a = document.querySelector('.kit-overview .kit-stage'); return a.style.zoom && a.querySelector('circle').style.transform.startsWith('translate(9px'); }); // WebKit loses a motion path in a zoomed drawing
 
+  await page.goto(`http://127.0.0.1:${port}/decks/dot.html#5`);
+  await page.waitForSelector('.stage > .is-active h2[data-kit]');
+  assert.ok(await page.evaluate(() => document.querySelector('.stage > .is-active h2').offsetWidth > 1000), 'a heading whose words are placed freely keeps its box while editing');
+  await page.goto(`http://127.0.0.1:${port}/decks/rules.html#2`);
+  await page.waitForSelector('.kit-strip .is-current');
+
   // a browser that takes no new address for now (Safari, after 100 in 10 seconds) must not stop the deck
   await page.evaluate(() => { History.prototype.replaceState = () => { throw new DOMException('too many', 'SecurityError'); }; show(0); show(2); });
   assert.match(await page.locator('.kit-strip .is-current').getAttribute('aria-label'), /^Slide 3/, 'the strip follows');

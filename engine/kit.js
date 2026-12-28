@@ -65,9 +65,9 @@
   let extra = null; // present.js, once loaded
   let typing = null; // the text with the cursor in it
   const noteOf = s => s.querySelector(':scope > aside.notes');
-  // centred text keeps its full width: a box that hugs the words would move them (kit.css)
-  const mark = () => slidesNow().flatMap(s => [...s.querySelectorAll(SEL)]).map(el => [el, /center|right|end/.test(getComputedStyle(el).textAlign) ? 'wide' : ''])
-    .forEach(([el, how]) => el.setAttribute('data-kit', how));
+  // a box that hugs its words (kit.css) would move them if they are centred, and clip them if they are placed freely
+  const keepsWidth = el => { const c = getComputedStyle(el); return /center|right|end/.test(c.textAlign) || /flex|grid/.test(c.display) || [...el.children].some(n => getComputedStyle(n).position === 'absolute'); };
+  const mark = () => slidesNow().flatMap(s => [...s.querySelectorAll(SEL)]).map(el => [el, keepsWidth(el) ? 'wide' : '']).forEach(([el, how]) => el.setAttribute('data-kit', how));
 
   // ---------- document state: snapshot, load, history ----------
   const clean = root => {
