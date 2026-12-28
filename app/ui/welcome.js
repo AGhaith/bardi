@@ -92,7 +92,8 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask,
   let at = 0;
   const go = step => { play('tap'); page(step); };
   const keys = e => {
-    if (at > 2 || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (at > 2 && (e.key !== 'ArrowLeft' || root.dataset.step !== '3' || root.querySelector('.google')?.disabled)) return; // past the tour, or waiting for the browser
     if (e.key === 'ArrowRight') go(at + 1);
     if (e.key === 'ArrowLeft' && at) go(at - 1);
   };
