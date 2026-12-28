@@ -18,7 +18,7 @@
 html, body { height: 100%; overflow: hidden; }
 body { background: var(--bg); color: var(--fg); font: 400 14px/1.5 "Bricolage Grotesque", system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; cursor: default; }
 button, textarea, input { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } input[type="range"] { border-radius: 99px; }
 :is(#share, #backup, #update, #store, #opened):focus { outline: 0; }
 
 header { background: var(--bg); view-transition-name: bar; height: var(--bar); display: flex; align-items: center; gap: 4px; padding: 0 10px; border-bottom: 1px solid var(--line); }
@@ -106,6 +106,7 @@ input, textarea { transition: border-color .15s, box-shadow .15s; }
 .busy-w { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--surface); font-variant-numeric: tabular-nums; }
 .busy-w > div:not(.sea) { display: flex; justify-content: space-between; gap: 14px; min-height: 20px; } .busy-w > div:not(.sea) > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .busy-w > div:not(.sea) > :last-child { flex: none; }
 .busy-w > div:nth-child(2) { transition: transform .35s var(--ease); } .busy-w:has(.past > :first-child:empty):has(.past > :last-child:empty) > div:nth-child(2) { transform: translateY(12px); } /* in the middle until there is a second line */
+.body:not(:empty) + .busy-w { margin-top: 12px; }
 .doing { font-weight: 600; } .busy-w .past { font-size: 13px; }
 .sea { position: absolute; inset: 0; z-index: -1; } .sea > div { position: absolute; inset: 0; transform: translateX(calc((var(--p, 0) - 1) * 100%)); transition: transform 1.2s cubic-bezier(.3, 0, .3, 1); }
 .sea svg { position: absolute; left: 0; top: 0; width: 103%; height: 200%; fill: var(--accent); fill-opacity: .15; stroke: none; animation: roll 4.4s linear infinite; } .sea svg + svg { animation: roll 6.8s linear infinite reverse; } @keyframes roll { to { transform: translateY(-50%); } }
@@ -226,7 +227,7 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 :is(#store, #opened) .card .cover { transition: border-color .2s, transform .45s var(--ease), box-shadow .45s var(--ease); } :is(#store, #opened) .card:is(:hover, :focus-visible) .cover { transform: translateY(-5px); box-shadow: 0 18px 38px rgb(0 0 0 / .32); } :is(#store, #opened) .card:active { transform: none; } :is(#store, #opened) .card:active .cover { transform: translateY(-2px) scale(.985); transition-duration: .15s; } [data-theme="light"] :is(#store, #opened) .card:is(:hover, :focus-visible) .cover { box-shadow: 0 16px 34px rgb(96 66 20 / .2); }
 :is(#store, #opened) > * { max-width: 1240px; margin-inline: auto; }
 :is(#store, #opened) p { color: var(--muted); }
-:is(#store, #opened) :is(h1, h2, .about, .card span) { max-width: 100%; overflow-wrap: anywhere; }
+:is(#store, #opened) :is(h2, .about, .card span) { max-width: 100%; overflow-wrap: anywhere; }
 :is(#store, #opened) h1 { font-size: 30px; line-height: 1.1; letter-spacing: -.025em; } :is(#store, #opened) h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.02em; }
 :is(#store, #opened) h3 { font-size: 15px; margin-top: 32px; } :is(#store, #opened) h3 + .grid { margin-top: 14px; }
 :is(#store, #opened) .top { display: flex; align-items: end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; } :is(#store, #opened) .top p { margin-top: 6px; }

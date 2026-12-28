@@ -134,11 +134,12 @@ const begin = full => {
 };
 const check = () => {
   if (pool && pool.slide !== active()) stop(); // another slide is there to be read
-  const wet = work.wet && work.slides.includes(number()) && active() !== hands;
+  const wet = work.wet && !document.fullscreenElement && work.slides.includes(number()) && active() !== hands;
   if (wet) begin();
   if (pool) pool.want = wet ? 1 : 0;
 };
 const watch = new MutationObserver(check);
+document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) stop(); check(); }); // an audience never sees it
 // whoever works on the slide meanwhile gets to see it as it is
 addEventListener('pointerdown', e => { if (pool && e.isTrusted && e.target.closest('.stage')) { hands = pool.slide; check(); } }, true);
 
@@ -149,6 +150,6 @@ export const water = ({ slides = [], wet = false, from = false }) => {
   work = { slides, wet };
   watch.disconnect();
   if (wet || pool) watch.observe(document.querySelector('.stage'), { subtree: true, attributeFilter: ['class'] });
-  if (from && slides.includes(number())) begin(true);
+  if (from && !document.fullscreenElement && slides.includes(number())) begin(true);
   check();
 };
