@@ -37,8 +37,8 @@ const deck = (title, look) => `<!doctype html>
   .is-active .land .mid { animation-delay: .12s; }
   .is-active .land .near { animation-delay: .24s; }
   @keyframes settle { from { transform: translateY(160px); opacity: 0; } }
-  .open .wrap { position: absolute; left: 170px; top: 130px; width: 1400px; }
-  .open h1 { font-size: ${size(title)}px; }
+  .open .wrap { position: absolute; inset-inline-start: 170px; top: 130px; width: 1400px; }
+  .open h1 { font-size: ${size(title)}px; overflow-wrap: break-word; }
   .open h2 { font-size: 160px; }
   .open .lead { margin-top: 36px; }
   .say h2 { font-size: 132px; max-width: 1240px; }${RTL.test(title) ? '\n  .wrap :is(h2, h3, p) { unicode-bidi: plaintext; text-align: right; } /* the English words to replace keep their full stops in place */' : ''}

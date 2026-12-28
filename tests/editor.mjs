@@ -168,6 +168,9 @@ try {
   assert.equal(await page.locator('.stage > .slide').count(), count + 2, 'the duplicate made just before leaving is kept');
   const chart = page.locator('.stage > .slide.is-active .bars').first(), style = (el, name) => el.evaluate((e, n) => e.style.getPropertyValue(n).trim(), name);
   await chart.locator('b').nth(2).dblclick();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => String(getSelection())), '', 'no words stay highlighted after typing');
+  await chart.locator('b').nth(2).dblclick();
   await page.keyboard.type('6,000 m');
   assert.equal(await style(chart.locator('li').nth(2), '--v'), '6000', 'a typed number moves its bar');
   assert.equal(await style(chart, '--max'), '6000', 'and the longest bar sets the scale');
@@ -367,25 +370,28 @@ try {
   assert.equal(saves.at(-1)[1], saves.at(-1)[0], 'the draft names its version');
   await page.unroute('**/decks/joint.html');
   assert.equal(await page.evaluate(() => { document.body.append(Object.assign(document.createElement('canvas'), { className: 'kit-water', ariaHidden: 'true' })); document.querySelector('.kit-side [data-act="slides"]').click(); return document.querySelectorAll('.kit-overview .kit-water').length; }), 0, 'thumbnails leave the water out');
-  // changed here and by the assistant before the page knew its version of the file: the file is never overwritten, and the deck says so
-  writeFileSync(joint, four);
-  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-  let early = false;
-  await page.route('**/decks/joint.html', async route => {
-    if (route.request().resourceType() === 'fetch' && !early) {
-      early = true;
-      await page.evaluate(() => { document.querySelectorAll('.stage > .slide h2')[1].textContent = 'Mine'; document.querySelector('.kit-notes textarea').dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
-      writeFileSync(joint, four.replace('>Three<', '>Theirs<'));
-    }
-    await route.continue();
-  });
-  await page.goto('about:blank');
-  await page.goto(`http://127.0.0.1:${port}/decks/joint.html#1`);
-  await page.locator('.kit-toast', { hasText: 'was changed since' }).waitFor();
-  assert.ok(early);
-  await page.waitForTimeout(1200);
-  assert.match(readFileSync(joint, 'utf8'), /Theirs/, 'an early edit never takes their change out');
-  await page.unroute('**/decks/joint.html');
+  // changed here and by the assistant before the page knew its version of the file: both changes stay. On the same slide the file is
+  // never overwritten, and the deck says so
+  for (const [word, end] of [['Three', 'One Mine Theirs Four'], ['Two', 'One Theirs Three Four']]) {
+    await page.goto('about:blank');
+    writeFileSync(joint, four);
+    let early = false;
+    await page.route('**/decks/joint.html', async route => {
+      if (route.request().resourceType() === 'fetch' && !early) {
+        early = true;
+        await page.evaluate(() => { document.querySelectorAll('.stage > .slide h2')[1].textContent = 'Mine'; document.querySelector('.kit-notes textarea').dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+        writeFileSync(joint, four.replace(`>${word}<`, '>Theirs<'));
+      }
+      await route.continue();
+    });
+    await page.goto(`http://127.0.0.1:${port}/decks/joint.html#1`);
+    await page.locator('.stage > .slide', { hasText: 'Theirs' }).waitFor({ state: 'attached' });
+    if (word === 'Two') await page.locator('.kit-toast', { hasText: 'was changed since' }).waitFor();
+    assert.ok(early);
+    await page.waitForTimeout(1200);
+    assert.equal([...readFileSync(joint, 'utf8').matchAll(/<h2[^>]*>([^<]*)/g)].map(m => m[1]).join(' '), end, 'an early edit');
+    await page.unroute('**/decks/joint.html');
+  }
   // two pages of one deck, both loaded just before the file changed, as in the app: both must end with the new slides
   writeFileSync(joint, four);
   let stale = 0;
