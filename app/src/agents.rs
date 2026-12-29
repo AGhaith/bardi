@@ -132,12 +132,12 @@ fn only_models(out: &str) -> Option<String> {
 fn arguments(agent: &str, model: Option<&str>, session: Option<&str>, pictures: &[String], aside: bool) -> Result<Vec<String>, String> {
     let safe = |s: &&str| !s.is_empty() && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/[]".contains(c));
     if [model, session].iter().flatten().any(|s| !safe(s)) { return Err("That model or chat name is not valid.".into()); }
-    let rules = RULES.replace('\n', " "); // Windows refuses line breaks in what is passed to a .cmd file
+    let rules = RULES.lines().collect::<Vec<_>>().join(" "); // Windows refuses line breaks in what is passed to a .cmd file, and a build there has \r\n
     let instructions = format!("developer_instructions={}", serde_json::Value::from(rules.as_str())); // a JSON string is also a TOML string
     let mut args: Vec<&str> = match agent {
         "claude" => vec!["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--restricted", "--strict-mcp-config",
             "--permission-mode", "acceptEdits", "--permission-prompts", "none", "--append-system-prompt", &rules],
-        "codex" => vec!["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "workspace-write", "--web-search", "disabled", "-c", &instructions],
+        "codex" => vec!["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "workspace-write", "-c", "web_search=\"disabled\"", "-c", &instructions], // older versions have no --web-search
         _ => vec!["--input-format", "stream-json", "--output-format", "stream-json", "--mode", "accept-edits", "--sandbox"],
     };
     if aside {
@@ -201,10 +201,14 @@ fn run(mut command: Command, input: &str, running: &Running, mut each: impl FnMu
     let status = slot().take().map(|mut child| child.wait());
     let errors = errors.join().unwrap_or_default();
     match status {
-        // the reason is at the end, after any warnings
-        Some(Ok(s)) if !s.success() && !errors.is_empty() => Err(errors.lines().last().unwrap_or_default().chars().take(400).collect()),
+        Some(Ok(s)) if !s.success() && !errors.is_empty() => Err(reason(&errors).chars().take(400).collect()),
         _ => Ok(()),
     }
+}
+
+/// The reason is at the end, after any warnings. When an option is refused, a hint to try --help comes after it.
+fn reason(errors: &str) -> &str {
+    errors.lines().rfind(|l| l.starts_with("error:")).or(errors.lines().last()).unwrap_or_default()
 }
 
 impl Running {
@@ -222,6 +226,12 @@ impl Running {
 
 #[tauri::command(async)]
 pub fn chat_stop(running: State<Both>, aside: Option<bool>) { if aside == Some(true) { running.aside.stop() } else { running.chat.stop() } }
+
+#[test]
+fn a_refused_option_is_named() {
+    assert_eq!(reason("error: unexpected argument '--new' found\n\nUsage: codex exec\n\nFor more information, try '--help'."), "error: unexpected argument '--new' found");
+    assert_eq!(reason("a warning\nit broke"), "it broke");
+}
 
 #[cfg(all(test, unix))]
 mod tests {
@@ -275,12 +285,6 @@ mod tests {
         assert_eq!(registry_path("ERROR: not found", var), "");
     }
 
-    #[cfg(windows)]
-    #[test]
-    fn windows_tells_the_path() {
-        assert!(path_now().iter().any(|d| d.is_dir()));
-    }
-
     #[test]
     fn only_the_models_reach_the_window() {
         let said = "{\"type\":\"system\"}\n{\"response\":{\"response\":{\"account\":{\"email\":\"a@b.c\"},\"models\":[{\"value\":\"opus\",\"description\":\"Opus 5.6\"}]}}}\n";
@@ -302,5 +306,30 @@ mod tests {
             assert!(arguments(agent, None, None, &[], false).unwrap().iter().any(|a| a == no));
             assert!(!arguments(agent, None, None, &[], true).unwrap().iter().any(|a| a == no));
         }
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    #[test]
+    fn windows_tells_the_path() {
+        assert!(path_now().iter().any(|d| d.is_dir()));
+    }
+
+    /// npm installs an agent as a .cmd file that passes everything on
+    #[test]
+    fn a_cmd_file_gets_the_rules() {
+        let dir = env::temp_dir().join(format!("bardi-cmd-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("agent.cmd");
+        std::fs::write(&file, "@echo %*\r\n").unwrap();
+        for agent in ["claude", "codex"] {
+            let out = Command::new(&file).args(arguments(agent, None, None, &[], false).unwrap()).output().unwrap();
+            let end = RULES.split_whitespace().last().unwrap();
+            assert!(String::from_utf8_lossy(&out.stdout).contains(end), "{agent}: {out:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
