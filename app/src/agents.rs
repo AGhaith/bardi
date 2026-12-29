@@ -127,7 +127,8 @@ fn only_models(out: &str) -> Option<String> {
     Some(serde_json::json!({ "models": models }).to_string())
 }
 
-/// Every agent may read and change files in the library. None may reach further.
+/// Every agent may read and change files in the library, and read the web. None may run commands or change anything else.
+/// Antigravity can search the web by itself. It opens pages only with a command, so it cannot do that here.
 /// `aside`: a question next to the chat, which may only read and is not kept.
 fn arguments(agent: &str, model: Option<&str>, session: Option<&str>, pictures: &[String], aside: bool) -> Result<Vec<String>, String> {
     let safe = |s: &&str| !s.is_empty() && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/[]".contains(c));
@@ -136,14 +137,15 @@ fn arguments(agent: &str, model: Option<&str>, session: Option<&str>, pictures: 
     let instructions = format!("developer_instructions={}", serde_json::Value::from(rules.as_str())); // a JSON string is also a TOML string
     let mut args: Vec<&str> = match agent {
         "claude" => vec!["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--restricted", "--strict-mcp-config",
+            "--tools", "Task,Read,Edit,Write,Glob,Grep,WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch",
             "--permission-mode", "acceptEdits", "--permission-prompts", "none", "--append-system-prompt", &rules],
-        "codex" => vec!["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "workspace-write", "-c", "web_search=\"disabled\"", "-c", &instructions], // older versions have no --web-search
+        "codex" => vec!["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--sandbox", "workspace-write", "-c", "web_search=\"live\"", "-c", &instructions], // older versions have no --web-search
         _ => vec!["--input-format", "stream-json", "--output-format", "stream-json", "--mode", "accept-edits", "--sandbox"],
     };
     if aside {
         let swap = |args: &mut Vec<&str>, from: &str, to| for a in args.iter_mut().filter(|a| **a == from) { *a = to };
         match agent {
-            "claude" => { swap(&mut args, "acceptEdits", "default"); args.extend(["--tools", "Read,Glob,Grep", "--no-session-persistence"]); }
+            "claude" => { swap(&mut args, "acceptEdits", "default"); swap(&mut args, "Task,Read,Edit,Write,Glob,Grep,WebSearch,WebFetch", "Read,Glob,Grep,WebSearch,WebFetch"); args.push("--no-session-persistence"); }
             "codex" => { swap(&mut args, "workspace-write", "read-only"); args.push("--ephemeral"); }
             _ => swap(&mut args, "accept-edits", "plan"),
         }
@@ -305,6 +307,7 @@ mod tests {
         for (agent, no) in [("claude", "acceptEdits"), ("codex", "workspace-write"), ("agy", "accept-edits")] {
             assert!(arguments(agent, None, None, &[], false).unwrap().iter().any(|a| a == no));
             assert!(!arguments(agent, None, None, &[], true).unwrap().iter().any(|a| a == no));
+            assert!(!arguments(agent, None, None, &[], true).unwrap().iter().any(|a| a.contains("Write")));
         }
     }
 }

@@ -50,7 +50,8 @@ addEventListener('message', e => {
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
   if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; return about(); }
   if (e.data?.again) return say('reload');
-  if (e.data?.renew) return renew();
+  if (e.data?.renew) return renew(e.data.version);
+  if (e.data && 'still' in Object(e.data)) return still?.(e.data.still);
   if (e.data?.accents) { accents = e.data.accents; return tint(); }
   if (typeof e.data?.bardi !== 'string') return;
   requestAnimationFrame(() => stir(true)); // a deck that was loaded again shows its water again
@@ -75,13 +76,15 @@ await listAll(invoke).catch(() => {}); // the menu itself says when the list can
 // goes to another page
 const visit = url => { coming?.remove(); coming = null; deck.src = url; };
 // shows the new version of the page on screen: it loads behind this one, which leaves when the new one is drawn
-const renew = () => {
+let still = null; // hears from the page on screen, just before it leaves
+const renew = (version, again = 0) => {
   coming?.remove();
+  still = null;
   const next = coming = make('iframe', { title: deck.title, allow: deck.allow, className: 'deck', hidden: deck.hidden }), path = at.path;
   next.src = home + path.slice(1) + (at.slide > 1 ? `#${at.slide}` : '');
-  next.addEventListener('load', () => {
+  const swap = () => {
     if (coming !== next) return;
-    coming = null;
+    coming = still = null;
     if (at.path !== path) return next.remove(); // the person went somewhere else
     const old = deck, focused = document.activeElement === old;
     old.removeAttribute('id');
@@ -93,6 +96,13 @@ const renew = () => {
     if (focused) deck.focus({ preventScroll: true });
     say('where');
     setTimeout(() => { old.classList.add('gone'); setTimeout(() => old.remove(), 260); }, 450); // the water needs a moment to be there too
+  };
+  // what was changed on the old page meanwhile is saved first, and is not in the new one yet: then it loads once more
+  next.addEventListener('load', () => {
+    if (coming !== next) return;
+    still = now => now === version || again > 2 ? swap() : renew(now, again + 1);
+    say('still');
+    setTimeout(swap, 3000); // no answer
   }, { once: true });
   deck.before(next);
 };
@@ -772,20 +782,26 @@ const look = async () => { // what is on screen
 let sending = false; // while files are read
 const submit = async (message, picked = false) => { // `picked`: from a card, so what is typed stays. Gives true once it is sent
   if (picked && sending) return false;
-  const own = chat, side = /^\/btw(?:\s+([^]*))?$/i.exec(message);
+  const own = chat, went = picked ? [] : [...adding], side = /^\/btw(?:\s+([^]*))?$/i.exec(message);
   if (sending || !message && !adding.length && !picked || side && !side[1] || !await ready() || sending) return;
   if (side) { text.value = ''; hint(); grow(); return btw(side[1]); }
   sending = true;
   const spot = await look();
   const slow = setTimeout(() => { $('given-note').textContent = 'Reading what you named'; }, 400);
-  await Promise.all(adding.map(a => a.busy));
+  await Promise.all(went.map(a => a.busy));
   const save = (path, body) => invoke('attach_file', body, { headers: { path: encodeURIComponent(path) } });
   const found = await fromPaths(message, { take: (id, words) => invoke('attach_path', { id, words }), read: async path => new Uint8Array(await invoke('read_attached', { path })), save }).catch(() => ({ given: [], aside: '[A path in this message could not be read.]\n\n' }));
   clearTimeout(slow);
   sending = false;
-  if (own.gone || !message && !adding.length) return;
-  const given = [...picked ? [] : adding.map(a => a.given), ...found.given];
-  if (!picked) { adding = []; text.value = ''; hint(); }
+  const files = adding.filter(a => went.includes(a));
+  if (own.gone || !message && !files.length) return;
+  const given = [...files.map(a => a.given), ...found.given];
+  if (!picked) { // what came in meanwhile stays, for the next message
+    const now = text.value.trimStart();
+    adding = adding.filter(a => !files.includes(a));
+    text.value = now.startsWith(message) ? now.slice(message.length).trimStart() : now;
+    hint();
+  }
   drawAdding();
   own.paused = false;
   const m = { own, message, given, aside: (/^\/grill-me(\s|$)/i.test(message) ? GRILL : '') + found.aside, spot };

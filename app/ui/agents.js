@@ -23,6 +23,10 @@ const find = (value, key, type) => {
 const THINK = { doing: 'Thinking', on: { kind: 'think' } };
 const doing = (name, value) => {
   const file = decksIn(value)[0], step = (doing, kind, where) => ({ doing, on: { kind, ...(file && { file }), ...where } });
+  if (/web|url/i.test(name + (value?.subagent_type || ''))) { // Claude can leave a page to a helper: then the address is in what it asks
+    const url = find(value, /^url$/i, 'string') || /https?:\/\/[^\s"'<>)]+/.exec(value?.prompt)?.[0];
+    return step(URL.canParse(url) ? `Reading ${new URL(url).hostname.replace(/^www\./, '')}` : 'Searching the web', 'other');
+  }
   if (/edit|write|replace|create|file_change/i.test(name)) { const text = find(value, /^(old_?string|target_?content)$/i, 'string'); return step(`Changing ${file?.slice(6) || 'files'}`, 'change', text && { text }); }
   if (/read|view/i.test(name)) { const line = find(value, /^(offset|start_?line)$/i, 'number'); return step(`Reading ${file?.slice(6) || 'the guide'}`, 'read', line && { line }); }
   return step(/command|bash/i.test(name) ? 'Running a command' : 'Looking through the decks', 'other');

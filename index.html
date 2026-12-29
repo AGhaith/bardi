@@ -179,6 +179,9 @@
     if (e.key === 'Escape') { if (find.value) { find.value = ''; search(); } else find.blur(); }
     if (e.key === 'Enter' && find.value.trim()) items.find(li => !li.hidden)?.firstElementChild.click();
   };
+  // the app loads this page again after a change (theme.js): the search stays
+  window.settle = () => sessionStorage.setItem('bardi-find', find.value);
+  try { find.value ||= sessionStorage.getItem('bardi-find') || ''; sessionStorage.removeItem('bardi-find'); } catch {}
   if (find.value) search(); // the browser fills it in again after going back
 
   // the desktop app asks the questions and changes the files; this page only says which deck (app/ui/manage.js)

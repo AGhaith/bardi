@@ -152,6 +152,18 @@ try {
     return cursor;
   }), 'grabbing', 'a press leaves the thumbnails alone');
   const count = await page.locator('.stage > .slide').count();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('n');
+  await page.locator('.stage > .slide h2[contenteditable]').waitFor();
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+z`);
+  assert.equal(await page.locator('.stage > .slide').count(), count, 'undo takes a slide back that was just added');
+  assert.equal(await slide(), 1, 'and shows the one it came after');
+  const texts = await boxes.count();
+  await page.keyboard.press('t');
+  await boxes.nth(texts).waitFor();
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Escape');
+  assert.equal(await boxes.count(), texts, 'a text box without words goes');
   await page.keyboard.press('End');
   await page.keyboard.press('n');
   await page.keyboard.type('Next year');
@@ -313,6 +325,47 @@ try {
   assert.match(await ground(), /#0b2a5b|#edf3fb/, 'the picked look shows');
   await dots.first().click();
   assert.equal(await ground(), own);
+
+  // a changed slide gets a new thumbnail; the ones behind it stay where they are
+  await page.goto(`http://127.0.0.1:${port}/decks/own.html#1`);
+  await page.waitForSelector('.kit-strip .kit-tile:nth-child(3)');
+  await page.evaluate(() => {
+    window.put = 0;
+    new MutationObserver(all => all.forEach(m => { put += m.addedNodes.length; })).observe(document.querySelector('.kit-strip'), { childList: true });
+    document.querySelector('.stage > .slide :is(h1, h2)').style.color = 'red';
+    document.querySelector('.kit-notes textarea').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  });
+  await page.waitForFunction(() => put > 0);
+  assert.equal(await page.evaluate(() => put), 1, 'only the changed thumbnail is put in');
+
+  // Next pressed again before a slow slide is up: every press counts, and the talk never goes back
+  await page.goto(`http://127.0.0.1:${port}/decks/own.html#1`);
+  await page.waitForSelector('.kit-strip .kit-tile:nth-child(3)');
+  await page.evaluate(() => { const was = show; window.show = k => { const t = performance.now(); while (performance.now() - t < 150); was(k); }; });
+  const [talk] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('s')]);
+  await talk.waitForFunction(() => document.querySelector('.pv-count span')?.textContent > 2 && !document.querySelector('.pv-lost').textContent);
+  await talk.waitForTimeout(1000);
+  const counted = await talk.evaluate(async () => {
+    const count = document.querySelector('.pv-count b'), seen = [];
+    new MutationObserver(() => seen.push(Number(count.textContent))).observe(count, { childList: true });
+    for (let n = 0; n < 2; n++) { document.querySelector('[data-act="next"]').click(); await new Promise(r => setTimeout(r, 60)); }
+    await new Promise(r => setTimeout(r, 1500));
+    return seen;
+  });
+  assert.equal(counted.at(-1), 3, 'both presses count');
+  assert.ok(counted.every((n, k) => !k || n >= counted[k - 1]), `the presenter window never goes back: ${counted}`);
+  await talk.close();
+
+  // the app loads the menu again after a deck is renamed, copied or deleted: the search stays, once
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.locator('#find').fill('own');
+  await page.evaluate(() => settle());
+  await page.goto('about:blank');
+  await page.goto(`http://127.0.0.1:${port}/`);
+  assert.equal(await page.locator('#find').inputValue(), 'own', 'the search is still there');
+  await page.goto('about:blank');
+  await page.goto(`http://127.0.0.1:${port}/`);
+  assert.equal(await page.locator('#find').inputValue(), '', 'and does not come back later');
 
   // a window that is almost 16:9 is filled in a talk: no thin dark line at the edge
   await page.goto(`http://127.0.0.1:${port}/decks/dot.html#1`);

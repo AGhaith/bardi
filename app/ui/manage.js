@@ -85,14 +85,14 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
   };
   const takeAway = async (file, title) => {
     const body = await read(file).catch(() => null); // the file may be gone already, and only its card is left
-    let gone = '';
+    let gone = '', was = '', left = '';
     if (body) await invoke('delete_deck', { path: file });
-    await list(now => { const cut = takeOut(now, file); gone = cut.text; return cut.list; });
+    await list(now => { const cut = takeOut(now, file); gone = cut.text; was = now; left = cut.list; return left; });
     refresh();
     toast(`“${title}” was deleted.`, body && ['Undo', async () => {
       if ((await invoke('list_files')).some(f => f.path === file)) throw new Error('A new deck has that file name now. The old one is in the folder “deleted”.');
       await write(file, body);
-      if (gone) await list(now => putBack(now, gone));
+      if (gone) await list(now => now === left ? was : putBack(now, gone)); // back in its place; at the top if the list changed since
       refresh();
     }]);
   };
