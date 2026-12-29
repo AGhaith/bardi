@@ -35,7 +35,7 @@ The deck, its pictures, its title and the name you typed become public once they
 
 ## If you chat
 
-Your messages go to the assistant you chose: Claude, Codex or Antigravity. It can also read the decks in your Bardi folder. Its maker's own privacy terms apply. We never see your chats.
+Your messages go to the assistant you chose: Claude, Codex or Antigravity. It can also read the decks in your Bardi folder, search the web and open web pages. A site it opens sees that visit, as with any visitor. We tell it never to put your decks or messages into a web address, but a harmful page could try to trick it, so check what it brings back. Its maker's own privacy terms apply. We never see your chats.
 
 ## Delete everything
 
