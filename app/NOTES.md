@@ -1,4 +1,15 @@
-### New since 1.1.2
+### New since 1.1.3
+
+- **Big decks are smoother.** Editing, undoing, changing slides, switching between light and dark, and opening the chat no longer make a deck of 30 slides stutter.
+- **Undo right after adding** a slide or a text box takes it back, and you return to the slide you were on.
+- **Presenter view.** Pressing Next quickly always counts, also when a slide is slow to appear.
+- **Chat.** Words you type right after sending a message stay in the box for the next one.
+- **Your decks.** Undo puts a deleted deck back in its place, and your search stays after you rename, duplicate or delete a deck.
+- Typing while a deck loads again no longer says that an edit was lost when it was not.
+- The slide number stays readable over a drawing.
+- A text box you emptied is gone, instead of staying behind unseen.
+
+### New in 1.1.3
 
 - **Nothing gets lost while a deck loads.** A change you make in that moment is kept, also when the assistant saves the same deck. If both of you changed the same slide, the assistant's version stays and Bardi says so.
 - **Your last edit is safe when you leave a deck.** Typing something while the edit before it was still being saved, then closing or reloading the deck, could drop it.
