@@ -146,7 +146,7 @@ npx @tauri-apps/cli@2.13.1 dev
 
 `build` instead of `dev` makes the app. The **Desktop app** workflow on GitHub builds it for Mac and Windows. No Apple or Microsoft certificate is used, so both systems warn before opening one. The Mac app is signed ad hoc (`"signingIdentity": "-"`); without that, macOS calls a downloaded copy damaged and will not open it.
 
-The icon has three drawings in `app/icons/source/`: `icon-16.svg` for 16 and 24 pixels, `icon-32.svg` for 32, and `icon.svg` for everything larger. Thin cuts blur at small sizes, so `tauri icon` with one file is not enough: render each drawing at its own sizes, then pack them into `icon.icns` and `icon.ico`.
+The icon has three drawings in `app/icons/source/`: `icon-16.svg` for 16 and 24 pixels, `icon-32.svg` for 32, and `icon.svg` for everything larger. The B is larger and the edge thicker the smaller the icon, so `tauri icon` with one file is not enough: render each drawing at its own sizes, then pack them into `icon.icns` and `icon.ico`.
 
 `Bardi.icon` is the Mac icon for macOS 26 and later, with its own dark and clear versions. `icons/Assets.car` is that icon compiled, and is the file the build uses, because compiling needs Xcode 26. After changing `Bardi.icon`, put it in the `icon` list in `tauri.conf.json` in place of `icons/Assets.car`, build with Xcode 26, copy `Contents/Resources/Assets.car` out of the app, and restore the list.
 
