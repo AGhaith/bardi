@@ -100,7 +100,7 @@ export const image = async (page, doc, strict, more = '') => {
   page.querySelector('head').append(css);
   // a big background would silently be missing from the picture
   if (strict && [css.textContent, ...[...page.querySelectorAll('[style]')].map(e => e.getAttribute('style'))].some(t => /url\(["']?data:image\/(?!svg)/.test(t))) throw new Error('it has a background picture');
-  page.style.setProperty('--stage-k', 1);
+  page.querySelector('.stage').style.setProperty('--stage-k', 1);
   page.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(page)}</foreignObject></svg>`;
   const img = new Image();

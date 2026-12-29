@@ -154,7 +154,7 @@
     const at = cur(), [was, now] = load(last, at);
     // show the slide that changed, or the change happens out of sight
     const k = now.findIndex((s, n) => s !== was[n]);
-    if (k > -1 && (now[at] === was[at] || now.length !== was.length)) go(k);
+    if (k > -1 && (now[at] === was[at] || now.length !== was.length)) go(word === 'undo' && now.length < was.length ? k - 1 : k); // an added slide is gone: back to the one it came after
     persist();
     build();
   };
@@ -272,7 +272,7 @@
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
   const selInfo = side.querySelector('.kit-sel-info'), said = side.querySelector('.kit-said');
   // screen pixels map to stage pixels through the deck's single scale
-  const K = () => parseFloat(document.documentElement.style.getPropertyValue('--stage-k')) || 1;
+  const K = () => parseFloat(document.querySelector('.stage').style.getPropertyValue('--stage-k')) || 1;
   const marquee = document.createElement('div');
   marquee.className = 'kit-marquee';
   const guideX = document.createElement('div'), guideY = document.createElement('div');
@@ -591,6 +591,7 @@
     typing = null;
     el.removeAttribute('contenteditable');
     if (el.contains(getSelection().anchorNode)) getSelection().removeAllRanges(); // or the words stay highlighted
+    if (el.matches('.kit-text') && !el.textContent.trim()) { unselect(el); el.remove(); } // without words nobody could find it again
     commit();
     positionBox();
   }
@@ -895,16 +896,18 @@
   const fill = (grid, edit) => {
     const old = [...grid.children], at = cur();
     // a slide that did not change keeps its thumbnail; building one copies the whole slide
-    slidesNow().forEach((s, k) => {
+    const now = slidesNow().map(s => {
       const html = unnumbered(htmlOf(s)), hit = old.findIndex(t => t.html === html);
-      const tile = hit > -1 ? old.splice(hit, 1)[0] : Object.assign(tileFor(s, edit), { html });
+      return hit > -1 ? old.splice(hit, 1)[0] : Object.assign(tileFor(s, edit), { html });
+    });
+    old.forEach(t => t.remove()); // first: with one still there, all behind it would be taken out and put back
+    now.forEach((tile, k) => {
       tile.dataset.i = k;
       label(tile, k);
       tile.classList.toggle('is-current', k === at);
       tile.querySelector('.kit-tile-foot span').textContent = String(k + 1).padStart(2, '0');
       if (grid.children[k] !== tile) grid.insertBefore(tile, grid.children[k] || null);
     });
-    old.forEach(t => t.remove());
     requestAnimationFrame(() => fitThumbs(grid));
   };
   const buildOverview = () => {
@@ -948,7 +951,7 @@
   const contrast = (a, b) => { const [x, y] = [bright(a), bright(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
   const tools = 'adoptedStyleSheets' in document ? new CSSStyleSheet() : null; // not an attribute: that would be saved
   if (tools) document.adoptedStyleSheets = [...document.adoptedStyleSheets, tools];
-  let worn = '';
+  let worn = '', wornIn = '';
   const wearAccent = () => {
     const own = getComputedStyle(slidesNow()[cur()] || document.documentElement), kit = getComputedStyle(document.documentElement);
     const token = name => own.getPropertyValue(name).trim();
@@ -958,8 +961,10 @@
     const accent = readable(rgb(token('--accent')), 4.8), dark = bright(panel) < .2, given = rgb(token('--accent-fill') || token('--accent')), fill = dark ? readable(given, 3) : given;
     const ink = [rgb(token('--on-accent') || '#191917'), [25, 25, 23], [255, 255, 255]].find(c => contrast(c, fill) >= 4.5) || [0, 0, 0];
     const css = { accent, fill, ink }, text = Object.entries(css).map(([k, c]) => `--kit-${k}: rgb(${c.join(' ')});`).join(' ');
-    if (text !== worn) tools.replaceSync(`:root:root { ${text} ${worn && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'transition: --kit-accent .5s ease, --kit-fill .5s ease, --kit-ink .5s ease;' : ''} }`);
+    const { theme } = document.documentElement.dataset; // light and dark fade as one picture (theme.js): a second fade restyles every thumbnail in every frame
+    if (text !== worn) tools.replaceSync(`:root:root { ${text} ${worn && wornIn === theme && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'transition: --kit-accent .5s ease, --kit-fill .5s ease, --kit-ink .5s ease;' : ''} }`);
     worn = text;
+    wornIn = theme;
     if (parent !== window && !frameElement) parent.postMessage({ accents: Object.fromEntries(Object.entries(css).map(([k, c]) => [k, c.join(' ')])) }, '*');
   };
   new MutationObserver(wearAccent).observe(document.documentElement, { attributeFilter: ['data-theme', 'data-look'] });
@@ -970,7 +975,7 @@
     const from = cur();
     deckShow?.(n);
     const at = cur();
-    if (at !== from) { commit(); extra?.clear(); report(); wearAccent(); }
+    if (at !== from) { if (mode === 'edit') commit(); extra?.clear(); report(); wearAccent(); }
     if (extra?.active() === 'black') extra.leave(); // the next slide is there to be seen
     syncNote();
     extra?.send();
@@ -1125,6 +1130,7 @@
       if (e.key === 'Escape') { e.target.blur(); e.preventDefault(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && typing) { e.preventDefault(); toggleBold(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && typing && typing.el.innerHTML === typing.tidy) { e.preventDefault(); undo(); } // no words to take back: a slide just added goes
       e.stopImmediatePropagation();
       return;
     }
@@ -1219,6 +1225,9 @@
     b.classList.remove('kit-edit', 'kit-idle', 'kit-dragging', 'kit-ov-open', 'kit-play');
     if (!b.classList.length) b.removeAttribute('class');
     doc.removeAttribute('style');
+    const stage = doc.querySelector('.stage');
+    for (const n of 'kxy') stage.style.removeProperty(`--stage-${n}`); // set by fitStage()
+    if (!stage.getAttribute('style')) stage.removeAttribute('style');
     doc.removeAttribute('data-theme'); // the viewer's choice, not part of the deck
     doc.querySelectorAll('#aurora, #bar').forEach(n => n.removeAttribute('style'));
     return '<!doctype html>\n' + doc.outerHTML;
