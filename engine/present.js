@@ -210,7 +210,7 @@ export async function presenterView() {
   // the deck's own scripts finish starting up first; scene.js needs the stage at that moment
   if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
   const id = new URLSearchParams(location.search).get('presenter');
-  let i = (parseInt(location.hash.slice(1), 10) || 1) - 1, html = null, heard = 0;
+  let i = (parseInt(location.hash.slice(1), 10) || 1) - 1, html = null, heard = 0, asked = 0;
   document.title = 'Presenter: ' + document.title;
   document.querySelectorAll('style, link[rel="stylesheet"]:not([href$="fonts.css"]):not([href$="kit.css"])').forEach(n => n.remove());
   const style = document.createElement('style');
@@ -266,7 +266,7 @@ export async function presenterView() {
     i = Math.max(0, Math.min(total - 1, i));
     frames.forEach((f, n) => {
       const slides = slidesIn(f), k = Math.min(i + n, slides.length - 1);
-      if (slides[k] && !slides[k].classList.contains('is-active')) f.contentWindow.show(k);
+      if (slides[k] && !slides[k].classList.contains('is-active')) f.contentWindow.show?.(k); // a frame still loading comes here again when it is done
     });
     $('.pv-end').hidden = i + 1 < total;
     $('.pv-count b').textContent = i + 1;
@@ -289,7 +289,8 @@ export async function presenterView() {
   const hear = data => {
     if (data?.type !== 'state' || (id && data.from !== id)) return;
     heard = Date.now();
-    i = data.i;
+    if (data.i === i) asked = 0;
+    if (Date.now() - asked > 3000) i = data.i; // until then it answers an earlier press, and would take the talk back
     html = data.html || html;
     $('[data-act="black"]').disabled = !data.full; // the deck has to be presenting
     $('[data-act="black"]').setAttribute('aria-pressed', data.black);
@@ -297,7 +298,7 @@ export async function presenterView() {
   };
   channel.onmessage = e => hear(e.data);
   addEventListener('message', e => { if (e.origin === location.origin) hear(e.data); });
-  const go = n => { i = n; render(); post({ type: 'go', n: i }); };
+  const go = n => { i = n; asked = Date.now(); render(); post({ type: 'go', n: i }); };
 
   let since = Date.now(), banked = 0;
   const tick = () => {

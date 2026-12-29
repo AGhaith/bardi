@@ -1,3 +1,37 @@
+### New since 1.1.5
+
+- **Chats on every computer.** If you sign in, you can turn on chat sync under Account and go on with a chat on another computer. It is off until you do. Attached files stay where you added them.
+- **The chat on Windows** starts again when Claude was installed with npm, and with older versions of Codex. By @ahmeddshaban.
+
+### New in 1.1.5
+
+- **The chat can use the web.** Ask for a fact and its source, or give it a link to read. Claude and Codex search and open pages. Antigravity can search, but not open a link.
+- The thinking bar says when it searches, and which site it reads.
+- Web pages can contain hidden orders. The assistant is told to ignore them and to keep your decks and messages out of web addresses. Still check what it brings back.
+
+### New in 1.1.4
+
+- **Big decks are smoother.** Editing, undoing, changing slides, switching between light and dark, and opening the chat no longer make a deck of 30 slides stutter.
+- **Undo right after adding** a slide or a text box takes it back, and you return to the slide you were on.
+- **Presenter view.** Pressing Next quickly always counts, also when a slide is slow to appear.
+- **Chat.** Words you type right after sending a message stay in the box for the next one.
+- **Your decks.** Undo puts a deleted deck back in its place, and your search stays after you rename, duplicate or delete a deck.
+- Typing while a deck loads again no longer says that an edit was lost when it was not.
+- The slide number stays readable over a drawing.
+- A text box you emptied is gone, instead of staying behind unseen.
+
+### New in 1.1.3
+
+- **Nothing gets lost while a deck loads.** A change you make in that moment is kept, also when the assistant saves the same deck. If both of you changed the same slide, the assistant's version stays and Bardi says so.
+- **Your last edit is safe when you leave a deck.** Typing something while the edit before it was still being saved, then closing or reloading the deck, could drop it.
+- **The model menu** stays inside a small window, and a soft shade shows when there are more models.
+- **The update button** is above the release notes, so you no longer scroll to find it.
+- A very long word breaks on the cover of a new deck instead of running off it.
+- The cover of a new Arabic or Hebrew deck starts at the same distance from the edge as its other slides.
+- Words no longer stay highlighted after you stop typing with Escape.
+
+The rest of 1.1, if you come from 1.0:
+
 ### Your decks
 
 - **New deck.** Give it a title, pick a look, and fill in five slides or let the chat write it. The chat then opens next to your first slide, and its model menu shows versions and what each model is for.
@@ -11,11 +45,11 @@
 - **Much better looking.** The assistant now plans a deck like a director: its own colours, drawings that fill the slide, and no two slides alike.
 - **It looks at its work.** Bardi shows it pictures of the slides, and it repairs what is weak.
 - **It asks.** Questions come as cards you answer with a click or your own words. Type `/grill-me` to be asked everything first.
+- **Work at the same moment.** You and the assistant can change different slides at once, and both changes are kept. If both of you change the same slide, the assistant's version stays and Bardi says so.
 - **Attach files.** Drop pictures, videos, PDF, Word and PowerPoint files on the chat, or give it the path of a folder.
 - **Water runs over the slides being changed**, and the thinking bar takes the colours of your deck.
 - **Keep typing while it works.** Messages wait in a queue, and `/btw` answers a question on the side.
 - Every deck has its own chats, and opening a deck opens its chat.
-- **Chats on every computer.** If you sign in, you can turn on chat sync under Account and go on with a chat on another computer. It is off until you do. Attached files stay where you added them.
 
 ### Editing and presenting
 
@@ -42,6 +76,8 @@
 ### Fixed
 
 - By @ahmeddshaban: a half-typed year in the date field, sharing a deck with an emoji at the end of a long title, and on Windows a second start and saving a deck that another program has open.
+- A look from the side panel now works on every deck, also on one with its own colours.
+- Morphs start without a stutter, and typed or pasted lines keep their breaks.
 - The code for a shared deck is easier to scan. Click it to show it large.
 - A swipe turns every slide on a phone. For a deck you shared before, press "Update shared deck" once.
 - Some pictures were missing from `.bardi` files and store decks. If you sent one with 1.0.1, save or send it again.

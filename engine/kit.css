@@ -40,25 +40,31 @@
 }
 /* opening a deck from the menu, and going back: its picture and the slide are one thing that grows and shrinks (index.html) */
 @view-transition { navigation: auto; types: page; }
-html:active-view-transition-type(page) .stage { view-transition-name: deck; }
+html:active-view-transition-type(page) .stage:not(.kit-thumb) { view-transition-name: deck; }
 html:active-view-transition-type(page)::view-transition-group(deck) { animation-duration: .42s; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
 html:active-view-transition-type(page)::view-transition-old(deck) { animation: none; } html:active-view-transition-type(page)::view-transition-new(deck) { display: none; } /* WebKit leaves the words out of the new one, so the old one makes the whole trip */
 html:active-view-transition-type(page)::view-transition-old(root), html:active-view-transition-type(page)::view-transition-new(root) { animation-duration: .28s; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 /* light and dark cross-fade, started by theme.js */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
-.kit-bar svg, .kit-side svg, .kit-overview svg { width: 16px; height: 16px; flex: none; }
-.kit-bar :focus-visible, .kit-side :focus-visible, .kit-overview :focus-visible { outline: 2px solid var(--kit-accent); outline-offset: 2px; }
-.kit-side kbd, .kit-overview kbd { margin-left: auto; font: 400 .7rem var(--kit-mono); color: var(--kit-muted); border: 1px solid var(--kit-line); border-radius: 5px; padding: 1px 5px; background: transparent; }
+/* a deck may style every p, b or svg: that stops at the editor's own parts */
+:is(.kit-bar, .kit-side, .kit-notes, .kit-ov-head, .kit-tile-foot, .kit-toast) :where(h2, h4, p, a, b, i, small, span, kbd, button, svg) { all: revert; box-sizing: border-box; }
+:is(.kit-bar, .kit-side, .kit-tile-foot, .kit-toast) :where(svg) { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:is(.kit-bar, .kit-side, .kit-tile-foot, .kit-toast) :where(svg *) { fill: inherit; stroke: inherit; stroke-width: inherit; }
+:is(.kit-bar, .kit-side) svg [fill] { fill: currentColor; }
+.kit-bar svg, .kit-side svg, .kit-tile-foot svg { width: 16px; height: 16px; flex: none; }
+.kit-bar :focus-visible, .kit-side :focus-visible, .kit-overview button:focus-visible { outline: 2px solid var(--kit-accent); outline-offset: 2px; }
+.kit-side kbd, .kit-ov-head kbd { margin-left: auto; font: 400 .7rem var(--kit-mono); color: var(--kit-muted); border: 1px solid var(--kit-line); border-radius: 5px; padding: 1px 5px; background: transparent; }
 
 /* ---------- present mode: floating pill ---------- */
 .kit-bar {
   position: fixed; top: 14px; right: 14px; z-index: 20;
   display: flex; align-items: center; gap: 2px; padding: 3px;
   background: var(--kit-bg); border: 1px solid var(--kit-line); border-radius: 12px;
-  transition: opacity .2s var(--kit-ease), transform .2s var(--kit-ease);
+  transition: opacity .2s var(--kit-ease), transform .2s var(--kit-ease), visibility .2s;
 }
 .kit-bar.is-hidden, .kit-edit .kit-bar { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+.kit-edit .kit-bar, body:not(.kit-edit) :is(.kit-side, .kit-strip) { visibility: hidden; } /* out of sight, so out of the Tab key's way too */
 .kit-bar button, .kit-bar a {
   display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0;
   border: 0; border-radius: 9px; background: transparent; color: var(--kit-muted);
@@ -67,7 +73,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 }
 
 /* ---------- edit mode: sidebar, stage fits beside it ---------- */
-.kit-edit .stage { border-radius: 10px; box-shadow: 0 0 0 1px var(--kit-line), 0 30px 60px -20px var(--kit-shadow); }
+.kit-edit .stage:not(.kit-thumb) { border-radius: 10px; box-shadow: 0 0 0 1px var(--kit-line), 0 30px 60px -20px var(--kit-shadow); }
 
 /* edit mode: every slide in a strip along the bottom */
 .kit-strip {
@@ -76,11 +82,11 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
   background: var(--kit-solid); border: 1px solid var(--kit-line); border-radius: 14px;
   box-shadow: 0 24px 48px -16px var(--kit-shadow); scrollbar-width: none;
   transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none;
-  transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease);
+  transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease), visibility .35s;
 }
 .kit-strip::-webkit-scrollbar { display: none; }
 .kit-edit .kit-strip { transform: none; opacity: 1; pointer-events: auto; }
-.kit-strip .kit-tile { flex: none; animation: none; }
+.kit-strip .kit-tile { flex: none; animation: none; scroll-margin-inline: 12px; }
 .kit-strip .kit-thumb { height: 80px; border-radius: 7px; box-shadow: none; }
 .kit-strip .kit-tile-foot { margin-top: 4px; gap: 0; }
 .kit-strip .kit-tile-foot span { font-size: .7rem; }
@@ -94,7 +100,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
   font: 500 .82rem/1.2 var(--kit-font); color: var(--kit-fg);
   overflow-y: auto; scrollbar-width: none;
   transform: translateX(calc(-100% - 24px)); opacity: 0; pointer-events: none;
-  transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease);
+  transition: transform .35s var(--kit-ease), opacity .25s var(--kit-ease), visibility .35s;
 }
 .kit-side::-webkit-scrollbar { display: none; }
 
@@ -121,7 +127,7 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 .kit-fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 19; cursor: none; touch-action: none; }
 .kit-fx[data-tool="pen"] { cursor: crosshair; }
 .kit-edit .kit-side { transform: none; opacity: 1; pointer-events: auto; }
-.kit-side h4 { margin: 16px 8px 4px; font: 500 .68rem/1 var(--kit-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--kit-muted); }
+.kit-side h4 { margin: 16px 10px 6px; font: 500 .68rem/1 var(--kit-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--kit-muted); }
 .kit-side a, .kit-side button {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px;
   border: 0; border-radius: 8px; background: transparent; color: var(--kit-fg);
@@ -135,16 +141,16 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 .kit-side .kit-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; background: var(--kit-raise); border-radius: 10px; margin-bottom: 6px; }
 .kit-side .kit-seg button { justify-content: center; gap: 6px; color: var(--kit-muted); }
 .kit-side .kit-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-.kit-looks { display: flex; gap: 8px; padding: 4px 8px; }
-.kit-side .kit-looks button { flex: none; width: 32px; min-height: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--kit-line); background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
+.kit-looks { display: flex; justify-content: space-between; padding: 4px 10px; }
+.kit-side .kit-looks button { flex: none; width: 30px; min-height: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid var(--kit-line); background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
 .kit-side .kit-looks [aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kit-solid), 0 0 0 4px var(--kit-accent); }
 .kit-looks button { --a: #151513; --b: #ebbe70; }
-.kit-looks [data-look-name="broadsheet"] { --a: #f8f7f3; --b: #a81d14; }
-.kit-looks [data-look-name="blueprint"] { --a: #0b2a5b; --b: #ffd95e; }
-.kit-looks [data-look-name="glacier"] { --a: #0b1a1f; --b: #7fe3e8; }
-.kit-looks [data-look-name="fig"] { --a: #24101f; --b: #ff9d78; }
+.kit-looks [data-look-name^="broadsheet"] { --a: #f8f7f3; --b: #a81d14; }
+.kit-looks [data-look-name^="blueprint"] { --a: #0b2a5b; --b: #ffd95e; }
+.kit-looks [data-look-name^="glacier"] { --a: #0b1a1f; --b: #7fe3e8; }
+.kit-looks [data-look-name^="fig"] { --a: #24101f; --b: #ff9d78; }
 .kit-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.kit-style { display: flex; align-items: center; gap: 6px; padding-right: 8px; }
+.kit-style { display: flex; align-items: center; gap: 6px; padding-right: 10px; }
 .kit-side .kit-style .kit-row { flex: 1; width: auto; }
 .kit-side .kit-style [aria-pressed="true"] svg { color: var(--kit-accent); }
 .kit-side .kit-style [data-color] { flex: none; width: 24px; min-height: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid var(--kit-line); background: currentColor; transition: transform .15s var(--kit-ease); }
@@ -152,6 +158,8 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 .kit-side .kit-style [data-color][aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kit-solid), 0 0 0 4px var(--kit-accent); }
 .kit-side .kit-row svg { color: var(--kit-muted); }
 .kit-side button:disabled { opacity: .35; cursor: default; }
+.kit-side [aria-disabled="true"] { opacity: .45; }
+.kit-side.kit-in-app :is(.kit-back, [data-act="theme"]) { display: none; }
 .kit-sel-info { margin: 0 10px 4px; font: 400 .78rem/1.3 var(--kit-font); color: var(--kit-muted); max-width: none; }
 .kit-side .kit-save { position: sticky; bottom: 0; flex: none; justify-content: center; box-shadow: 0 8px 0 4px var(--kit-solid); min-height: 40px; background: var(--kit-fill); color: var(--kit-ink); font-weight: 700; }
 .kit-side .kit-save kbd { margin-left: 4px; color: var(--kit-ink); border-color: #19191740; }
@@ -180,12 +188,13 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 /* entrance animations jump to their end state and everything holds still */
 .kit-edit:not(.kit-play) *, .kit-edit:not(.kit-play) *::before, .kit-edit:not(.kit-play) *::after { animation-delay: -60s !important; animation-play-state: paused !important; }
 /* text blocks hug their words, so outlines and box-select match what you see */
-.kit-edit .slide [data-kit]:is(h1, h2, h3, p, .big) { width: fit-content; }
+:where(.kit-edit .slide [data-kit='']:is(h1, h2, h3, p, .big)) { width: fit-content; } /* :where, so that a width the deck sets wins */
 .kit-edit .slide.is-active [data-kit] { cursor: grab; outline: 1px dashed transparent; outline-offset: 4px; border-radius: 4px; }
 .kit-edit .slide.is-active [data-kit]:hover { outline-color: var(--kit-accent); }
 .kit-edit .slide.is-active [data-kit].kit-sel { outline: 2px solid var(--kit-accent); }
 .kit-edit .slide.is-active [data-kit][contenteditable] { cursor: text; outline: 2px solid var(--kit-fg); }
-.kit-dragging, .kit-dragging * { cursor: grabbing !important; user-select: none; }
+/* not on the body: every slide in the strip would inherit it, and be styled again at each click */
+.kit-dragging :is(.stage:not(.kit-thumb), .kit-side, .kit-bar, .kit-box), .kit-dragging :is(.stage:not(.kit-thumb), .kit-side, .kit-bar, .kit-box) * { cursor: grabbing !important; user-select: none; }
 .kit-dragging [data-kit] { transition: none !important; } /* with reduced motion every change is a very short transition, and sizes would be read one frame late */
 
 /* free text boxes added in edit mode */
@@ -227,13 +236,12 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 /* ---------- slide overview ---------- */
 .kit-overview {
   position: fixed; inset: 0; z-index: 30; overflow-y: auto;
-  background: var(--kit-page); color: var(--kit-fg); font: 400 .9rem/1.4 var(--kit-font);
-  padding: 32px 40px 56px; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent;
+  background: var(--kit-page); padding: 32px 40px 56px; scrollbar-width: thin; scrollbar-color: var(--kit-line) transparent;
   animation: kitOv .25s var(--kit-ease) both;
 }
 .kit-overview[hidden] { display: none; }
 @keyframes kitOv { from { opacity: 0; } }
-.kit-ov-head { display: flex; align-items: center; gap: 16px; max-width: 1400px; margin: 0 auto 28px; }
+.kit-ov-head { color: var(--kit-fg); font: 400 .9rem/1.4 var(--kit-font); /* not on the whole view: the slides in it would inherit them */ display: flex; align-items: center; gap: 16px; max-width: 1400px; margin: 0 auto 28px; }
 .kit-ov-head h2 { font: 700 1.6rem/1 var(--kit-font); letter-spacing: -.02em; margin: 0; text-transform: none; color: var(--kit-fg); }
 .kit-ov-head > span { white-space: nowrap; font: 400 .8rem var(--kit-mono); color: var(--kit-muted); }
 .kit-ov-head p { margin: 0 auto 0 16px; color: var(--kit-muted); font-size: .85rem; max-width: none; }
@@ -246,8 +254,8 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px 24px; max-width: 1400px; margin: 0 auto; }
 .kit-tile { outline: none; cursor: pointer; animation: kitTile .4s var(--kit-ease) both; }
 @keyframes kitTile { from { opacity: 0; transform: translateY(10px); } }
-.kit-thumb {
-  position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px;
+.kit-thumb { /* also a .stage, so that what a deck writes for .stage h2 holds in here */
+  position: relative; width: auto; height: auto; transform: none; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px;
   border: 1px solid var(--kit-line); box-shadow: 0 16px 32px -16px var(--kit-shadow);
   transition: border-color .15s ease, transform .2s var(--kit-ease), box-shadow .2s var(--kit-ease);
 }
@@ -281,7 +289,9 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-tile-foot button {
   display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
   border: 0; border-radius: 8px; background: transparent; color: var(--kit-muted); cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, transform .15s var(--kit-ease);
 }
+.kit-tile-foot button:active { transform: scale(.88); }
 @media (hover: hover) and (pointer: fine) {
   .kit-tile:hover .kit-thumb { border-color: var(--kit-accent); transform: translateY(-2px); }
   .kit-ov-head button:hover, .kit-tile-foot button:hover { background: var(--kit-hover); color: var(--kit-fg); }
@@ -299,10 +309,12 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-embed .packet, .kit-embed .brand, .kit-embed .counter, .kit-embed .progress { display: none; }
 
 /* save status above the Save button */
-.kit-status { display: flex; align-items: flex-start; gap: 9px; margin: auto 4px 10px; font: 400 .76rem/1.35 var(--kit-font); color: var(--kit-muted); }
+.kit-status { display: flex; align-items: flex-start; gap: 9px; margin: auto 10px 12px; padding-top: 12px; font: 400 .76rem/1.35 var(--kit-font); color: var(--kit-muted); }
 .kit-status svg { width: 15px; height: 15px; margin-top: 1px; flex: none; }
 .kit-status b { display: block; font-weight: 500; color: var(--kit-fg); }
 .kit-status small { display: block; font-size: .72rem; }
+.kit-status span { min-width: 0; }
+.kit-status[data-state="saved"] small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* a long file name; other messages wrap */
 .kit-status[data-state="saved"] svg { color: var(--kit-accent); }
 .kit-status[data-state="saving"] svg { color: var(--kit-accent); animation: kitSpin .8s linear infinite; }
 .kit-status[data-state="paused"] svg, .kit-status[data-state="local"] svg { color: var(--kit-warn); }
@@ -311,14 +323,25 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 
 .kit-bar button:disabled { opacity: .5; cursor: wait; }
 
-/* low windows: every button stays in sight without scrolling */
-@media (max-height: 745px) {
+/* low windows: every button stays in sight without scrolling. In a browser the panel has two rows more, so it starts earlier there */
+@media (max-height: 760px) {
   .kit-side a, .kit-side button { min-height: 28px; }
   .kit-side h4 { margin-top: 9px; }
   .kit-sel-info { display: none; }
 }
-@media (max-height: 625px) {
+@media (max-height: 840px) {
+  .kit-side:not(.kit-in-app) :is(a, button):not(.kit-save, .kit-looks *, .kit-style *) { min-height: 28px; }
+  .kit-side:not(.kit-in-app) h4 { margin-top: 9px; }
+  .kit-side:not(.kit-in-app) .kit-sel-info { display: none; }
+}
+@media (max-height: 645px) {
   .kit-side h4 { height: 0; margin: 4px 0 0; overflow: hidden; }
+}
+@media (max-height: 710px) {
+  .kit-side:not(.kit-in-app) h4 { height: 0; margin: 4px 0 0; overflow: hidden; }
+}
+@media (max-height: 625px) {
+  .kit-side:not(.kit-in-app) .kit-status[data-state="saved"] small { display: none; }
 }
 
 /* phones: people come to watch, so only what helps there, in finger size */

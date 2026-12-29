@@ -79,10 +79,10 @@ export const picture = async frame => {
   }
   await doc.fonts.ready;
   const img = await image(copy(doc), doc, true), canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
-  return settled(canvas, g => { g.clearRect(0, 0, W, H); g.drawImage(img, 0, 0); }, 'image/webp');
+  return settled(canvas, g => { g.clearRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H); }, 'image/webp');
 };
 
-/** The copy as a picture of 960 by 540. A copy that cannot be faithful is an error if `strict`. */
+/** The copy as a picture of 1920 by 1080, the size a slide is laid out in: smaller, its lines would break in other places. A copy that cannot be faithful is an error if `strict`. */
 export const image = async (page, doc, strict, more = '') => {
   page.querySelectorAll('script, link, style, meta, title, noscript, iframe, video, audio, .notes, .stage > .slide:not(.is-active)').forEach(e => e.remove());
   await Promise.all([...page.querySelectorAll('img[src]')].map(async img => {
@@ -96,13 +96,13 @@ export const image = async (page, doc, strict, more = '') => {
   }));
   await Promise.all([...page.querySelectorAll('[style*="url("]')].map(async e => e.setAttribute('style', await inlineAll(e.getAttribute('style'), doc.baseURI))));
   const css = doc.createElement('style');
-  css.textContent = await styles(doc) + `\n${more}\nhtml, body { width: ${W}px; height: ${H}px; margin: 0; overflow: hidden; }`;
+  css.textContent = await styles(doc) + `\n${more}\nhtml, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden; }`;
   page.querySelector('head').append(css);
   // a big background would silently be missing from the picture
   if (strict && [css.textContent, ...[...page.querySelectorAll('[style]')].map(e => e.getAttribute('style'))].some(t => /url\(["']?data:image\/(?!svg)/.test(t))) throw new Error('it has a background picture');
-  page.style.setProperty('--stage-k', W / 1920);
+  page.querySelector('.stage').style.setProperty('--stage-k', 1);
   page.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(page)}</foreignObject></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(page)}</foreignObject></svg>`;
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   await img.decode();

@@ -46,8 +46,10 @@
   }
 
   /* Looks: <html data-look="blueprint">. Each sets its own few colours for dark and light, the rest are mixed from
-     them. To add one, copy a pair here and add its name to LOOKS in kit.js. */
-  [data-look] {
+     them. To add one, copy a pair here and add its name to LOOKS in kit.js.
+     A deck with its own colours gets "blueprint-colours" when somebody picks a look: it wins over the deck's colours,
+     and the deck keeps its own letters, so that every line still fits. */
+  [data-look], :root[data-look$="-colours"] {
     --bg-2: color-mix(in oklab, var(--bg), var(--fg) 9%);
     --panel: color-mix(in oklab, var(--bg), var(--fg) 5%);
     --panel-line: color-mix(in oklab, var(--bg), var(--fg) 20%);
@@ -61,23 +63,26 @@
     --glow-2: color-mix(in oklab, transparent, var(--accent-fill) 9%);
     --glow-3: color-mix(in oklab, var(--bg), var(--fg) 5%);
   }
-  [data-look][data-theme="light"] {
+  [data-look][data-theme="light"], :root[data-look$="-colours"][data-theme="light"] {
     --letterbox: color-mix(in oklab, var(--bg), var(--fg) 14%);
     --glow-1: color-mix(in oklab, var(--bg), var(--accent-fill) 14%);
     --glow-2: color-mix(in oklab, transparent, var(--accent-fill) 22%);
     --glow-3: color-mix(in oklab, var(--bg), var(--accent-fill) 8%);
     --shadow: color-mix(in oklab, transparent, var(--fg) 20%);
   }
-  [data-look="broadsheet"] { --bg: #141312; --fg: #f8f6f1; --accent: #ff7d6e; --accent-fill: #ff7d6e; --on-accent: #1a0d0b; --accent-2: #a9c4e6; --warn: #ffb35c; --display: "Newsreader", Georgia, serif; }
-  [data-look="broadsheet"][data-theme="light"] { --bg: #f8f7f3; --fg: #161412; --accent: #a81d14; --accent-fill: #ffc2b8; --on-accent: #1a0d0b; --accent-2: #24507e; --warn: #8a4b00; }
+  :root[data-look="broadsheet-colours"], [data-look="broadsheet"] { --bg: #141312; --fg: #f8f6f1; --accent: #ff7d6e; --accent-fill: #ff7d6e; --on-accent: #1a0d0b; --accent-2: #a9c4e6; --warn: #ffb35c; }
+  [data-look="broadsheet"] { --display: "Newsreader", Georgia, serif; }
+  [data-look="broadsheet"][data-theme="light"], :root[data-look="broadsheet-colours"][data-theme="light"] { --bg: #f8f7f3; --fg: #161412; --accent: #a81d14; --accent-fill: #ffc2b8; --on-accent: #1a0d0b; --accent-2: #24507e; --warn: #8a4b00; }
   [data-look="broadsheet"] :is(h1, h2) { font-weight: 600; letter-spacing: -.028em; }
-  [data-look="blueprint"] { --bg: #0b2a5b; --fg: #f2f7ff; --accent: #ffd95e; --accent-fill: #ffd95e; --on-accent: #0b2147; --accent-2: #8fd6ff; --warn: #ffb4a0; --display: "Archivo", system-ui, sans-serif; }
-  [data-look="blueprint"][data-theme="light"] { --bg: #edf3fb; --fg: #0b2a5b; --accent: #0a55b8; --accent-fill: #ffd95e; --on-accent: #0b2147; --accent-2: #006a72; --warn: #a3341c; }
+  :root[data-look="blueprint-colours"], [data-look="blueprint"] { --bg: #0b2a5b; --fg: #f2f7ff; --accent: #ffd95e; --accent-fill: #ffd95e; --on-accent: #0b2147; --accent-2: #8fd6ff; --warn: #ffb4a0; }
+  [data-look="blueprint"] { --display: "Archivo", system-ui, sans-serif; }
+  [data-look="blueprint"][data-theme="light"], :root[data-look="blueprint-colours"][data-theme="light"] { --bg: #edf3fb; --fg: #0b2a5b; --accent: #0a55b8; --accent-fill: #ffd95e; --on-accent: #0b2147; --accent-2: #006a72; --warn: #a3341c; }
   [data-look="blueprint"] :is(h1, h2) { font-stretch: 118%; font-weight: 650; letter-spacing: -.025em; }
-  [data-look="glacier"] { --bg: #0b1a1f; --fg: #f1fafb; --accent: #7fe3e8; --accent-fill: #7fe3e8; --on-accent: #06262a; --accent-2: #c3b8ff; --warn: #ffb09c; }
-  [data-look="glacier"][data-theme="light"] { --bg: #f1f8f9; --fg: #0c2329; --accent: #00656f; --accent-fill: #8fe4e8; --on-accent: #06262a; --accent-2: #5143a8; --warn: #a3341c; }
-  [data-look="fig"] { --bg: #24101f; --fg: #fff4ef; --accent: #ff9d78; --accent-fill: #ff9d78; --on-accent: #2b0f16; --accent-2: #c7d98a; --warn: #ffd166; --display: "Archivo", system-ui, sans-serif; }
-  [data-look="fig"][data-theme="light"] { --bg: #fdf4f0; --fg: #30112a; --accent: #a5264c; --accent-fill: #ffb394; --on-accent: #2b0f16; --accent-2: #4b6011; --warn: #8a4b00; }
+  :root[data-look="glacier-colours"], [data-look="glacier"] { --bg: #0b1a1f; --fg: #f1fafb; --accent: #7fe3e8; --accent-fill: #7fe3e8; --on-accent: #06262a; --accent-2: #c3b8ff; --warn: #ffb09c; }
+  [data-look="glacier"][data-theme="light"], :root[data-look="glacier-colours"][data-theme="light"] { --bg: #f1f8f9; --fg: #0c2329; --accent: #00656f; --accent-fill: #8fe4e8; --on-accent: #06262a; --accent-2: #5143a8; --warn: #a3341c; }
+  :root[data-look="fig-colours"], [data-look="fig"] { --bg: #24101f; --fg: #fff4ef; --accent: #ff9d78; --accent-fill: #ff9d78; --on-accent: #2b0f16; --accent-2: #c7d98a; --warn: #ffd166; }
+  [data-look="fig"] { --display: "Archivo", system-ui, sans-serif; }
+  [data-look="fig"][data-theme="light"], :root[data-look="fig-colours"][data-theme="light"] { --bg: #fdf4f0; --fg: #30112a; --accent: #a5264c; --accent-fill: #ffb394; --on-accent: #2b0f16; --accent-2: #4b6011; --warn: #8a4b00; }
   [data-look="fig"] :is(h1, h2) { font-stretch: 70%; font-weight: 850; letter-spacing: -.01em; line-height: .96; }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; }
@@ -102,6 +107,10 @@
   @keyframes driftC { to { transform: translate(-14vw, -24vh) scale(4.6); } }
 
   html, .stage, .stage * { touch-action: pan-y pinch-zoom; } /* a sideways swipe belongs to deck.js, also on a slide, which scrolls by itself */
+  /* deck.js sets these on the stage for every new window size. They stay there: inherited, each step would restyle every slide */
+  @property --stage-k { syntax: '*'; inherits: false; } /* no type: a typed number is rounded, and a thin line shows at the edge */
+  @property --stage-x { syntax: '*'; inherits: false; }
+  @property --stage-y { syntax: '*'; inherits: false; }
   .stage {
     font-variant-ligatures: no-contextual; /* the mono font would draw != and <= as other signs */
     position: fixed; left: 0; top: 0; width: 1920px; height: 1080px;
@@ -111,6 +120,7 @@
     /* Mask the aurora outside the canvas without changing its motion or slide layout. */
     box-shadow: 0 0 0 2px var(--panel-line), 0 0 0 calc(100vmax / var(--stage-k, 1)) var(--letterbox);
   }
+  .slide :is(pattern, mask, clipPath, marker) { visibility: visible; } /* a thumbnail uses the ones of the real slide, and those of a hidden slide are empty */
   .slide {
     position: absolute; inset: 0;
     display: grid; align-content: center;
@@ -130,6 +140,7 @@
   h2 { font-size: 84px; margin-bottom: 48px; }
   h3 { font: 600 32px/1.2 var(--body); margin-bottom: .4em; }
   p { max-width: 62ch; color: var(--muted); text-wrap: pretty; }
+  p:has(br) { text-wrap: wrap; } /* WebKit breaks a line too early when "pretty" meets a <br> */
   .lead { font-size: 34px; color: var(--fg); }
   .hl { color: var(--accent); }
   /* sand text is unreadable on a light page, so headings get a marker stroke instead */
@@ -265,7 +276,7 @@
 
   /* chrome */
   .progress { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); width: 0; transition: width .6s var(--ease), background .6s var(--ease); z-index: 2; }
-  .counter { position: absolute; right: 48px; bottom: 28px; font: 500 18px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; z-index: 2; }
+  .counter { position: absolute; right: 48px; bottom: 28px; font: 500 18px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; z-index: 2; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 6px var(--bg), 0 0 10px var(--bg); } /* the edge: a drawing may run behind it */
   .counter b { color: var(--fg); font-weight: 500; }
   :root { --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='20 -4 2249 722'%3E%3Cpath fill='%23FDFCF9' d='M20 40H383A143 143 0 0 1 522.7 152.2H20ZM20 177H168.5V289.1H20ZM385.8 177H525.9A143 143 0 0 1 478.8 289.1H385.8ZM20 313.9H452.8A199.4 199.4 0 0 1 567.9 426.1H20ZM20 450.8H168.5V563H20ZM432.5 450.8H576A199.4 199.4 0 0 1 572.3 563H432.5ZM20 587.8H562.3A199.4 199.4 0 0 1 383 700H20ZM769 714Q729 714 693 700Q657 686 634 654.5Q611 623 611 570Q611 521 630 490.5Q649 460 681 441.5Q713 423 751 413.5Q789 404 826 397Q878 387 904 381Q930 375 939.5 367Q949 359 949 345Q949 316 927.5 301Q906 286 871 286Q849 286 827 294Q805 302 791 322.5Q777 343 778 381L634 371Q632 308 653 266.5Q674 225 710.5 201.5Q747 178 790.5 168Q834 158 877 158Q956 158 1007 187.5Q1058 217 1082.5 272.5Q1107 328 1107 407V501Q1107 534 1107 567.5Q1107 601 1107 634Q1107 667 1107 700H967Q967 664 967 627Q967 590 967 549H961Q957 594 931.5 631.5Q906 669 864.5 691.5Q823 714 769 714ZM836 596Q853 596 872.5 589.5Q892 583 909.5 568Q927 553 938 526.5Q949 500 949 461V437L976 434Q968 447 949.5 455Q931 463 908 467.5Q885 472 861.5 476.5Q838 481 818 488.5Q798 496 785.5 508.5Q773 521 773 543Q773 569 791.5 582.5Q810 596 836 596ZM1159 700V413V172H1299V382H1307Q1313 298 1330.5 249.5Q1348 201 1374.5 180.5Q1401 160 1434 160Q1452 160 1471.5 165Q1491 170 1510 181L1502 361Q1480 348 1459 341.5Q1438 335 1419 335Q1387 335 1365 353Q1343 371 1331.5 406Q1320 441 1320 491V700ZM1732 714Q1675 714 1629.5 683Q1584 652 1557.5 589Q1531 526 1531 430Q1531 339 1555 278.5Q1579 218 1623 188Q1667 158 1726 158Q1772 158 1807.5 177Q1843 196 1866 237Q1889 278 1898 344H1907Q1902 310 1897 277Q1892 244 1889.5 213Q1887 182 1887 155V0H2049V514V700H1908V537H1901Q1890 595 1867.5 634.5Q1845 674 1811.5 694Q1778 714 1732 714ZM1789 585Q1808 585 1826 576.5Q1844 568 1858 550Q1872 532 1880.5 505Q1889 478 1889 441V434Q1889 404 1883 380.5Q1877 357 1867 340.5Q1857 324 1844 313.5Q1831 303 1816.5 298Q1802 293 1788 293Q1757 293 1736 314Q1715 335 1705 368.5Q1695 402 1695 441Q1695 480 1706 513Q1717 546 1738 565.5Q1759 585 1789 585ZM2107 700V172H2269V700Z'/%3E%3Crect x='2107.0' y='0' width='162.0' height='132.0' rx='14' fill='%23EBBE70'/%3E%3C/svg%3E"); }
   [data-theme="light"] { --mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='20 -4 2249 722'%3E%3Cpath fill='%23191917' d='M20 40H383A143 143 0 0 1 522.7 152.2H20ZM20 177H168.5V289.1H20ZM385.8 177H525.9A143 143 0 0 1 478.8 289.1H385.8ZM20 313.9H452.8A199.4 199.4 0 0 1 567.9 426.1H20ZM20 450.8H168.5V563H20ZM432.5 450.8H576A199.4 199.4 0 0 1 572.3 563H432.5ZM20 587.8H562.3A199.4 199.4 0 0 1 383 700H20ZM769 714Q729 714 693 700Q657 686 634 654.5Q611 623 611 570Q611 521 630 490.5Q649 460 681 441.5Q713 423 751 413.5Q789 404 826 397Q878 387 904 381Q930 375 939.5 367Q949 359 949 345Q949 316 927.5 301Q906 286 871 286Q849 286 827 294Q805 302 791 322.5Q777 343 778 381L634 371Q632 308 653 266.5Q674 225 710.5 201.5Q747 178 790.5 168Q834 158 877 158Q956 158 1007 187.5Q1058 217 1082.5 272.5Q1107 328 1107 407V501Q1107 534 1107 567.5Q1107 601 1107 634Q1107 667 1107 700H967Q967 664 967 627Q967 590 967 549H961Q957 594 931.5 631.5Q906 669 864.5 691.5Q823 714 769 714ZM836 596Q853 596 872.5 589.5Q892 583 909.5 568Q927 553 938 526.5Q949 500 949 461V437L976 434Q968 447 949.5 455Q931 463 908 467.5Q885 472 861.5 476.5Q838 481 818 488.5Q798 496 785.5 508.5Q773 521 773 543Q773 569 791.5 582.5Q810 596 836 596ZM1159 700V413V172H1299V382H1307Q1313 298 1330.5 249.5Q1348 201 1374.5 180.5Q1401 160 1434 160Q1452 160 1471.5 165Q1491 170 1510 181L1502 361Q1480 348 1459 341.5Q1438 335 1419 335Q1387 335 1365 353Q1343 371 1331.5 406Q1320 441 1320 491V700ZM1732 714Q1675 714 1629.5 683Q1584 652 1557.5 589Q1531 526 1531 430Q1531 339 1555 278.5Q1579 218 1623 188Q1667 158 1726 158Q1772 158 1807.5 177Q1843 196 1866 237Q1889 278 1898 344H1907Q1902 310 1897 277Q1892 244 1889.5 213Q1887 182 1887 155V0H2049V514V700H1908V537H1901Q1890 595 1867.5 634.5Q1845 674 1811.5 694Q1778 714 1732 714ZM1789 585Q1808 585 1826 576.5Q1844 568 1858 550Q1872 532 1880.5 505Q1889 478 1889 441V434Q1889 404 1883 380.5Q1877 357 1867 340.5Q1857 324 1844 313.5Q1831 303 1816.5 298Q1802 293 1788 293Q1757 293 1736 314Q1715 335 1705 368.5Q1695 402 1695 441Q1695 480 1706 513Q1717 546 1738 565.5Q1759 585 1789 585ZM2107 700V172H2269V700Z'/%3E%3Crect x='2107.0' y='0' width='162.0' height='132.0' rx='14' fill='%23EBBE70'/%3E%3C/svg%3E"); }

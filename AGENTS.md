@@ -115,7 +115,6 @@ Rules for every animation:
 - Animate one idea per slide, and make the motion explain something. Do not animate every word.
 - Scope your own animations to `.is-active` so they run only on the visible slide. Stop looping ones in edit mode with a `.kit-edit` rule.
 - End every animation on the finished picture: put the final look in the normal styles and the starting look in `from`. Thumbnails, edit mode and reduced motion all show that final state.
-- Do not use `.slide` in a deck's own selectors for anything thumbnails need. Thumbnails are copies without that class. Add a class of your own to the `section` instead, such as `class="slide tall"`, and use `.tall`.
 - Prefer animating `transform`, `opacity`, `clip-path` and `stroke-dashoffset`; they stay smooth.
 - For reveals or effects, use CSS keyed to `.is-active`. Scripts must not leave attributes, classes or elements on a slide, because the editor saves them into the file.
 
@@ -210,7 +209,10 @@ Slides 1 and 4 of `welcome.html` show how far this goes: a desert, and an eclips
 - `--accent` is for text and lines. `--accent-fill` is for filled areas, with `--on-accent` text on it.
 - `.hl` marks the key words in a heading. Use it at most once per slide, and not on every slide.
 - **Pick a look that fits the subject.** `<html lang="en" data-look="blueprint">` changes colours and headings together. `broadsheet` is a newspaper with serif headings, `blueprint` is technical, `glacier` is cold and clean, `fig` is warm and loud. Without the attribute a deck uses Papyrus, the sand look. All of them have a light and a dark version.
-- To give one deck its own colours, override the variables in that deck's `<style>`, for both the default (dark) and `[data-theme="light"]`.
+- To give one deck its own colours, override the variables in that deck's `<style>`, for both the default (dark) and `[data-theme="light"]`, and leave out `data-look`.
+- A `data-look` that is already on `<html>` was picked by the person. Keep it as it is, use its variables and set no colours over them.
+- People can pick another look at any time, so mix the extra colours of a drawing from the variables: `--floor: color-mix(in oklab, var(--bg), var(--fg) 12%)`. A fixed colour stays behind when the look changes. Keep fixed colours for things that have one, such as a tomato.
+- Give everything inside `<defs>` or `<symbol>` its own class and style it by that class alone. A rule with a parent in it, such as `.hall .name`, does not reach the copies that `<use>` makes in every browser, and their text turns black.
 - Text contrast must meet WCAG AA in both themes.
 - Do not use sparkle or "AI magic" icons, and do not use emoji as icons.
 - Do not load fonts, scripts or images from the internet; decks must work offline. Put images in `decks/img/`.
@@ -218,7 +220,7 @@ Slides 1 and 4 of `welcome.html` show how far this goes: a desert, and an eclips
 ## Writing slides
 
 - One idea per slide. The heading says the point, not the topic: "Cold water ruins espresso", not "Water temperature".
-- Slides support a speaker. Cut any sentence the speaker will say aloud.
+- Slides support a speaker. Cut any sentence the speaker will say aloud. Slides that are read without a speaker follow [other rules](bardi.md#slides-that-must-explain-themselves).
 - Vary the layout. Three slides in a row with the same block feels like a form.
 - Fill the canvas: the main thing takes 60% of it, and something belongs below 900px on every slide.
 - Do not invent facts, figures or quotes. Ask, or mark them clearly as placeholders. When you finish, list every number and claim that came from your own knowledge, with its slide, so the user can check it.

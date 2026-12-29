@@ -46,7 +46,7 @@ export function startUpdate({ make, root, tab, write, invoke, Channel, isBusy, p
     root.replaceChildren(...({
       idle: () => [h(failed ? 'Could not check' : 'Bardi is up to date'), p(`You have version ${version}.`), problem(), button('Check again', () => look(), 'again')],
       looking: () => [h('Updates'), p('Looking for a new version', 'wait')],
-      found: () => [h(`Bardi ${found.version}`), p(`You have version ${version}. Your decks stay as they are.`), notes(), button(failed ? 'Try again' : 'Download update', download, 'main'), problem()],
+      found: () => [h(`Bardi ${found.version}`), p(`You have version ${version}. Your decks stay as they are.`), button(failed ? 'Try again' : 'Download update', download, 'main'), problem(), notes()],
       loading: () => [h(`Bardi ${found.version}`), p('You can keep working while it downloads.'), bar, amount],
       ready: () => [h(`Bardi ${found.version} is ready`), p('Restarting takes a few seconds. Your decks are saved.'), button('Restart Bardi', restart, 'main'), problem()],
       restarting: () => [h(`Bardi ${found.version}`), p('Restarting', 'wait')],
