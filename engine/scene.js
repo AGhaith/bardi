@@ -100,7 +100,8 @@
     if (slow > 20 && scale > .5) { scale -= .125; slow = 0; }
     frame = requestAnimationFrame(tick);
   };
-  // still pictures need no 3D engine: once they are drawn it gives its memory back, and every scene is built again when it is needed
+  // still pictures need no 3D engine: a while after they are drawn it gives its memory back, and every scene is built again when it is needed.
+  // Not at once: a deck that was just made or changed is played next, and scenes that are built during the talk make it stutter
   let leaving = 0;
   const letGo = () => {
     clearTimeout(leaving);
@@ -111,17 +112,19 @@
       gl.dispose();
       gl.forceContextLoss();
       gl = env = null;
+      soon = false;
       scenes.forEach(s => { s.scene = s.camera = s.update = null; });
-    }, 2500);
+    }, embed() ? 2500 : 45000);
   };
   const wake = () => { if (!frame) frame = requestAnimationFrame(tick); };
 
   // finished pictures for slides not opened yet, one at a time while nothing else is happening
+  let soon = false; // somebody is about to present
   const later = window.requestIdleCallback || (fn => setTimeout(fn, 200));
   // a still picture must be there in this theme; to present, the scene must also be built, so that nothing waits on stage
   const stale = c => {
     const s = scenes.get(c.dataset.scene);
-    return s && !s.broken && (still() ? painted.get(c) !== theme() : !painted.has(c) || !s.scene);
+    return s && !s.broken && (still() ? painted.get(c) !== theme() || soon && !s.scene : !painted.has(c) || !s.scene);
   };
   const paintNext = () => {
     const next = [...document.querySelectorAll('.stage > .slide:not(.is-active) canvas[data-scene]')].find(stale);
@@ -143,6 +146,7 @@
   window.scene3d = (name, build, { still = 6 } = {}) => { scenes.set(name, { build, still }); wake(); };
   addEventListener('load', () => {
     wake();
+    if (!embed()) addEventListener('pointerover', e => { if (!gl && e.target.closest?.('[data-mode="present"]')) { soon = true; later(paintNext); } });
     if (!embed()) setTimeout(() => later(paintNext), 600);
     // another slide, theme or mode, or slides put back by undo
     let queued = false;
