@@ -1,4 +1,10 @@
-### New since 1.1.3
+### New since 1.1.4
+
+- **The chat can use the web.** Ask for a fact and its source, or give it a link to read. Claude and Codex search and open pages. Antigravity can search, but not open a link.
+- The thinking bar says when it searches, and which site it reads.
+- Web pages can contain hidden orders. The assistant is told to ignore them and to keep your decks and messages out of web addresses. Still check what it brings back.
+
+### New in 1.1.4
 
 - **Big decks are smoother.** Editing, undoing, changing slides, switching between light and dark, and opening the chat no longer make a deck of 30 slides stutter.
 - **Undo right after adding** a slide or a text box takes it back, and you return to the slide you were on.
