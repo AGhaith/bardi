@@ -27,7 +27,7 @@ const STEPS = [
 ];
 
 /** With `ask`, a title and a form, it shows only that page. Returns how to close it. */
-export function welcome({ make, google, turnOn, privacy, play, shown, done, ask, helpers }) {
+export function welcome({ make, google, turnOn, syncOn, privacy, play, shown, done, ask, helpers }) {
   const art = make('div', { className: 'art' });
   art.innerHTML = PICTURE;
   const { root, text, show, paint: turn, close: leave, button, h, p, say } = desert({ make, art, done });
@@ -129,7 +129,7 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask,
     paint(3, h('Your decks are yours'), p('You can use Bardi without giving us anything. No ads, no tracking. We never sell your data or train AI with it.', 'say-it'),
       make('dl', {},
         row('As a guest', 'Everything Bardi saves stays on this computer. Nothing is sent to us.'),
-        row('Signed in', 'We keep your name, username, date of birth, email, Google picture link and any picture you add. Decks are copied to our server only if you turn backup on. You can delete it all at any time.'),
+        row('Signed in', 'We keep your name, username, date of birth, email, Google picture link and any picture you add. Decks and chats are copied to our server only if you turn that on. You can delete it all at any time.'),
         row('In the chat', 'Your messages go to the assistant you chose, under its own terms.')),
       make('div', { className: 'stack' }, go, cancel, guest), problem,
       make('div', { className: 'small' }, button('Read the privacy notes', privacy)));
@@ -150,7 +150,9 @@ export function welcome({ make, google, turnOn, privacy, play, shown, done, ask,
     return ask ? close : () => {};
   };
   const signedIn = user => paint(4, h('You are signed in'), p(user.email, 'who'), p('Should Bardi keep a copy of your decks? You can then restore them, or open them on another computer. Change this at any time under Account.', 'say-it'),
-    make('div', { className: 'row' }, button('Turn backup on', () => { turnOn(); assistant(); }, 'main big'), button('Not now', () => { play('tap'); assistant(); })));
+    make('div', { className: 'row' }, button('Turn backup on', () => { turnOn(); talks(); }, 'main big'), button('Not now', () => { play('tap'); talks(); })));
+  const talks = () => paint(4, h('Your chats on every computer?'), p('Bardi can also keep your chats in sync, so you can go on with them on another computer. We then keep your messages on our server. Attached files stay here. Change this at any time under Account.', 'say-it'),
+    make('div', { className: 'row' }, button('Sync my chats', () => { syncOn(); assistant(); }, 'main big'), button('Not now', () => { play('tap'); assistant(); })));
 
   // ---------- who answers in the chat ----------
   let states = null, scan = null, picked = '', went = false; // went: to download one

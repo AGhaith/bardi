@@ -1,4 +1,9 @@
-### New since 1.1.4
+### New since 1.1.5
+
+- **Chats on every computer.** If you sign in, you can turn on chat sync under Account and go on with a chat on another computer. It is off until you do. Attached files stay where you added them.
+- **The chat on Windows** starts again when Claude was installed with npm, and with older versions of Codex. By @ahmeddshaban.
+
+### New in 1.1.5
 
 - **The chat can use the web.** Ask for a fact and its source, or give it a link to read. Claude and Codex search and open pages. Antigravity can search, but not open a link.
 - The thinking bar says when it searches, and which site it reads.

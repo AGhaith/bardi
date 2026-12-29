@@ -15,7 +15,11 @@ Signing in is optional, and works with Google only. We never see your Google pas
 - a profile picture, if you add one. The app makes it small before sending it, which also removes details such as where it was taken. You can remove it at any time, and it is not shown to other people
 - when you signed in, with the network address and browser details the sign-in service records
 
-**Backup is off until you turn it on.** When it is on, Bardi copies your decks, their pictures and the deck list to our server, up to 100 MB. Large pictures are made smaller in that copy. The files on your computer are not changed.
+**Backup and chat sync are off until you turn them on.** Each has its own switch.
+
+When backup is on, Bardi copies your decks, their pictures and the deck list to our server, up to 100 MB. Large pictures are made smaller in that copy. The files on your computer are not changed.
+
+When chat sync is on, Bardi copies your chats to our server, so you can go on with them on another computer: your messages, the answers, and the names of files you attached. The attached files themselves are not copied. Deleting a chat removes its messages from our server too. Turning sync off stops the copying; what was copied stays until you delete it or your account.
 
 The copies are private to your account. They are not end-to-end encrypted, which means the person who runs the server could technically open them. We do not, unless you ask for help with one.
 
@@ -35,11 +39,11 @@ The deck, its pictures, its title and the name you typed become public once they
 
 ## If you chat
 
-Your messages go to the assistant you chose: Claude, Codex or Antigravity. It can also read the decks in your Bardi folder, search the web and open web pages. A site it opens sees that visit, as with any visitor. We tell it never to put your decks or messages into a web address, but a harmful page could try to trick it, so check what it brings back. Its maker's own privacy terms apply. We never see your chats.
+Your messages go to the assistant you chose: Claude, Codex or Antigravity. It can also read the decks in your Bardi folder, search the web and open web pages. A site it opens sees that visit, as with any visitor. We tell it never to put your decks or messages into a web address, but a harmful page could try to trick it, so check what it brings back. Its maker's own privacy terms apply. Your chats do not pass through us, and we keep none of them unless you turn chat sync on.
 
 ## Delete everything
 
-Open **Account** in the app and choose **Delete my account and backup**. This removes your account and every file in your backup and every shared deck straight away. Neon can keep short-lived recovery copies of the database for a few hours or days. The decks on your computer stay.
+Open **Account** in the app and choose **Delete my account and backup**. This removes your account, every file in your backup, every synced chat and every shared deck straight away. Neon can keep short-lived recovery copies of the database for a few hours or days. The decks on your computer stay.
 
 ## Questions
 

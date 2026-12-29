@@ -50,3 +50,15 @@ create table public.store (
   unique (owner, path)
 );
 alter table public.store enable row level security;
+
+-- One row per chat of someone who turned chat sync on: the messages as JSON, without attached files. A deleted chat keeps
+-- an empty row, so the person's other computers delete it too.
+create table public.chats (
+  owner uuid not null,
+  id text not null check (id ~ '^[A-Za-z0-9-]{1,64}$'),
+  body text not null check (length(body) <= 1000000),
+  rev bigint not null default 1,
+  updated_at timestamptz not null default now(),
+  primary key (owner, id)
+);
+alter table public.chats enable row level security;

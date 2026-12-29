@@ -95,7 +95,7 @@ There is also a small app for Mac and Windows, in [`app/`](app/), with your deck
 - **Sounds** mark each change and the finish, so you can look away while the agent works. The speaker button turns them off.
 - **Point at things.** Select something on a slide and write “make this bigger”. The chat knows what you mean.
 - **Start without an assistant.** **New deck** gives you five slides to fill in. Every deck has a small menu to rename, duplicate or delete it. A deleted deck moves to the `deleted` folder, and you can undo it.
-- **No account needed.** Use it as a guest and everything Bardi saves stays on your computer. Sign in with Google only if you want a copy of your decks on our server, up to 100 MB. Videos and sounds are not in that copy yet. Backup is off until you turn it on, and you can delete it all from the app. See the [privacy notes](docs/PRIVACY.md).
+- **No account needed.** Use it as a guest and everything Bardi saves stays on your computer. Sign in with Google only if you want a copy of your decks on our server, up to 100 MB, or your chats on another computer. Videos and sounds are not in that copy yet. Backup is off until you turn it on, and you can delete it all from the app. See the [privacy notes](docs/PRIVACY.md).
 - Your decks are ordinary files in the `Bardi` folder in your home folder.
 
 **[Download Bardi](https://github.com/AGhaith/bardi/releases/latest)**. Take the `.dmg` for a Mac with Apple silicon (M1 or newer), or the `.exe` for Windows. For an Intel Mac, [build it yourself](docs/ARCHITECTURE.md#the-desktop-app).

@@ -206,7 +206,7 @@ const write = (el, raw) => blocks(raw).forEach((block, k) => {
 const fileRow = file => make('button', { className: 'file', title: `Open ${file.slice(6)}`, onclick: () => openDeck(file, true) }, make('span', { textContent: file.slice(6) }), make('em', { textContent: 'Open' }));
 const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5v-13h6l2 2.5h9v10.5z"/></svg>', FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5v12H7zM14 3.5v5h5"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
 const chip = given => {
-  const el = make('li', { className: given.kind === 'video' ? 'chip video' : 'chip', title: given.name }), face = make('i');
+  const el = make('li', { className: given.kind === 'video' ? 'chip video' : 'chip', title: given.away ? `${given.name} is on the computer where you attached it` : given.name }), face = make('i');
   if (given.thumb) face.style.backgroundImage = `url("${given.thumb}")`; else face.innerHTML = given.kind === 'folder' ? FOLDER : FILE;
   el.append(face, make('span', { textContent: given.name }));
   return el;
@@ -334,6 +334,37 @@ function offer() {
 }
 
 // ---------- all chats ----------
+// what the sync between computers may do with the chats here (chatsync.js)
+const synced = {
+  ready: () => !lost,
+  all: () => kept,
+  skip: own => own === busy || line.some(m => m.own === own),
+  put: (next, old) => {
+    if (old) Object.assign(old, next); else kept.push(old = next);
+    keepChat(old).catch(() => {});
+    redraw(old);
+  },
+  drop: own => {
+    own.gone = true;
+    kept = kept.filter(c => c !== own);
+    dropChat(own.id).then(tidy).catch(() => {});
+    if (own === chat) { chat = blank(); remember(); }
+    redraw(own === chat || !chat.turns.length ? chat : own);
+  },
+  deleted: { // ids, kept until the server knows
+    ids: () => { try { return JSON.parse(localStorage.getItem('chats-deleted')) || []; } catch { return []; } },
+    set: ids => { try { if (ids.length) localStorage.setItem('chats-deleted', JSON.stringify(ids)); else localStorage.removeItem('chats-deleted'); } catch { /* full */ } },
+    has(id) { return this.ids().includes(id); },
+    add(id) { if (account.user()?.chats) this.set([...this.ids(), id]); },
+    delete(id) { this.set(this.ids().filter(i => i !== id)); },
+    [Symbol.iterator]() { return this.ids()[Symbol.iterator](); },
+  },
+};
+// a chat changed from outside; what somebody is typing or reading stays where it is
+const redraw = own => {
+  if (own === chat) { const from = log.scrollTop, end = pinned(); draw(); if (!end) log.scrollTop = from; } else mark();
+  if (!$('chats').hidden && !$('chats').contains(document.activeElement)) chats.draw();
+};
 let names = ''; // decks/list.js as it was last read
 readList().then(list => { names ||= list; }, () => {});
 const chats = startList({ make, root: $('chats'), chats: () => kept, current: () => chat, answering: () => busy, deckName: path => path && (titleIn(names, path) || path.slice(6, -5)), open: own => openChat(own),
@@ -343,6 +374,7 @@ const chats = startList({ make, root: $('chats'), chats: () => kept, current: ()
     line = line.filter(m => m.own !== own);
     if (busy === own) { stopped = true; invoke('chat_stop'); }
     kept = kept.filter(c => c !== own);
+    synced.deleted.add(own.id);
     dropChat(own.id).then(tidy).catch(() => {});
     play('stop');
     if (own === chat) { chat = blank(); remember(); draw(); } else mark();
@@ -536,7 +568,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
       if (!turn.files.includes(file)) turn.files.push(file);
       own.deck ||= file;
       play('change', edits++);
-      const files = own.turns.flatMap(t => t.given || []);
+      const files = own.turns.flatMap(t => t.given || []).filter(g => !g.away);
       if (files.length) for (const [from, to] of used(files, await source(file))) await invoke('place_attached', { from, to }).catch(() => {});
       await wait.saved(file);
       if (at.path === '/' + file) say('reload'); // the change appears as soon as it is written
@@ -648,7 +680,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
 const grow = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; document.body.classList.toggle('typed', !!text.value.trim() || !!adding.length); };
 // ---------- files for the next message ----------
 let adding = []; // { given, busy }: what `prepare` gives, once it is done
-const tidy = () => invoke('keep_attached', { ids: [...kept.flatMap(c => c.turns).flatMap(t => t.given || []), ...adding.map(a => a.given), ...line.flatMap(m => m.given)].map(g => g.id).concat(glances || []) }).catch(() => {});
+const tidy = () => invoke('keep_attached', { ids: [...kept.flatMap(c => c.turns).flatMap(t => t.given || []), ...adding.map(a => a.given), ...line.flatMap(m => m.given)].filter(g => !g.away).map(g => g.id).concat(glances || []) }).catch(() => {});
 const drawAdding = (problem = '') => {
   $('given').hidden = !adding.length;
   $('given').replaceChildren(...adding.map(a => {
@@ -843,7 +875,7 @@ const cover = (props, done = () => {}, page = welcome) => {
   behind.forEach(el => { el.inert = true; });
   return page({ make, privacy, play, shown, ...props, done: () => { behind.forEach(el => { el.inert = false; }); if (was?.isConnected) was.focus(); rest(); done(); } });
 };
-const account = startBackup({ show: (...ask) => cover({ ask }), play, updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload') });
+const account = startBackup({ show: (...ask) => cover({ ask }), play, updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload'), chats: synced });
 
 // ---------- sharing ----------
 // the deck makes its own single-file copy (portableHTML in kit.js), because only its page knows what it uses
@@ -894,5 +926,5 @@ if (!localStorage.getItem('welcomed')) {
     choose: id => { decided = true; use.agent = id; remember(); label(); },
     get: page => invoke('open_page', { url: `https://${page}` }),
   };
-  cover({ google: account.google, turnOn: account.turnOn, helpers }, () => { localStorage.setItem('welcomed', '1'); play('done'); });
+  cover({ google: account.google, turnOn: account.turnOn, syncOn: account.syncOn, helpers }, () => { localStorage.setItem('welcomed', '1'); play('done'); });
 }

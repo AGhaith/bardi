@@ -6,6 +6,7 @@ import { cut, store } from './store.js';
 
 const APP = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'];
 const BIGGEST = 20 * 1024 * 1024, ROOM = 100 * 1024 * 1024; // one file, one account
+const TALK = 1000000, TALKS = 20000000, MANY = 5000; // one chat, all chats of one account, and how many
 const COOKIE = '__Secure-neon-auth.session_token', CHALLENGE = '__Secure-neon-auth.session_challenge';
 const PATH = /^decks\/(list\.js|(?!\.)[^/\\:\0]+\.html|img\/(?!\.)[^/\\:\0]+\.(png|jpe?g|gif|webp|svg))$/i;
 
@@ -118,6 +119,7 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     await sql`delete from public.shares where owner = ${owner}`;
     await shop.forget(owner);
     await sql`delete from public.files where owner = ${owner}`;
+    await sql`delete from public.chats where owner = ${owner}`;
     await sql`delete from public.people where owner = ${owner}`;
     await sql`delete from neon_auth."user" where id = ${owner}`; // its sessions and Google link go with it
     return json({});
@@ -158,6 +160,28 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     return file ? new Response(file.body, { headers: { 'Content-Type': 'application/octet-stream' } }) : no(404, 'Not in the backup.');
   };
 
+  // ---------- chats ----------
+  const saveChat = async (request, owner, id) => { // an empty body: deleted
+    const rev = Number(request.headers.get('If-Match'));
+    if (!Number.isSafeInteger(rev) || rev < 0) return no(400, 'Which version does this replace?');
+    if (!(Number(request.headers.get('Content-Length')) <= 4 * TALK)) return no(413, 'That chat is too long to sync.');
+    const body = await request.text();
+    if (body.length > TALK) return no(413, 'That chat is too long to sync.');
+    if (body) try { if (!Array.isArray(JSON.parse(body).turns)) throw 0; } catch { return no(400, 'That is not a chat.'); }
+    const [{ used, many, known }] = await sql`select coalesce(sum(length(body)), 0)::bigint as used, count(*)::int as many, exists(select from neon_auth."user" where id = ${owner}) as known from public.chats where owner = ${owner} and id <> ${id}`;
+    if (!known) return no(401, 'This account was deleted.');
+    if (!body && !rev) return no(400, 'There is nothing to delete.');
+    if (Number(used) + body.length > TALKS && body || !rev && many >= MANY) return no(413, 'Your synced chats are full. Delete some old ones.');
+    const [row] = rev
+      ? await sql`update public.chats set body = ${body}, rev = rev + 1, updated_at = now() where owner = ${owner} and id = ${id} and rev = ${rev} returning rev`
+      : await sql`insert into public.chats (owner, id, body) values (${owner}, ${id}, ${body}) on conflict do nothing returning rev`;
+    return row ? json({ rev: Number(row.rev) }) : no(412, 'Changed on another computer.');
+  };
+  const sendChat = async (owner, id) => {
+    const [row] = await sql`select body from public.chats where owner = ${owner} and id = ${id}`;
+    return row?.body ? new Response(row.body, { headers: { 'Content-Type': 'application/json' } }) : no(404, 'Not in the synced chats.');
+  };
+
   // ---------- shared decks: one file each, in a bucket of their own, shown by share.js at another address ----------
   const publish = async (request, owner, path) => {
     if (!(await attempts.limit({ key: `share:${owner}` })).success) return no(429, 'Too many changes. Wait a minute, then try again.');
@@ -194,12 +218,18 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     if (route === 'POST /sign-out') return leave(request);
     if (route === 'GET /store') return shop.list();
     if (route === 'GET /store/source') return shop.source(request, searchParams.get('id') || '');
-    if (!['/me', '/me/username', '/me/picture', '/files', '/file', '/delete', '/shares', '/share', '/unshare', '/store', '/store/mine', '/store/decide', '/store/read', '/store/withdraw'].includes(pathname)) return no(404, 'Nothing here.');
+    if (!['/me', '/me/username', '/me/picture', '/files', '/file', '/chats', '/chat', '/delete', '/shares', '/share', '/unshare', '/store', '/store/mine', '/store/decide', '/store/read', '/store/withdraw'].includes(pathname)) return no(404, 'Nothing here.');
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '')?.[1] || '';
     const owner = await jwtVerify(bearer, keys, { algorithms: ['EdDSA'], issuer, audience: issuer, requiredClaims: ['sub', 'exp'] })
       .then(t => t.payload.role === 'authenticated' && t.payload.sub, why => { if (why.code === 'ERR_JWKS_TIMEOUT') throw why; });
     if (!owner) return no(401, 'Please sign in again.');
     if (route === 'GET /files') return json((await sql`select path, rev, mark from public.files where owner = ${owner} order by path`).map(f => ({ path: f.path, rev: Number(f.rev), mark: f.mark })));
+    if (route === 'GET /chats') return json((await sql`select id, rev, body = '' as gone from public.chats where owner = ${owner} order by id`).map(c => ({ id: c.id, rev: Number(c.rev), gone: c.gone })));
+    if (pathname === '/chat') {
+      const id = searchParams.get('id') || '';
+      if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) return no(400, 'That is not a chat.');
+      return request.method === 'GET' ? sendChat(owner, id) : request.method === 'PUT' ? saveChat(request, owner, id) : no(405, 'Not possible.');
+    }
     if (route === 'GET /me') return me(owner);
     if (route === 'PUT /me') return join(request, owner);
     if (route === 'POST /me/username') return rename(request, owner);
