@@ -4,9 +4,10 @@
 import { touched } from './look.js';
 const plain = s => s.replace(/<[^>]*>/g, ' ').replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, n) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' })[n]).replace(/\s+/g, ' ').trim();
 /** The slides in a deck's file: { title, lines, picture, source, line }. `line` is where it starts. */
-export const slidesOf = html => [...html.matchAll(/<section\b([^>]*\bclass="[^"]*\bslide\b[^>]*)>([\s\S]*?)<\/section>/g)].map(m => {
+export const slidesOf = (html, line = 1, from = 0) => [...html.matchAll(/<section\b([^>]*\bclass="[^"]*\bslide\b[^>]*)>([\s\S]*?)<\/section>/g)].map(m => {
+  for (let n; (n = html.indexOf('\n', from)) >= 0 && n < m.index; from = n + 1) line++; // on from the slide before, not from the top again
   const label = /aria-label="(?:Slide \d+: )?([^"]*)"/.exec(m[1])?.[1], body = m[2].replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '');
-  return { title: plain(label || /<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/.exec(body)?.[1] || ''), lines: Math.min(3, (body.match(/<(p|li)\b/g) || []).length), picture: /<(img|svg|video|canvas)\b/.test(body), source: m[0], line: html.slice(0, m.index).split('\n').length };
+  return { title: plain(label || /<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/.exec(body)?.[1] || ''), lines: Math.min(3, (body.match(/<(p|li)\b/g) || []).length), picture: /<(img|svg|video|canvas)\b/.test(body), source: m[0], line };
 });
 /** Which slide a step is about: the one with the words it replaces, or with the first line it reads. -1 if that cannot be told. */
 export const slideAt = (slides, { text, line } = {}) => {

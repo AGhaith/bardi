@@ -11,6 +11,8 @@ assert.equal(slideAt(slides, { line: 1 }), -1);
 assert.equal(slideAt(slides), -1);
 assert.deepEqual(changed(slides, slidesOf(deck.replace('<p>a</p>', '<p>c</p>'))), [1]);
 assert.deepEqual(changed(slides, [slides[1], slides[0]]), [], 'only moved');
+const tall = 'head\n\n' + ['a', 'b', 'c'].map(n => `<section class="slide">\n<h2>${n}</h2>\n</section>`).join('\n\n');
+assert.deepEqual(slidesOf(tall).map(s => s.line), [3, 7, 11], 'the line each slide starts on');
 const row = names => slidesOf(names.map((n, k) => `<section class="slide" aria-label="Slide ${k + 1}: ${n}"><h2>${n}</h2></section>`).join('\n'));
 assert.deepEqual(changed(row(['a', 'b', 'c']), row(['a', 'new', 'b', 'c'])), [1], 'the ones after it only have another number');
 assert.deepEqual(changed(row(['a', 'b', 'c']), row(['a', 'c'])), [], 'one was deleted');
