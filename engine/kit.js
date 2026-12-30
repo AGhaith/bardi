@@ -93,16 +93,15 @@
   // the look and the hidden slide counter belong to the deck, so they are part of every snapshot: undo, saving and the presenter view all get them
   const LOOK = /^<!--look:([\w-]*)(,uncounted)?-->/;
   const lookText = (look, uncounted) => look || uncounted ? `<!--look:${look || ''}${uncounted ? ',uncounted' : ''}-->` : '';
-  const slidesText = () => slidesNow().map(htmlOf).join('\n');
-  const snapshot = () => lookText(document.documentElement.dataset.look, 'uncounted' in document.documentElement.dataset) + slidesText();
+  const snapshot = (slides = slidesNow().map(htmlOf)) => lookText(document.documentElement.dataset.look, 'uncounted' in document.documentElement.dataset) + slides.join('\n');
   const wear = (look, uncounted = 'uncounted' in document.documentElement.dataset) => {
     if (look) document.documentElement.dataset.look = look; else document.documentElement.removeAttribute('data-look');
     document.documentElement.toggleAttribute('data-uncounted', uncounted);
   };
   // a slide that is the same stays as it is, with its 3D scene. Gives the slides before and after
   let swapping = false; // the slide on screen may be a new one after it: that is no edit
-  const load = (html, at) => {
-    const old = slidesNow(), had = old.map(s => unnumbered(htmlOf(s))), tpl = document.createElement('template');
+  const load = (html, at, texts = slidesNow().map(htmlOf)) => {
+    const old = slidesNow(), had = texts.map(unnumbered), tpl = document.createElement('template');
     const [, look, uncounted] = html.match(LOOK) || [];
     wear(look, !!uncounted);
     tpl.innerHTML = html.replace(LOOK, '');
@@ -143,8 +142,7 @@
     steps();
   };
   // call after any change to the slides
-  const commit = () => {
-    const now = snapshot();
+  const commit = (now = snapshot()) => {
     if (now === last) return;
     past.push(last);
     while (past.length > 200 || past.length > 1 && past.reduce((n, s) => n + s.length, 0) > 3e7) past.shift(); // a big deck keeps fewer steps
@@ -988,7 +986,7 @@
   onCommit = () => {
     drawLooks();
     clearTimeout(stripQueued); // a new thumbnail costs a frame or two: once the hand rests, not at every step
-    stripQueued = setTimeout(buildStrip, slidesNow().length === strip.children.length ? 200 : 0);
+    stripQueued = setTimeout(buildStrip, slidesNow().length === strip.children.length ? 200 : 60); // a frame between the slide and its thumbnail
   };
   // the tools, and the desktop app around them, take the accent of the slide on screen
   const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
@@ -1299,6 +1297,7 @@
     const note = h.match(NOTE)?.[0].replace(' hidden=""', ' hidden');
     return note ? written.replace(/\s*<\/section>$/, end => `\n  ${note}${end}`) : written;
   };
+  let read = new Map(); // the slides of the last file: in a big deck, reading all of them again for one changed slide is a visible stop
   const slidesIn = text => {
     const at = [], tag = /<section\b|<\/section>/g;
     let depth = 0, start = 0;
@@ -1308,10 +1307,12 @@
     }
     const written = at.map(([a, b]) => text.slice(a, b));
     const html = written.map(w => {
+      if (read.has(w)) return read.get(w);
       const tpl = document.createElement('template');
       tpl.innerHTML = w;
       return tpl.content.firstElementChild && clean(tpl.content.firstElementChild).outerHTML;
     });
+    read = new Map(written.map((w, k) => [w, html[k]]));
     const root = /<html\b[^>]*>/.exec(text)?.[0] ?? '', look = /\sdata-look="([\w-]*)"/.exec(root)?.[1];
     return { at, written, html, snapshot: lookText(look, /\sdata-uncounted\b/.test(root)) + html.join('\n') };
   };
@@ -1349,14 +1350,15 @@
   let restyled = false; // their version has other styles or scripts, which only a reload brings. The app reloads by itself
   const join = (text, tag) => {
     if (!source) return false;
-    commit(); // what is being typed right now
-    const look = last.match(LOOK)?.[0] ?? '', mine = slidesNow().map(htmlOf), theirs = slidesIn(text), both = blend(filed, mine, theirs.html);
+    const mine = slidesNow().map(htmlOf);
+    commit(snapshot(mine)); // what is being typed right now
+    const look = last.match(LOOK)?.[0] ?? '', theirs = slidesIn(text), both = blend(filed, mine, theirs.html);
     if (!both) return false;
     const newLook = look === (inFile.match(LOOK)?.[0] ?? '') ? theirs.snapshot.match(LOOK)?.[0] ?? '' : look;
     const was = source.head + source.tail, at = slidesNow()[cur()];
     readSource(text, true);
     restyled ||= was !== source.head + source.tail;
-    load(newLook + both.slides.join('\n'), cur());
+    load(newLook + both.slides.join('\n'), cur(), mine);
     if (!at.isConnected) select([]);
     last = snapshot();
     past.length = future.length = 0; // a step back would take their change out too
@@ -1388,7 +1390,8 @@
     own.slice(after.length).forEach(s => s.remove());
     restyled = false;
     document.title = new DOMParser().parseFromString(text, 'text/html').title;
-    if (slide.isConnected) go(slidesNow().indexOf(slide)); // slides may have come in before it
+    if (slide.isConnected && slidesNow().indexOf(slide) !== cur()) go(slidesNow().indexOf(slide)); // slides may have come in before it
+    else extra?.send();
     if (last !== inFile) onPersist(); // what the person changed meanwhile goes into the new file
     taken = true;
     return tag;
