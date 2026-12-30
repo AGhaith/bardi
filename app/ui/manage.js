@@ -124,7 +124,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
     // an answer that takes long, or never comes, does not hold up the question
     const late = new Promise(done => setTimeout(done, 800)), found = await Promise.all(there.map(place => Promise.race([place.has, late])));
     const places = there.filter((_, i) => found[i]), stays = places.map(place => place.stays).join(' and ');
-    const away = async () => { if (working(file)) await halt(); await takeAway(file, title); };
+    const away = async () => { await halt(file); await takeAway(file, title); };
     ask({ title: `Delete “${title}”?`, words: `It leaves your mirages. The file is kept in the folder “deleted”, next to your mirages folder.${working(file) ? ' The chat that is changing it will stop.' : ''}${stays && ` Online, ${stays} unless you delete that too.`}`, yes: 'Delete mirage', danger: true, act: away,
       other: stays && { words: 'Delete online too', act: async () => { for (const place of places) await place.end(file); await away(); } } }); // online first: if that fails, the deck is still here to try again
   };
