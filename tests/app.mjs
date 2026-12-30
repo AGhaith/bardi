@@ -204,6 +204,7 @@ try {
     await page.locator('.new-deck input').first().press('Enter');
     await page.getByRole('button', { name: 'Next' }).click();
     await page.locator('input[value=chat]').check({ force: true });
+    await page.route('**/decks/made-in-the-chat.html*', async route => { await new Promise(done => setTimeout(done, 6000)); await route.continue().catch(() => {}); }, { times: 1 }); // a slow start
     await page.getByRole('button', { name: 'Create mirage' }).click();
     await until('the words for the new deck are in the box', async () => /mirage/.test(await words.inputValue()));
     const suggested = await words.inputValue();

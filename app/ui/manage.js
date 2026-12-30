@@ -49,16 +49,17 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
   }
 
   // ---------- what can be done ----------
+  let made = ''; // the last new deck
   const create = dune => newPage({
     create: async (title, look, alone) => {
       const path = freeName(title, await taken());
       await write(path, bytes(starter(title, look, alone)));
       await list(now => putFirst(now, { path, title, dune, slides: alone ? 1 : STARTER_SLIDES, date: today() }));
       const there = new Promise(done => { frame().addEventListener('load', done, { once: true }); setTimeout(done, 4000); });
-      openDeck(path);
+      openDeck(made = path);
       return { there };
     },
-    chat: askChat });
+    chat: words => askChat(words, made) });
 
   const rename = ({ file, title }) => ask({ title: 'Rename mirage', field: { label: 'Title', value: title }, yes: 'Rename', act: async name => {
     if (name === title) return;
