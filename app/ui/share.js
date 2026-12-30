@@ -93,7 +93,7 @@ export function startShare({ called, account, make, root, copy, invoke, play, of
     } else if (busy) kids = [h(link ? 'Shared' : 'Share this mirage'), p(busy, 'wait')];
     else if (!links) kids = [h('Share this mirage'), problem(), button('Try again', load, 'again')];
     else if (link) kids = linkCard(link);
-    else kids = [h('Share this mirage'), p('Make a link and a code that open this mirage in any browser. Anyone who has the link can watch it, but not edit it. Your notes are left out.'),
+    else kids = [h('Share this mirage'), p('Make a link and a code that open this mirage in any browser. Anyone who has the link can watch it, but not edit it. Your notes and hidden slides are left out.'),
       button('Make a link', publish(deck), 'main'), problem()];
     if (user && !busy && others.length) kids.push(make('div', { className: 'foot' }, p('Your other shared mirages'), make('ul', {}, ...others.map(l => make('li', {}, make('span', { textContent: called(l.path), dir: 'auto' }), button('Stop sharing', stop(l.path)))))));
     if (user) { if (offered?.path !== deck || offered.user !== user.id) offered = { path: deck, user: user.id, box: offer(deck) }; kids.push(offered.box); }

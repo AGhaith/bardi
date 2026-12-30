@@ -97,7 +97,7 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
   const fileBox = path => {
     const box = make('div', { className: 'offer' });
     const render = (note = '', wrong = '', wait = false) => box.replaceChildren(make('h3', { textContent: 'Bardi file' }),
-      p('One file with the slides, pictures, videos and your notes. Anyone with the Bardi app can open, present and change it.'),
+      p('One file with every slide, also hidden ones, and your pictures, videos and notes. Anyone with the Bardi app can open, present and change it.'),
       wait ? p('Saving the file', 'wait') : make('button', { className: 'again', textContent: 'Save as a file', onclick: save }), ...(note ? [p(note)] : []), ...(wrong ? [problem(wrong)] : []));
     async function save() {
       render('', '', true);

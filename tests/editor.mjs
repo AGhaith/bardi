@@ -370,6 +370,11 @@ try {
   await hall.close();
   await page.evaluate(() => { document.body.classList.remove('kit-edit'); countSlides(); });
   assert.equal(await corner(), `${String(total - 2).padStart(2, '0')}/${String(total - 2).padStart(2, '0')}`, 'the talk counts what is shown');
+  // what the app gives to the store
+  const given = await page.evaluate(async ([code, html]) => (await import(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))).forOthers(html), [readFileSync(join(root, 'app/ui/bundle.js'), 'utf8'), readFileSync(join(copy, 'decks/own.html'), 'utf8')]);
+  assert.equal(given.slides, total - 2, 'the store gets no hidden slides');
+  assert.doesNotMatch(given.html, /<section[^>]* data-skip|class="notes"/);
+  assert.deepEqual([...given.html.matchAll(/aria-label="Slide (\d+)/g)].map(m => +m[1]), [...Array(total - 2).keys()].map(k => k + 1), 'and numbers what is left');
   await page.evaluate(() => { document.body.classList.add('kit-edit'); show(0); });
   await hide(2).click();
   await hide(total).click();
