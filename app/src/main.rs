@@ -132,7 +132,7 @@ fn may_show(url: &tauri::Url, port: u16) -> bool {
     match (url.scheme(), url.host_str().unwrap_or("")) {
         ("tauri", "localhost") | ("http" | "https", "tauri.localhost") | ("https", "bardi-share.bardi-backup.workers.dev") => true,
         ("http", "127.0.0.1") => url.port() == Some(port),
-        ("blob" | "data", _) => true, // Export HTML saves a blob
+        ("blob" | "data", _) => true, // Export web page saves a blob
         _ => url.as_str() == "about:blank" || url.as_str() == "about:srcdoc",
     }
 }
