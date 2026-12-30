@@ -36,7 +36,7 @@ export const aboutIn = (list, path) => said(list, find(list, path)?.about);
 /** Puts a deck in a dune; '' takes it out. */
 export function putIn(list, path, dune) {
   const at = find(list, path);
-  if (!at) throw new Error('This mirage’s entry in decks/list.js could not be read, so nothing was changed.');
+  if (!at) throw new Error('Bardi could not read this mirage in your list, so nothing was changed.');
   if (at.dune) return list.slice(0, at.dune[0]) + JSON.stringify(dune) + list.slice(at.dune[1]);
   if (!dune) return list;
   const lines = list.slice(at.from, at.to).match(/^\{(\r?\n[ \t]+)/)?.[1] || ' '; // on a line of its own, if the others are
@@ -45,7 +45,7 @@ export function putIn(list, path, dune) {
 
 export function retitle(list, path, title) {
   const at = find(list, path);
-  if (!at?.title) throw new Error('This mirage’s entry in decks/list.js could not be read, so nothing was changed.');
+  if (!at?.title) throw new Error('Bardi could not read this mirage in your list, so nothing was changed.');
   return list.slice(0, at.title[0]) + JSON.stringify(title) + list.slice(at.title[1]);
 }
 
@@ -59,7 +59,7 @@ export function takeOut(list, path) {
 
 const top = (list, text) => {
   const at = list.match(/DECKS\s*=\s*\[[ \t]*\r?\n?/);
-  if (!at) throw new Error('decks/list.js has a mistake, so the mirage could not be added to it.');
+  if (!at) throw new Error('The list of your mirages has a mistake, so this one could not be added to it.');
   const k = at.index + at[0].length;
   return list.slice(0, k) + (at[0].endsWith('\n') ? '' : '\n') + text + list.slice(k);
 };

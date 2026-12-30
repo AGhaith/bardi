@@ -1519,7 +1519,7 @@
       else toast('HTML exported. Send the downloaded file.');
     } catch (err) {
       console.error('HTML export failed:', err);
-      toast('Export failed. Open the mirage through serve.py and try again.');
+      toast(window.parent === window ? 'Export failed. Open the mirage through serve.py and try again.' : 'Export failed. Try again in a moment.');
     } finally {
       buttons.forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); });
       label.textContent = 'Export HTML';
@@ -1627,7 +1627,7 @@
       if (restyled && last === sent && !typing && window.parent === window) location.reload();
       return known;
     } catch (err) {
-      setSave('error', `${err.message}.${err instanceof TypeError ? ' Is serve.py still running?' : ''}`); // no answer at all is a TypeError
+      setSave('error', err instanceof TypeError && window.parent !== window ? 'Press Save now to try again. Your changes are kept here until then.' : `${err.message}.${err instanceof TypeError ? ' Is serve.py still running?' : ''}`); // no answer at all is a TypeError
       return version;
     }
   };

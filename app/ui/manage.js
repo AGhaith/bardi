@@ -218,7 +218,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
       if (manage === 'dune' && dune) return open(dune, [['Rename', () => renameDune(dune)], ['Choose mirages', () => gather(dune)], ['Put it in the store', () => offerDune(dune)], ['Take apart', () => flatten(dune)]], x, y);
       if (manage !== 'deck' || typeof file !== 'string' || !DECK.test(file)) return;
       const now = text.decode(await read(LIST)), at = find(now, file);
-      if (!at) return toast('This mirage’s entry in decks/list.js could not be read.');
+      if (!at) return toast('Bardi could not read this mirage in your list.');
       const one = { file, title: titleIn(now, file) || file.slice(6, -5), there: online.map(place => ({ ...place, has: place.has(file).catch(() => false) })) };
       open(one.title, [['Rename', () => rename(one)], ['Duplicate', () => copy(one)], [duneIn(now, file) ? 'Move' : 'Put in a dune', () => place(one)], ['Delete', () => remove(one), 'warn']], x, y);
     },
