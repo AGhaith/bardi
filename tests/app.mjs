@@ -81,6 +81,7 @@ async function open() {
       const say = words => { line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: words } } }); line({ type: 'result', subtype: 'success', result: words }); return []; };
       line({ type: 'system', subtype: 'init' });
       prompts.push(prompt);
+      if (prompt.endsWith('Fail once') && !window.failed) { window.failed = true; throw 'No connection'; }
       if (!prompt.endsWith('Change the line')) return say('Done.');
       line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'Edit', input: { file_path: path, old_string: 'Give it something to do', new_string: 'By the chat' } }] } });
       const html = new TextDecoder().decode(await invoke('read_file', { path }));
@@ -175,6 +176,33 @@ try {
     await page.locator('.undo').first().waitFor({ state: 'attached' });
     await page.waitForTimeout(1500); // time in which it would go out
     assert.equal(await page.evaluate(() => prompts.length), 1, 'nothing is sent about a deleted deck');
+    await page.context().close();
+  }
+  { // "Try again" repeats its own message and leaves the later ones; the words for a new deck stay with that deck
+    const { page, menu, words, go, send } = await open(), answers = page.locator('#log .answer'), own = page.locator('#log .you');
+    await send('Fail once');
+    const again = page.getByRole('button', { name: 'Try again' });
+    await again.waitFor();
+    await send('Another question');
+    await page.locator('#log .answer', { hasText: 'Done.' }).waitFor();
+    await again.click();
+    await until('both messages are answered', async () => await answers.filter({ hasText: 'Done.' }).count() === 2);
+    assert.deepEqual(await own.allInnerTexts(), ['Another question', 'Fail once'], 'only the failed message moves to the end');
+
+    await go('index.html');
+    await menu.locator('#new').click();
+    await page.locator('.new-deck input').first().fill('Made in the chat');
+    await page.locator('.new-deck input').first().press('Enter');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.locator('input[value=chat]').check({ force: true });
+    await page.getByRole('button', { name: 'Create mirage' }).click();
+    await until('the words for the new deck are in the box', async () => /mirage/.test(await words.inputValue()));
+    const suggested = await words.inputValue();
+    await page.locator('.new-deck').waitFor({ state: 'detached' });
+    await go('decks/lock.html#1');
+    await until('they do not follow to another deck', async () => await words.inputValue() === '');
+    await go('decks/made-in-the-chat.html#1');
+    await until('they are back in the new deck', async () => await words.inputValue() === suggested);
     await page.context().close();
   }
   assert.deepEqual(errors, []);
