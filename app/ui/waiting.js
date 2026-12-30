@@ -19,8 +19,8 @@ export const writingAt = (html, { text, count } = {}) => {
   const at = html.indexOf(text);
   return at < 0 || html.indexOf(text, at + 1) >= 0 ? 0 : (html.slice(0, at).match(/<section\b/g) || []).length + count;
 };
-/** The slides that are new or not as they were. One that only moved is neither. */
-export const changed = (old, now) => { const was = new Set(old.map(s => s.source)); return now.flatMap((s, k) => was.has(s.source) ? [] : [k]); };
+/** The slides that are new or not as they were. One that only moved is neither, also when its label has another number now. */
+export const changed = (old, now) => { const bare = s => s.source.replace(/^(<section\b[^>]*?\saria-label="Slide )\d+/, '$1'), was = new Set(old.map(bare)); return now.flatMap((s, k) => was.has(bare(s)) ? [] : [k]); };
 
 /** How many slides a new deck will have, if someone said so ("12 slides", "a 12-slide deck"). The last one said counts; 0 if nobody did. */
 export const planned = words => { const n = Number([...words.matchAll(/\b(\d{1,2})[ -]slides?\b/gi)].at(-1)?.[1] || 0); return n > 1 ? n : 0; };

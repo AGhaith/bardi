@@ -11,6 +11,9 @@ assert.equal(slideAt(slides, { line: 1 }), -1);
 assert.equal(slideAt(slides), -1);
 assert.deepEqual(changed(slides, slidesOf(deck.replace('<p>a</p>', '<p>c</p>'))), [1]);
 assert.deepEqual(changed(slides, [slides[1], slides[0]]), [], 'only moved');
+const row = names => slidesOf(names.map((n, k) => `<section class="slide" aria-label="Slide ${k + 1}: ${n}"><h2>${n}</h2></section>`).join('\n'));
+assert.deepEqual(changed(row(['a', 'b', 'c']), row(['a', 'new', 'b', 'c'])), [1], 'the ones after it only have another number');
+assert.deepEqual(changed(row(['a', 'b', 'c']), row(['a', 'c'])), [], 'one was deleted');
 for (const [name, count] of [['dot', 8], ['lock', 0], ['blocks', 0], ['welcome', 0]]) { const n = slidesOf(readFileSync(new URL(`../../decks/${name}.html`, import.meta.url), 'utf8')); assert.ok(count ? n.length === count : n.length > 3, name); assert.ok(n.every(s => s.title), name); }
 assert.deepEqual([0, 9.9, 75, 3601].map(clock), ['0:00', '0:09', '1:15', '60:01']);
 const three = '<section class="slide">a</section><section class="slide">b</section><section class="slide">c</section><p>end</p>';
