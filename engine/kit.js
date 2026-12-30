@@ -1410,6 +1410,7 @@
     return head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(unnumbered(h)) ?? withNote(h)).replace(LABEL, (_, words) => words + h.match(LABEL)[2])).join('') + tail;
   };
   const fileName = decodeURIComponent(location.pathname.split('/').pop()) || 'deck.html';
+  const toFile = window.parent === window ? `to ${fileName}` : ''; // the app speaks of mirages, not of files
 
   // ---------- single-file copy for presenting without the editor ----------
   const assetDataURL = blob => new Promise((resolve, reject) => {
@@ -1622,7 +1623,7 @@
       inFile = sent;
       filed = slides;
       if (last === sent && !leaving) forgetDraft(); else dateDraft(); // the file has it now. The next page may have loaded before that, and needs the draft
-      setSave('saved', `to ${fileName}`);
+      setSave('saved', toFile);
       if (restyled && last === sent && !typing && window.parent === window) location.reload();
       return known;
     } catch (err) {
@@ -1681,7 +1682,7 @@
   }
   if (served) {
     // edits made earlier that only reached the browser get written now
-    setSave('saved', `to ${fileName}`);
+    setSave('saved', toFile);
     if (last !== orig) {
       let base = null;
       try { base = localStorage.getItem(BASE); } catch {}
