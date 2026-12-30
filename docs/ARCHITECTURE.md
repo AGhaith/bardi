@@ -117,6 +117,8 @@ To release:
 
 `app/ui/store.js` shows the store and `service/store.js` keeps it. An upload has two files: the page people watch, which runs in the same closed frame as a shared deck, and the deck they download, with its pictures. They are made on the author's computer and could differ, so the keeper sees every piece of code in the download before approving it. The author's decks that are waiting or were declined are listed at the top of the store, so they can be withdrawn even without the deck's file. A downloaded deck runs next to the person's other decks. `on_navigation` in `main.rs` and the server's policy keep it from sending anything away, but it could still change them.
 
+A dune is not a thing of its own on the server: each of its decks carries `dune: { id, name, about, at }`, and `heaps()` in `bundle.js` puts those with the same id on one card. So an app that knows no dunes still shows every deck, and one deck can be taken, updated or withdrawn alone. The author's app copies each deck from a page opened out of sight (`copyUnseen` in `app.js`).
+
 `app/ui/sand.js` draws the desert behind it with one small WebGL shader. It stops when the store closes, and stands still for people who ask for less motion. Words sit straight on it, so keep its colours within the contrast rule in both themes.
 
 ## Deck files

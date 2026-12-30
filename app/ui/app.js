@@ -897,17 +897,23 @@ const account = startBackup({ show: (...ask) => cover({ ask }), play, updates, i
 
 // ---------- sharing ----------
 // the deck makes its own single-file copy (portableHTML in kit.js), because only its page knows what it uses
-const copy = path => new Promise((done, stop) => {
+const copy = (path, page = deck) => new Promise((done, stop) => {
   const late = setTimeout(() => { removeEventListener('message', hear); stop(new Error('The mirage did not answer. Open it again, then try once more.')); }, 30000);
   const hear = e => {
-    if (e.origin !== origin || e.source !== deck.contentWindow || e.data?.portable !== '/' + path) return;
+    if (e.origin !== origin || e.source !== page.contentWindow || e.data?.portable !== '/' + path) return;
     clearTimeout(late);
     removeEventListener('message', hear);
     if (e.data.html) done(e.data); else stop(new Error(e.data.why));
   };
   addEventListener('message', hear);
-  say('portable');
+  page.contentWindow.postMessage('portable', origin);
 });
+// the same for a deck that is not on screen: its page is opened out of sight, for as long as that takes
+const copyUnseen = async path => {
+  const page = make('iframe', { className: 'unseen-page', src: home + path, tabIndex: -1, ariaHidden: 'true' });
+  document.body.append(page);
+  try { await new Promise(done => { page.onload = done; }); return await copy(path, page); } finally { page.remove(); }
+};
 // the chat opens with a request, and the part to fill in or check is selected
 const suggest = (words, from, to) => {
   if (showing !== 'chat') show('chat');
@@ -920,8 +926,9 @@ const online = [ // where a deck can still be after it is deleted here
   { stays: 'its share link keeps working', has: path => share.linked(path), end: path => share.unshare(path) },
   { stays: 'it stays in the mirage store', has: path => store.offered(path), end: path => store.withdraw(path) },
 ];
-const manage = startManage({ make, invoke, play, openDeck, frame: () => deck, online, refresh: () => say('reload'), newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => suggest(words, words.length, words.length) });
-store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, own: () => $('home').click(),
+const manage = startManage({ make, invoke, play, openDeck, frame: () => deck, online, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => suggest(words, words.length, words.length) });
+store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, home: copyUnseen, signIn: () => { if (showing !== 'backup') show('backup'); },
+  own: dune => { shop(false); visit(home + (dune ? `#dune=${encodeURIComponent(dune)}` : '')); deck.focus(); },
   reference: path => {
     openDeck(path);
     suggest(`Make a new deck about YOUR TOPIC. Use ${path} as the reference for its look and animation, and leave that file as it is.`, 22, 32);

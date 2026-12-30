@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { arrange, freeName, pictures, readdress, toBytes, toText } from '../ui/bundle.js';
+import { arrange, heaps, freeName, pictures, readdress, toBytes, toText } from '../ui/bundle.js';
 
 assert.deepEqual(pictures(`<img src="img/a.png"><i style="background:url(img/b%20c.webp)"> 'img/a.png' myimg/x.png ../img/y.png img/z.exe <video src="./img/clip.mp4" poster="./img/a.png">`), ['decks/img/a.png', 'decks/img/b c.webp', 'decks/img/clip.mp4']);
 assert.equal(readdress(`"img/a.png" "./img/a.png" "img/a.png.webp" "img/b.mp4"`, p => p === 'decks/img/a.png' ? 'X' : null), `"X" "X" "img/a.png.webp" "img/b.mp4"`);
@@ -20,3 +20,11 @@ assert.deepEqual(files.map(f => f.path), ['decks/img/my-deck-b.png', 'decks/img/
 assert.equal(new TextDecoder().decode(files.at(-1).bytes), '<img src="img/a.png"><img src="img/my-deck-b.png"><img src="img/c.png"><i style="background:url(img/my-deck-b.png)">');
 await assert.rejects(arrange({ html: 1 }, 'x', new Set()), /damaged/);
 console.log('bundle ok');
+
+// decks of one dune are one card, in their own order; one that is alone in its dune stays a deck
+{
+  const d = (id, dune, at) => ({ id, title: id, author: 'A', downloads: at, ...(dune && { dune: { id: dune, name: dune.toUpperCase(), about: '', at } }) });
+  const got = heaps([d('a'), d('b', 'x', 1), d('c', 'y', 0), d('e', 'x', 0)]);
+  assert.deepEqual(got.map(g => [g.id, g.decks?.map(o => o.id)]), [['a', undefined], ['x', ['e', 'b']], ['c', undefined]]);
+  assert.deepEqual([got[1].title, got[1].downloads], ['X', 1]);
+}

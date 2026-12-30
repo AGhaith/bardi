@@ -226,10 +226,14 @@
     find.placeholder = find.ariaLabel = dune ? 'Search this dune' : 'Search your mirages';
     search();
   };
+  // the app, or a link, asks for a dune: index.html#dune=<name>
+  const asked = decodeURIComponent(/^#dune=(.*)/.exec(location.hash)?.[1] || '');
+  if (asked) history.replaceState(null, '', location.pathname);
+  addEventListener('hashchange', () => { if (location.hash.startsWith('#dune=')) location.reload(); });
   let stay = [];
   try { stay = JSON.parse(sessionStorage.getItem('bardi-dune')) || []; sessionStorage.removeItem('bardi-dune'); } catch {}
   const was = decks.find(d => d.dune && d.dune === stay[0]) || decks.find(d => stay.includes(d.file)) || decks.find(d => left && new URL(d.file, location.href).href === left.split('#')[0]);
-  inside([history.state?.dune, was?.dune].find(n => dunes.some(d => d.name === n)) || '');
+  inside([asked, history.state?.dune, was?.dune].find(n => dunes.some(d => d.name === n)) || '');
   const web = window.parent === window; // a browser has a button to go back; the app has not
   const travel = (name, li) => {
     const all = dunes.find(d => d.name === (name || dune)).own.slice(0, 4), hill = hills[dunes.findIndex(d => d.name === (name || dune))];

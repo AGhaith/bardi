@@ -6,7 +6,7 @@ import { starter, STARTER_SLIDES } from './starter.js';
 
 const LIST = 'decks/list.js', EMPTY = '// Every deck in this folder. The menu (../index.html) reads this list; add an entry per new deck.\nwindow.DECKS = [\n];\n', DECK = /^decks\/[^/\\]+\.html$/;
 
-export function startManage({ make, invoke, play, openDeck, refresh, askChat, newPage, frame, online }) {
+export function startManage({ make, invoke, play, openDeck, refresh, askChat, newPage, offerDune, frame, online }) {
   const text = new TextDecoder(), bytes = s => new TextEncoder().encode(s);
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, body) => invoke('write_file', body, { headers: { path: encodeURIComponent(path) } });
@@ -211,7 +211,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
       if (dune !== undefined && (typeof dune !== 'string' || !dunesOf(await all()).includes(dune))) return;
       if (manage === 'new') return create(dune);
       if (manage === 'gather') return gather();
-      if (manage === 'dune' && dune) return open(dune, [['Rename', () => renameDune(dune)], ['Choose mirages', () => gather(dune)], ['Take apart', () => flatten(dune)]], x, y);
+      if (manage === 'dune' && dune) return open(dune, [['Rename', () => renameDune(dune)], ['Choose mirages', () => gather(dune)], ['Put it in the store', () => offerDune(dune)], ['Take apart', () => flatten(dune)]], x, y);
       if (manage !== 'deck' || typeof file !== 'string' || !DECK.test(file)) return;
       const now = text.decode(await read(LIST)), at = find(now, file);
       if (!at) return toast('This mirage’s entry in decks/list.js could not be read.');

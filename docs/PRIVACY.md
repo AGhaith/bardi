@@ -33,7 +33,7 @@ The desktop app asks GitHub for the newest version when it starts and every six 
 
 Sharing puts a copy of that one mirage on our server, without your notes. Anyone who has the link can open it, so do not share private material. Your name and email are not shown. **Stop sharing** deletes the copy and turns the link off. People who watch a mirage do not need an account. Cloudflare sees their network address, as with any website.
 
-## If you put a mirage in the store
+## If you put a mirage or a dune in the store
 
 The mirage, its pictures, its title and the name you typed become public once they are approved. Speaker notes are left out, and your email is not shown. Anyone may use and change the mirage without crediting you. You can take it out of the store, but not out of the hands of people who already added it. Deleting your account removes your mirages from the store.
 

@@ -36,7 +36,8 @@ create table public.shares (
 alter table public.shares enable row level security;
 
 -- One row per deck in the store. `live` is what everybody sees, `waiting` what the keeper still has to approve:
--- {object, title, about, author, slides}, where `object` names its two files in the bardi-shared bucket.
+-- {object, title, about, author, slides, dune}, where `object` names its two files in the bardi-shared bucket. `dune` is there
+-- for a deck that belongs with others: {id, name, about, at}, the same id for all of them.
 create table public.store (
   id text primary key,
   owner uuid not null,

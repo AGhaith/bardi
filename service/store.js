@@ -1,20 +1,20 @@
 // The deck store. A deck has two files in the bardi-shared bucket: `object` is the page people watch, `object.source`
 // the deck they download. Nothing is listed before the store's keeper (STORE_KEEPER, a Neon Auth user id) approves it.
-const DECKS = 10; // per person
+const DECKS = 40; // per person
 export const cut = (text, most) => text.slice(0, most).replace(/[\ud800-\udbff]$/, ''); // half an emoji cannot be stored
 const line = (value, most) => typeof value === 'string' ? cut(value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim(), most) : '';
 const zipped = bytes => bytes[0] === 0x1f && bytes[1] === 0x8b;
 
-export function store({ sql, shared, shareUrl, keeper, attempts, later, newId, json, no, BIGGEST }) {
+export function store({ sql, shared, shareUrl, keeper, bulk, later, newId, json, no, BIGGEST }) {
   const files = object => [object, `${object}.source`];
   const drop = object => { if (object) later(shared.delete(files(object))); };
-  const show = (id, deck, more) => ({ id, title: deck.title, about: deck.about, author: deck.author, slides: deck.slides, object: deck.object, view: `${shareUrl}/${deck.object}`, ...more });
+  const show = (id, deck, more) => ({ id, title: deck.title, about: deck.about, author: deck.author, slides: deck.slides, object: deck.object, view: `${shareUrl}/${deck.object}`, ...(deck.dune && { dune: deck.dune }), ...more });
 
   // shortcut: the newest 200, searched in the app; page through them here when there are more
   const list = async () => json((await sql`select id, live, downloads, live_at from public.store where live is not null order by live_at desc limit 200`)
     .map(d => show(d.id, d.live, { downloads: d.downloads, at: new Date(d.live_at).toISOString() })));
   const source = async (request, id) => {
-    if (!(await attempts.limit({ key: `store:${request.headers.get('CF-Connecting-IP') || 'local'}` })).success) return no(429, 'Too many downloads. Wait a minute, then try again.');
+    if (!(await bulk.limit({ key: `store:${request.headers.get('CF-Connecting-IP') || 'local'}` })).success) return no(429, 'Too many downloads. Wait a minute, then try again.');
     const [row] = await sql`select live->>'object' as object from public.store where id = ${id} and live is not null`;
     const file = row && await shared.get(`${row.object}.source`);
     if (!file) return no(404, 'This mirage is no longer in the store.');
@@ -33,7 +33,7 @@ export function store({ sql, shared, shareUrl, keeper, attempts, later, newId, j
   };
   // the body is the page and the source, one after the other; X-Split says where the first ends
   const submit = async (request, owner, path) => {
-    if (!(await attempts.limit({ key: `share:${owner}` })).success) return no(429, 'Too many changes. Wait a minute, then try again.');
+    if (!(await bulk.limit({ key: `offer:${owner}` })).success) return no(429, 'Too many changes. Wait a minute, then try again.');
     if (!(Number(request.headers.get('Content-Length')) <= BIGGEST)) return no(413, 'That mirage is larger than 20 MB.');
     let about;
     try { about = JSON.parse(decodeURIComponent(request.headers.get('X-About'))); } catch { return no(400, 'That mirage has no title.'); }
@@ -42,6 +42,16 @@ export function store({ sql, shared, shareUrl, keeper, attempts, later, newId, j
     const body = new Uint8Array(await request.arrayBuffer()), split = Number(request.headers.get('X-Split'));
     if (body.length > BIGGEST) return no(413, 'That mirage is larger than 20 MB.');
     if (!Number.isSafeInteger(split) || split < 2 || split > body.length - 2 || !zipped(body) || !zipped(body.subarray(split))) return no(400, 'That is not a packed mirage.');
+    // decks that came with the same dune have its id. Without a word about a dune the deck stays in the one it is in
+    if (about.dune) {
+      const name = line(about.dune.name, 60);
+      if (!name) return no(400, 'Give the dune a name.');
+      const [same] = await sql`select d->>'id' as id from public.store, lateral (values (waiting->'dune'), (live->'dune')) as v(d) where owner = ${owner} and d->>'name' = ${name} limit 1`;
+      deck.dune = { id: same?.id || newId(), name, about: line(about.dune.about, 240), at: Math.min(999, Math.max(0, Number(about.dune.at) | 0)) };
+    } else if (about.dune === undefined) {
+      const [was] = await sql`select coalesce(waiting->'dune', live->'dune') as dune from public.store where owner = ${owner} and path = ${path}`;
+      if (was?.dune) deck.dune = was.dune;
+    }
     const [{ known, others }] = await sql`select exists(select from neon_auth."user" where id = ${owner}) as known, (select count(*) from public.store where owner = ${owner} and path <> ${path}) as others`;
     if (!known) return no(401, 'This account was deleted.');
     if (Number(others) >= DECKS) return no(413, `You can have ${DECKS} mirages in the store.`);

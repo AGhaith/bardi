@@ -25,8 +25,8 @@ const RENAME = 14 * 24 * 60 * 60 * 1000, USERNAME = /^[a-z0-9_]{3,20}$/i, NAMING
 const json = (data, status = 200) => Response.json(data, { status });
 const no = (status, message) => json({ message }, status);
 
-export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, attempts, later }) {
-  const issuer = new URL(auth).origin, shop = store({ sql, shared, shareUrl, keeper, attempts, later, newId, json, no, BIGGEST });
+export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, attempts, bulk = attempts, later }) {
+  const issuer = new URL(auth).origin, shop = store({ sql, shared, shareUrl, keeper, bulk, later, newId, json, no, BIGGEST });
 
   // ---------- account ----------
   const ask = (request, path, { session, cookie = session && `${COOKIE}=${session}`, ...init } = {}) => fetch(auth + path, {
@@ -259,7 +259,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const auth = env.NEON_AUTH_BASE_URL.replace(/\/$/, '');
     keys ||= createRemoteJWKSet(new URL(auth + '/.well-known/jwks.json'));
-    const answer = await backup({ sql: neon(env.DATABASE_URL), keys, auth, bucket: env.DECKS, shared: env.SHARED, shareUrl: env.SHARE_URL, keeper: env.STORE_KEEPER, attempts: env.ATTEMPTS, later: p => ctx.waitUntil(p) })(request)
+    const answer = await backup({ sql: neon(env.DATABASE_URL), keys, auth, bucket: env.DECKS, shared: env.SHARED, shareUrl: env.SHARE_URL, keeper: env.STORE_KEEPER, attempts: env.ATTEMPTS, bulk: env.BULK, later: p => ctx.waitUntil(p) })(request)
       .catch(why => { console.error(JSON.stringify({ path: new URL(request.url).pathname, error: String(why) })); return no(500, 'The backup service had a problem.'); });
     const out = new Response(answer.body, answer);
     for (const [name, value] of Object.entries(cors)) out.headers.set(name, value);
