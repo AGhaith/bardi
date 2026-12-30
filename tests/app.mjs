@@ -238,7 +238,9 @@ try {
     const { page, words, send, undo, changed } = await open();
     await send('Change the line');
     await until('the chat changes the slide', changed);
-    await page.waitForTimeout(1500); // it is written down
+    await send('And then this');
+    await page.locator('#queue', { hasText: 'And then this' }).waitFor();
+    await page.waitForTimeout(1500); // both are written down
     await page.reload();
     await page.locator('#log').getByText('Stopped.').waitFor({ state: 'attached' });
     assert.match(await page.locator('#log .file').innerText(), /only a dot/, 'called by its title');
@@ -246,6 +248,13 @@ try {
     if (await words.evaluate(el => !!el.closest('[inert]'))) await page.locator('#chat-tab').click();
     await undo.click();
     await until('the change is undone', () => !changed());
+    // a message that waited still does, and goes out only when the person says so
+    await page.locator('#queue', { hasText: 'And then this' }).waitFor();
+    assert.equal(await page.evaluate(() => prompts.length), 0, 'nothing is sent by itself');
+    await page.getByRole('button', { name: 'Send now' }).click();
+    await page.locator('#log .answer', { hasText: 'Done.' }).waitFor();
+    assert.equal(await page.evaluate(() => prompts.length), 1);
+    assert.equal(await page.evaluate(() => localStorage.getItem('line')), '[]', 'and only once');
     await page.context().close();
   }
   assert.deepEqual(errors, []);
