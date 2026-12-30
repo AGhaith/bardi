@@ -190,6 +190,9 @@ if (old.turns?.length) { // up to 1.0.1 there was one chat, kept with the choice
   keepChat(chat).then(() => remember(), () => {});
 }
 const pinned = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+let atEnd = true; // the log gets shorter when a message waits or the box grows: the newest words stay in sight
+log.addEventListener('scroll', () => { atEnd = pinned(); }, { passive: true });
+new ResizeObserver(() => { if (atEnd) log.scrollTop = log.scrollHeight; }).observe(log);
 const add = el => { const stay = pinned(); log.querySelector('.hello')?.remove(); log.append(el); if (stay) log.scrollTop = log.scrollHeight; return el; };
 
 // built as elements, so nothing an agent writes can become markup
@@ -272,7 +275,7 @@ const card = asks => {
     if (!calm.matches && focus) el.animate([{ opacity: .2, transform: 'translateX(10px)' }, {}], { duration: 200, easing: EASE });
     if (focus) el.focusFirst();
   };
-  el.focusFirst = () => (el.querySelector('.choice') || el.querySelector('input')).focus({ preventScroll: true });
+  el.focusFirst = () => (el.querySelector('[aria-pressed="true"]') || el.querySelectorAll('.choice')[asks[k].best] || el.querySelector('.choice, input')).focus({ preventScroll: true }); // Enter takes what was chosen before, or what is recommended
   el.onkeydown = e => {
     if (e.target.tagName === 'INPUT' && !['ArrowUp', 'ArrowDown'].includes(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
     const all = [...el.querySelectorAll('.choice, input')], n = 'abcd'.indexOf(e.key.toLowerCase()), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
