@@ -62,11 +62,27 @@
   .theme svg { width: 20px; height: 20px; }
   .sub { color: var(--muted); max-width: 60ch; }
   /* only in the desktop app, which can make and change files */
-  .new { position: absolute; right: 48px; top: 76px; height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #ebbe70; color: #191917; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .15s, transform .15s; }
+  .tools { position: absolute; right: 48px; top: 76px; display: flex; gap: 10px; }
+  .new { height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #ebbe70; color: #191917; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .15s, transform .15s; }
   .new[hidden] { display: none; }
   .new:hover { background: #f3d08f; }
   .new:active { transform: scale(.97); }
   .grid li { position: relative; }
+  /* a dune: mirages kept together. Its card shows the first four, which grow into cards of their own */
+  .many { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; background: linear-gradient(160deg, #ebbe7038, #ebbe7014), var(--surface); border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); }
+  .many .thumb, .many i { border-radius: 7px; box-shadow: none; }
+  .many i { aspect-ratio: 16 / 9; border: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--line)); }
+  .deck:hover .many .thumb { transform: none; border-color: var(--line); box-shadow: none; }
+  .head { display: none; }
+  main.in > :is(h1, .keys, .theme) { display: none; }
+  main.in .head { display: grid; justify-items: start; gap: 18px; margin-bottom: 8px; }
+  .head h1 { margin: 0; max-width: calc(100% - 240px); font: 700 clamp(2rem, 5vw, 3.2rem)/1.1 "Bricolage Grotesque", sans-serif; letter-spacing: -.03em; overflow-wrap: anywhere; text-wrap: balance; }
+  .head button { display: inline-flex; align-items: center; gap: 8px; height: 40px; margin-left: -12px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; transition: color .15s, background-color .15s, transform .15s; }
+  .head button:hover { color: var(--fg); background: var(--surface); }
+  .head button:active { transform: scale(.97); }
+  .head svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .second { border: 1px solid var(--line); background: transparent; color: var(--fg); }
+  .second:hover { background: var(--surface); border-color: var(--accent); }
   .more { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); cursor: pointer; opacity: 0; transform: translateY(-4px) scale(.86); transition: opacity .22s ease-out, transform .28s cubic-bezier(.2, 1.1, .3, 1), border-color .15s; }
   .more svg { width: 18px; height: 18px; fill: currentColor; }
   .more:hover { border-color: var(--accent); }
@@ -113,7 +129,9 @@
     main { padding: 40px 20px 64px; }
     h1 img { width: 200px; }
     .theme { right: 20px; top: 40px; }
-    .new { position: static; margin: 4px 0 20px; }
+    .tools { position: static; margin: 4px 0 20px; }
+    .tools:not(:has(> :not([hidden]))) { display: none; }
+    .head h1 { max-width: 100%; }
     .keys { display: none; }
     .meta { flex-wrap: wrap; gap: 2px 16px; }
   }
@@ -128,6 +146,9 @@
   .deck:active .thumb { transform: scale(.985); transition-duration: .15s; }
   .theme svg { transition: transform .5s var(--ease); }
   [data-theme="light"] .theme svg { transform: rotate(180deg); }
+  /* into a dune and back: its small pictures become cards */
+  html:active-view-transition-type(dune)::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
+  html:active-view-transition-type(dune)::view-transition-old(root), html:active-view-transition-type(dune)::view-transition-new(root) { animation-duration: .24s; }
   /* light and dark cross-fade, started by theme.js */
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
   @media (prefers-reduced-motion: reduce) {
@@ -139,9 +160,10 @@
 <body>
 <div class="glow" aria-hidden="true"><i></i><i></i></div>
 <main>
+  <div class="head"><button id="up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All mirages</button><h1 id="dune" dir="auto" tabindex="-1"></h1></div>
   <h1><img class="on-dark" src="engine/bardi-on-dark.svg" alt="Bardi" width="724" height="241"><img class="on-light" src="engine/bardi-on-light.svg" alt="Bardi" width="724" height="241"></h1>
   <button class="theme" id="theme" title="Light or dark (D)" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button>
-  <button class="new" id="new" hidden>New mirage</button>
+  <div class="tools"><button class="new second" id="gather" hidden>New dune</button><button class="new" id="new" hidden>New mirage</button></div>
   <p class="sub" id="count" role="status"></p>
   <p class="keys"><span><kbd>P</kbd>present</span><span><kbd>E</kbd>edit</span><span><kbd>M</kbd>menu</span><span><kbd>D</kbd>light or dark</span><span><kbd>/</kbd>search</span></p>
   <input class="find" id="find" type="search" placeholder="Search your mirages" aria-label="Search your mirages" autocomplete="off" spellcheck="false">
@@ -156,57 +178,111 @@
   const decks = (window.DECKS || []).filter(d => d?.file);
   document.getElementById('count').textContent = !window.DECKS ? 'Your mirages are safe, but decks/list.js has a mistake, so they cannot be shown here. Undo the last change to it, or ask your agent to repair it.'
     : !decks.length ? 'No mirages yet. Make one, or ask your agent to.' : decks.length === 1 ? '1 mirage. Click it to open.' : `${decks.length} mirages. Pick one to open it.`;
-  grid.innerHTML = decks.map((d, i) => `
-    <li><a class="deck" href="${esc(d.file)}" style="--i:${i}">
-      <div class="thumb"></div>
-      <div class="meta"><h2 dir="auto">${esc(d.title || d.file)}</h2><span>${[esc(d.session), d.slides && `${esc(d.slides)} slide${d.slides === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span></div>
+  const slides = n => n && `${esc(n)} slide${n === 1 ? '' : 's'}`, some = n => `${n} mirage${n === 1 ? '' : 's'}`;
+  // the dunes come first. A dune is a name in the entries of its mirages
+  const dunes = [...new Set(decks.map(d => d.dune).filter(n => n && typeof n === 'string'))].map(name => ({ name, own: decks.filter(d => d.dune === name) }));
+  grid.innerHTML = dunes.map((d, i) => `
+    <li><a class="deck dune" href="#" style="--i:${i}">
+      <div class="thumb many">${[0, 1, 2, 3].map(k => d.own[k] ? `<div class="thumb" data-deck="${decks.indexOf(d.own[k])}"></div>` : '<i></i>').join('')}</div>
+      <div class="meta"><h2 dir="auto">${esc(d.name)}</h2><span>Dune · ${some(d.own.length)}</span></div>
+      <p dir="auto">${d.own.slice(0, 3).map(o => esc(o.title || o.file)).join(', ')}${d.own.length > 3 ? ' and more' : ''}</p>
+    </a></li>`).join('') + decks.map((d, i) => `
+    <li><a class="deck" href="${esc(d.file)}" style="--i:${dunes.length + i}">
+      <div class="thumb" data-deck="${i}"></div>
+      <div class="meta"><h2 dir="auto">${esc(d.title || d.file)}</h2><span>${[esc(d.session), slides(d.slides)].filter(Boolean).join(' · ')}</span></div>
       <p dir="auto">${esc(d.about)}</p>
     </a></li>`).join('');
 
   // search
-  const find = document.getElementById('find'), count = document.getElementById('count'), all = count.textContent, items = [...grid.children];
+  const find = document.getElementById('find'), count = document.getElementById('count'), all = count.textContent, cards = [...grid.children], hills = cards.slice(0, dunes.length), items = cards.slice(dunes.length);
+  let dune = ''; // the one that is open
   // capital letters and accents do not matter
-  const plain = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(), texts = decks.map(d => plain([d.title || d.file, d.about, d.session].join(' ')));
+  const plain = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase(), texts = decks.map(d => plain([d.title || d.file, d.about, d.session, d.dune].join(' ')));
   const search = () => {
     const words = plain(find.value).split(/\s+/).filter(Boolean);
-    items.forEach((li, i) => { li.hidden = !words.every(w => texts[i].includes(w)); });
-    const n = items.filter(li => !li.hidden).length;
-    count.textContent = !words.length ? all : n ? `${n} of ${decks.length} mirages` : `No mirage matches “${find.value.trim()}”.`;
+    // a search on the first page also looks into the dunes
+    items.forEach((li, i) => { li.hidden = dune ? decks[i].dune !== dune || !words.every(w => texts[i].includes(w)) : words.length ? !words.every(w => texts[i].includes(w)) : dunes.some(d => d.own.includes(decks[i])); });
+    hills.forEach((li, i) => { li.hidden = !!dune || !words.every(w => plain(dunes[i].name).includes(w)); });
+    const n = items.filter(li => !li.hidden).length, of = dune ? dunes.find(d => d.name === dune).own.length : decks.length;
+    count.textContent = !words.length ? dune ? some(of) : all : n ? `${n} of ${some(of)}` : cards.some(li => !li.hidden) ? '' : `No mirage matches “${find.value.trim()}”.`;
   };
   find.oninput = () => { document.documentElement.classList.add('returned'); search(); }; // the cards do not arrive again
   find.onkeydown = e => {
     if (e.isComposing) return;
     if (e.key === 'Escape') { if (find.value) { find.value = ''; search(); } else find.blur(); }
-    if (e.key === 'Enter' && find.value.trim()) items.find(li => !li.hidden)?.firstElementChild.click();
+    if (e.key === 'Enter' && find.value.trim()) (items.find(li => !li.hidden) || hills.find(li => !li.hidden))?.firstElementChild.click();
   };
   // the app loads this page again after a change (theme.js): the search stays
-  window.settle = () => sessionStorage.setItem('bardi-find', find.value);
+  window.settle = () => { sessionStorage.setItem('bardi-find', find.value); if (dune) sessionStorage.setItem('bardi-dune', JSON.stringify([dune, ...dunes.find(d => d.name === dune).own.map(d => d.file)])); };
   try { find.value ||= sessionStorage.getItem('bardi-find') || ''; sessionStorage.removeItem('bardi-find'); } catch {}
-  if (find.value) search(); // the browser fills it in again after going back
+  // back from a mirage, or loaded again: the dune is still open. It may have another name now
+  let left = document.referrer; // in the app that is the app's own page, so the deck leaves its address (kit.js)
+  try { left = sessionStorage.getItem('bardi-left') || left; sessionStorage.removeItem('bardi-left'); } catch {}
+  const inside = name => {
+    dune = name;
+    document.querySelector('main').classList.toggle('in', !!dune);
+    document.getElementById('dune').textContent = dune;
+    document.getElementById('gather').textContent = dune ? 'Edit dune' : 'New dune';
+    find.placeholder = find.ariaLabel = dune ? 'Search this dune' : 'Search your mirages';
+    search();
+  };
+  let stay = [];
+  try { stay = JSON.parse(sessionStorage.getItem('bardi-dune')) || []; sessionStorage.removeItem('bardi-dune'); } catch {}
+  const was = decks.find(d => d.dune && d.dune === stay[0]) || decks.find(d => stay.includes(d.file)) || decks.find(d => left && new URL(d.file, location.href).href === left.split('#')[0]);
+  inside([history.state?.dune, was?.dune].find(n => dunes.some(d => d.name === n)) || '');
+  const web = window.parent === window; // a browser has a button to go back; the app has not
+  const travel = (name, li) => {
+    const all = dunes.find(d => d.name === (name || dune)).own.slice(0, 4), hill = hills[dunes.findIndex(d => d.name === (name || dune))];
+    const small = [...hill.querySelectorAll('.thumb .thumb')], large = all.map(d => items[decks.indexOf(d)].querySelector('.thumb'));
+    const mark = (boxes, on) => boxes.forEach((b, k) => { b.style.viewTransitionName = on ? `mirage-${k}` : ''; });
+    const go = async () => {
+      find.value = '';
+      document.documentElement.classList.add('returned');
+      inside(name);
+      scrollTo(0, 0);
+      const next = name ? large : small;
+      next.forEach(b => { b.near = true; });
+      await Promise.race([Promise.all(next.filter(b => !b.firstChild).map(b => show(b, +b.dataset.deck))), new Promise(r => setTimeout(r, 160))]); // or the pictures come in after the move
+    };
+    const after = () => (name ? document.getElementById('dune') : hill.firstElementChild).focus({ preventScroll: true });
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return go().then(after);
+    mark(name ? small : large, true);
+    const move = document.startViewTransition(async () => { mark(name ? small : large, false); await go(); mark(name ? large : small, true); });
+    try { move.types.add('dune'); } catch {}
+    move.ready.catch(() => {});
+    move.finished.then(() => mark(name ? large : small, false));
+    move.updateCallbackDone.then(after, () => {});
+  };
+  const up = () => { if (web && history.state?.dune) history.back(); else travel(''); };
+  hills.forEach((li, i) => { li.firstElementChild.onclick = e => { e.preventDefault(); if (web) history.pushState({ dune: dunes[i].name }, ''); travel(dunes[i].name); }; });
+  document.getElementById('up').onclick = up;
+  addEventListener('popstate', e => { const to = e.state?.dune || ''; if (to !== dune) travel(to); });
 
   // the desktop app asks the questions and changes the files; this page only says which deck (app/ui/manage.js)
   if (window.parent !== window && !window.frameElement) {
     const tell = data => window.parent.postMessage(data, '*');
     const make = document.getElementById('new');
     make.hidden = false;
-    make.onclick = () => tell({ manage: window.DECKS ? 'new' : 'repair' });
+    make.onclick = () => tell({ manage: window.DECKS ? 'new' : 'repair', ...(dune && { dune }) });
+    const second = document.getElementById('gather'), below = el => { const q = el.getBoundingClientRect(); return { x: q.right, y: q.bottom }; };
+    second.hidden = !decks.length;
+    second.onclick = () => tell(dune ? { manage: 'dune', dune, ...below(second) } : { manage: 'gather' });
     if (window.DECKS) addEventListener('DOMContentLoaded', () => tell({ manage: 'good' })); // after theme.js has said which page this is
     else { make.textContent = 'Show my mirages again'; count.textContent = 'Your mirages are safe, but the list that shows them has a mistake.'; }
-    grid.querySelectorAll('li').forEach((li, i) => {
-      const more = Object.assign(document.createElement('button'), { className: 'more', title: 'More', ariaLabel: `Rename, duplicate or delete ${decks[i].title || decks[i].file}`, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' });
-      more.onclick = () => { const q = more.getBoundingClientRect(); tell({ manage: 'deck', file: decks[i].file, x: q.right, y: q.bottom }); };
+    cards.forEach((li, i) => {
+      const d = decks[i - dunes.length], name = d ? d.title || d.file : dunes[i].name;
+      const more = Object.assign(document.createElement('button'), { className: 'more', title: 'More', ariaLabel: d ? `Rename, duplicate, move or delete ${name}` : `Rename or change the dune ${name}`, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' });
+      more.onclick = () => tell({ ...(d ? { manage: 'deck', file: d.file } : { manage: 'dune', dune: name }), ...below(more) });
       li.append(more);
     });
   }
   // which picture becomes the slide: the one that was clicked, or the one of the deck you come back from
-  const pair = url => grid.querySelectorAll('.deck').forEach(a => { a.querySelector('.thumb').style.viewTransitionName = a.href && a.href === url?.split('#')[0] ? 'deck' : ''; });
-  grid.addEventListener('click', e => pair(e.target.closest('.deck')?.href));
+  const pair = url => grid.querySelectorAll('.deck:not(.dune)').forEach(a => { a.querySelector('.thumb').style.viewTransitionName = a.href && a.href === url?.split('#')[0] ? 'deck' : ''; });
+  grid.addEventListener('click', e => pair(e.target.closest('.deck:not(.dune)')?.href));
   addEventListener('pagereveal', e => {
     if (!e.viewTransition) return;
     document.documentElement.classList.add('returned');
-    let from = document.referrer; // in the app that is the app's own page, so the deck leaves its address (kit.js)
-    try { from = sessionStorage.getItem('bardi-left') || from; } catch {}
-    pair(from);
+    pair(left);
     e.viewTransition.finished.then(() => pair());
   });
 
@@ -250,19 +326,20 @@
       if (f.contentDocument?.querySelector('.stage')) return photograph(box, d.file, f);
       // a deck whose file was deleted or renamed still has its entry
       near.unobserve(box);
-      const card = box.closest('.deck');
-      card.removeAttribute('href');
       f.replaceWith(Object.assign(document.createElement('b'), { textContent: 'This file is missing' }));
+      const card = box.closest('.deck:not(.dune)');
+      if (!card) return;
+      card.removeAttribute('href');
       card.querySelector('p').textContent = `${d.file} was moved or deleted. Put it back, or remove its entry from decks/list.js.`;
     };
     box.replaceChildren(f);
   };
-  const boxes = [...grid.querySelectorAll('.thumb')], waiting = new Map();
+  const boxes = [...grid.querySelectorAll('[data-deck]')], waiting = new Map();
   const near = new IntersectionObserver(list => list.forEach(({ target: box, isIntersecting }) => {
     clearTimeout(waiting.get(box));
     box.near = isIntersecting;
     if (!isIntersecting) box.replaceChildren();
-    else if (!box.firstChild) waiting.set(box, setTimeout(show, scrollY ? 120 : 0, box, boxes.indexOf(box))); // not the ones that only fly past
+    else if (!box.firstChild) waiting.set(box, setTimeout(show, scrollY ? 120 : 0, box, +box.dataset.deck)); // not the ones that only fly past
   }), { rootMargin: '400px' });
   boxes.forEach(box => near.observe(box));
   pictures.then(p => p?.tidy(decks.map(d => d.file))).catch(() => {});
@@ -273,6 +350,7 @@
     if (e.target === find || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.toLowerCase() === 'd') toggleTheme();
     if (e.key === '/') { e.preventDefault(); find.focus(); find.select(); }
+    if (e.key === 'Escape' && dune) up();
   });
 </script>
 </body>

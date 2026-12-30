@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { entryOf, find, putBack, putFirst, retitle, swap, takeOut } from '../ui/list.js';
+import { duneIn, entryOf, find, putBack, putFirst, putIn, retitle, swap, takeOut } from '../ui/list.js';
 
 const run = text => new Function('window', `${text}; return window.DECKS;`)({});
 const real = await readFile(new URL('../../decks/list.js', import.meta.url), 'utf8');
@@ -36,4 +36,16 @@ assert.equal(run(undone).find(d => d.file === 'decks/dot.html').title, 'Mine');
 assert.deepEqual(run(swap(undone, 'decks/tea.html', tea))[0], run(made)[0]);
 assert.equal(swap(later, 'decks/dot.html', entryOf(real, 'decks/dot.html')), later.replace('"Mine"', real.slice(...find(real, 'decks/dot.html').title)));
 assert.equal(swap(real, 'decks/none.html', ''), real);
+
+// a dune is a name in the entries of its decks
+for (const text of [real, odd]) for (const file of names(text)) {
+  const inside = putIn(text, file, 'Term "1" \\ é');
+  assert.equal(run(inside).find(d => d.file === file).dune, 'Term "1" \\ é');
+  assert.equal(duneIn(inside, file), 'Term "1" \\ é');
+  assert.equal(names(inside).length, names(text).length);
+  assert.equal(run(putIn(inside, file, 'B')).find(d => d.file === file).dune, 'B');
+  assert.equal(duneIn(putIn(inside, file, ''), file), '');
+}
+assert.equal(putIn(real, 'decks/dot.html', ''), real);
+assert.equal(run(putFirst(real, { path: 'decks/a.html', title: 'A', dune: 'Tea', slides: 5, date: '2026-12-27' }))[0].dune, 'Tea');
 console.log('list ok');

@@ -1,7 +1,7 @@
 // Make, rename, copy and delete decks. The menu page only asks for these windows (index.html); everything that changes a file
 // is clicked here, in the app's own page, so a deck's code can never do it.
 import { freeName } from './bundle.js';
-import { find, listAll, putBack, putFirst, retitle, takeOut } from './list.js';
+import { duneIn, find, listAll, putBack, putFirst, putIn, retitle, takeOut, titleIn } from './list.js';
 import { starter, STARTER_SLIDES } from './starter.js';
 
 const LIST = 'decks/list.js', EMPTY = '// Every deck in this folder. The menu (../index.html) reads this list; add an entry per new deck.\nwindow.DECKS = [\n];\n', DECK = /^decks\/[^/\\]+\.html$/;
@@ -16,17 +16,18 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
   const button = (textContent, onclick, className = '') => make('button', { type: 'button', textContent, onclick, className });
 
   // ---------- a small window with a question ----------
-  function ask({ title, words, field, yes, danger, other, act }) {
-    const box = make('dialog', { className: 'photo asking' }), wrong = make('p', { className: 'error' }), input = field && make('input', { value: field.value, required: true, maxLength: 120, autocomplete: 'off' });
+  // choices: things to press instead, each { words, act }. picks: things to tick, each { value, words, more, on }; `act` gets the ticked ones
+  function ask({ title, words, field, yes, danger, other, choices, picks, act }) {
+    const box = make('dialog', { className: 'photo asking' }), wrong = make('p', { className: 'error' }), input = field && make('input', { value: field.value, required: true, maxLength: field.most || 120, autocomplete: 'off' });
     let busy = false;
     wrong.setAttribute('role', 'alert');
     const work = async (does, sound) => {
-      if (busy || input && !input.reportValidity()) return;
+      if (busy || does === act && input && !input.reportValidity()) return;
       const all = [...box.querySelectorAll('button')];
       busy = true;
       all.forEach(b => { b.disabled = true; });
       wrong.textContent = '';
-      try { await does(input?.value.trim()); play(sound); box.close(); }
+      try { await does(input?.value.trim(), [...box.querySelectorAll('.picks input:checked')].map(i => i.value)); play(sound); box.close(); }
       catch (why) { wrong.textContent = why?.message || String(why); play('fail'); }
       busy = false;
       all.forEach(b => { b.disabled = false; });
@@ -34,23 +35,25 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
     const ok = make('button', { textContent: yes, className: danger ? 'danger' : 'main' });
     const heading = make('h2', { id: 'asking-title', textContent: title }), no = button('Cancel', () => box.close());
     box.append(make('form', { onsubmit: e => { e.preventDefault(); work(act, danger ? 'stop' : 'done'); } }, heading, ...(words ? [make('p', { textContent: words })] : []),
-      ...(input ? [make('label', {}, field.label, input)] : []), wrong, make('div', { className: 'row' }, ok, ...(other ? [button(other.words, () => work(other.act, 'tap'))] : []), no)));
-    input?.addEventListener('input', () => input.setCustomValidity(input.value.trim() ? '' : 'Type a title first.'));
+      ...(choices?.length ? [make('div', { className: 'choices' }, ...choices.map(c => button(c.words, () => work(c.act, 'done'))))] : []),
+      ...(input ? [make('label', {}, field.label, input)] : []),
+      ...(picks ? [make('div', { className: 'picks' }, ...picks.map(k => make('label', {}, make('input', { type: 'checkbox', value: k.value, checked: !!k.on }), make('span', { textContent: k.words, dir: 'auto' }), ...(k.more ? [make('small', { textContent: k.more, dir: 'auto' })] : []))))] : []), wrong, make('div', { className: 'row' }, ok, ...(other ? [button(other.words, () => work(other.act, 'tap'))] : []), no)));
+    input?.addEventListener('input', () => input.setCustomValidity(input.value.trim() ? '' : 'Type a name first.'));
     box.setAttribute('aria-labelledby', 'asking-title');
     box.oncancel = e => { if (busy) e.preventDefault(); };
     box.onpointerdown = e => { if (e.target !== box || busy) return; const b = box.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) box.close(); };
     box.onclose = () => { box.remove(); frame().focus(); };
     document.body.append(box);
     box.showModal();
-    if (input) input.select(); else (danger ? no : ok).focus();
+    if (choices?.length) box.querySelector('.choices button').focus(); else if (input) input.select(); else (danger ? no : ok).focus();
   }
 
   // ---------- what can be done ----------
-  const create = () => newPage({
+  const create = dune => newPage({
     create: async (title, look, alone) => {
       const path = freeName(title, await taken());
       await write(path, bytes(starter(title, look, alone)));
-      await list(now => putFirst(now, { path, title, slides: alone ? 1 : STARTER_SLIDES, date: today() }));
+      await list(now => putFirst(now, { path, title, dune, slides: alone ? 1 : STARTER_SLIDES, date: today() }));
       const there = new Promise(done => { frame().addEventListener('load', done, { once: true }); setTimeout(done, 4000); });
       openDeck(path);
       return { there };
@@ -69,10 +72,52 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
     const name = `${title} copy`, body = await read(file), path = freeName(name, await taken());
     const slides = new DOMParser().parseFromString(text.decode(body), 'text/html').querySelectorAll('.stage > .slide').length;
     await write(path, body);
-    await list(now => putFirst(now, { path, title: name, slides, date: today() }));
+    await list(now => putFirst(now, { path, title: name, dune: duneIn(now, file), slides, date: today() }));
     play('done');
     refresh();
     toast(`Copied as “${name}”.`);
+  };
+
+  // ---------- dunes: a name that mirages share, kept in their entries, so no file ever moves ----------
+  const all = async () => {
+    const now = text.decode(await read(LIST));
+    return (await invoke('list_files')).filter(f => DECK.test(f.path) && find(now, f.path)).map(f => ({ file: f.path, title: titleIn(now, f.path) || f.path.slice(6, -5), dune: duneIn(now, f.path) }));
+  };
+  const dunesOf = decks => [...new Set(decks.map(d => d.dune).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const put = (files, dune) => list(now => files.reduce((text, file) => putIn(text, file, dune), now));
+  const nameFree = async name => { if (dunesOf(await all()).includes(name)) throw new Error('You have a dune with this name already.'); };
+  const NAME = { label: 'Name of the dune', most: 60 };
+
+  const place = async ({ file, title }) => {
+    const decks = await all(), now = decks.find(d => d.file === file)?.dune, to = dune => async () => { await put([file], dune); refresh(); toast(dune ? `“${title}” is in the dune “${dune}”.` : `“${title}” is out of the dune.`); };
+    const others = dunesOf(decks).filter(d => d !== now);
+    ask({ title: `Move “${title}”`, choices: [...others.map(d => ({ words: d, act: to(d) })), ...(now ? [{ words: `Out of “${now}”`, act: to('') }] : [])],
+      field: { ...NAME, label: others.length || now ? 'Or into a new dune' : NAME.label, value: '' }, yes: 'Make the dune', act: async name => { await nameFree(name); await to(name)(); } });
+  };
+  const gather = async dune => {
+    const decks = await all();
+    ask({ title: dune ? `Mirages in “${dune}”` : 'New dune', words: dune ? '' : 'A dune keeps mirages together, for example those of one course or one client.', field: dune ? null : { ...NAME, value: '' }, yes: dune ? 'Save' : 'Make the dune',
+      picks: decks.map(d => ({ value: d.file, words: d.title, more: d.dune && d.dune !== dune ? `in ${d.dune}` : '', on: dune && d.dune === dune })),
+      act: async (name, picked) => {
+        if (!dune && !picked.length) throw new Error('Pick at least one mirage. You can add more later.');
+        if (!dune) await nameFree(name);
+        await list(now => decks.reduce((text, d) => picked.includes(d.file) ? putIn(text, d.file, dune || name) : d.dune === dune && dune ? putIn(text, d.file, '') : text, now));
+        refresh();
+      } });
+  };
+  const members = async dune => (await all()).filter(d => d.dune === dune).map(d => d.file);
+  const renameDune = dune => ask({ title: 'Rename dune', field: { ...NAME, value: dune }, yes: 'Rename', act: async name => {
+    if (name === dune) return;
+    await nameFree(name);
+    await put(await members(dune), name);
+    refresh();
+  } });
+  const flatten = async dune => {
+    const files = await members(dune);
+    await put(files, '');
+    play('done');
+    refresh();
+    toast(`The dune “${dune}” is gone. Its mirages are still here.`, ['Undo', async () => { await put(files, dune); refresh(); }]);
   };
 
   const remove = async ({ file, title, there }) => {
@@ -137,12 +182,12 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
     setTimeout(() => old.remove(), 180);
     if (back) frame().focus();
   };
-  function open(deck, x, y) {
+  function open(label, items, x, y) {
     shut();
-    const item = (words, act, className) => { const b = button(words, async () => { shut(true); play('tap'); try { await act(deck); } catch (why) { play('fail'); toast(why?.message || String(why)); } }, className); b.setAttribute('role', 'menuitem'); return b; };
-    menu = make('div', { className: 'deck-menu' }, item('Rename', rename), item('Duplicate', copy), item('Delete', remove, 'warn'));
+    const item = ([words, act, className]) => { const b = button(words, async () => { shut(true); play('tap'); try { await act(); } catch (why) { play('fail'); toast(why?.message || String(why)); } }, className); b.setAttribute('role', 'menuitem'); return b; };
+    menu = make('div', { className: 'deck-menu' }, ...items.map(item));
     menu.setAttribute('role', 'menu');
-    menu.setAttribute('aria-label', deck.title);
+    menu.setAttribute('aria-label', label);
     menu.onkeydown = e => {
       const all = [...menu.children], step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
       if (step) { e.preventDefault(); all[(all.indexOf(document.activeElement) + step + all.length) % all.length].focus(); }
@@ -159,17 +204,19 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
 
   return {
     /** A message from the page with the decks. It can open a window or have a broken list repaired; what it says is checked against the list. */
-    async heard({ manage, file, x, y }) {
+    async heard({ manage, file, dune, x, y }) {
       if (manage === 'good') return good();
       if (document.querySelector('dialog[open], #welcome')) return;
       if (manage === 'repair') return repair().catch(why => { play('fail'); toast(why?.message || String(why)); });
-      if (manage === 'new') return create();
+      if (dune !== undefined && (typeof dune !== 'string' || !dunesOf(await all()).includes(dune))) return;
+      if (manage === 'new') return create(dune);
+      if (manage === 'gather') return gather();
+      if (manage === 'dune' && dune) return open(dune, [['Rename', () => renameDune(dune)], ['Choose mirages', () => gather(dune)], ['Take apart', () => flatten(dune)]], x, y);
       if (manage !== 'deck' || typeof file !== 'string' || !DECK.test(file)) return;
       const now = text.decode(await read(LIST)), at = find(now, file);
       if (!at) return toast('This mirage’s entry in decks/list.js could not be read.');
-      let title = file.slice(6, -5);
-      if (at.title) { const raw = now.slice(...at.title); title = raw.slice(1, -1).replace(/\\u([\da-f]{4})|\\(.)/gi, (_, hex, c) => hex ? String.fromCharCode(parseInt(hex, 16)) : c === 'n' ? ' ' : c); }
-      open({ file, title, there: online.map(place => ({ ...place, has: place.has(file).catch(() => false) })) }, x, y);
+      const one = { file, title: titleIn(now, file) || file.slice(6, -5), there: online.map(place => ({ ...place, has: place.has(file).catch(() => false) })) };
+      open(one.title, [['Rename', () => rename(one)], ['Duplicate', () => copy(one)], [duneIn(now, file) ? 'Move' : 'Put in a dune', () => place(one)], ['Delete', () => remove(one), 'warn']], x, y);
     },
   };
 }
