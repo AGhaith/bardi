@@ -6,7 +6,7 @@
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
-      <key>CFBundleTypeName</key><string>Bardi deck</string>
+      <key>CFBundleTypeName</key><string>Bardi mirage</string>
       <key>CFBundleTypeRole</key><string>Editor</string>
       <key>LSHandlerRank</key><string>Owner</string>
       <key>CFBundleTypeIconFile</key><string>deck</string>
@@ -18,7 +18,7 @@
   <array>
     <dict>
       <key>UTTypeIdentifier</key><string>io.github.aghaith.bardi.deck</string>
-      <key>UTTypeDescription</key><string>Bardi deck</string>
+      <key>UTTypeDescription</key><string>Bardi mirage</string>
       <key>UTTypeIconFile</key><string>deck</string>
       <key>UTTypeConformsTo</key>
       <array><string>public.data</string></array>

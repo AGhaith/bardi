@@ -166,7 +166,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     } }, ...kids, problem);
   };
   function draw() {
-    if (!service) return rest.replaceChildren(h('Back up your decks'), p('Bardi can keep a copy of your decks on a backup service you own. Set one up with Neon and Cloudflare by following service/README.md, then paste its address here.'),
+    if (!service) return rest.replaceChildren(h('Back up your mirages'), p('Bardi can keep a copy of your mirages on a backup service you own. Set one up with Neon and Cloudflare by following service/README.md, then paste its address here.'),
       form([field('Service address', { name: 'url', type: 'url', placeholder: 'https://bardi-backup.you.workers.dev' }), make('button', { className: 'main', textContent: 'Connect' })], ({ url }) => {
         const { origin, protocol, hostname } = new URL(url);
         if (!(protocol === 'https:' && hostname.endsWith('.workers.dev')) && hostname !== '127.0.0.1') return 'That is not the address of a Cloudflare Worker.';
@@ -178,7 +178,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     const version = make('button', { className: 'link', textContent: 'Check for updates', onclick: updates });
     const problem = p('', 'error');
     problem.setAttribute('role', 'alert');
-    if (!user) return rest.replaceChildren(h('You are a guest'), p('Your decks stay on this computer. Sign in only if you want Bardi to keep a copy, or to open your decks on another computer.'), ...(message ? [p(message, 'error')] : []),
+    if (!user) return rest.replaceChildren(h('You are a guest'), p('Your mirages stay on this computer. Sign in only if you want Bardi to keep a copy, or to open your mirages on another computer.'), ...(message ? [p(message, 'error')] : []),
       make('button', { className: 'google', textContent: 'Continue with Google', onclick: async e => {
         const own = e.target;
         if (own.dataset.waiting) return google.stop();
@@ -197,7 +197,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     const erase = make('div', { className: 'erase' });
     const ready = () => erase.replaceChildren(make('button', { className: 'link', textContent: 'Delete my account and backup', onclick: () => {
       const no = make('button', { textContent: 'Keep it', onclick: ready });
-      erase.replaceChildren(p('This removes your account and every deck and chat on our server. It cannot be undone. What is on this computer stays.'),
+      erase.replaceChildren(p('This removes your account and every mirage and chat on our server. It cannot be undone. What is on this computer stays.'),
         make('div', { className: 'row' }, make('button', { className: 'danger', textContent: 'Delete everything', onclick: async e => {
           e.target.disabled = no.disabled = true;
           try {
@@ -212,7 +212,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
       no.focus();
     } }));
     ready();
-    rest.replaceChildren(h(on ? 'Backup is on' : 'Backup is off'), p(on ? message || 'Checking your decks.' : 'Your decks are only on this computer. Turn backup on to keep a copy on our server, up to 100 MB.'),
+    rest.replaceChildren(h(on ? 'Backup is on' : 'Backup is off'), p(on ? message || 'Checking your mirages.' : 'Your mirages are only on this computer. Turn backup on to keep a copy on our server, up to 100 MB.'),
       ...(on && left ? [p(`${left === 1 ? 'One video, sound or AVIF picture is' : `${left} videos, sounds or AVIF pictures are`} not in the backup. Keep a copy yourself.`)] : []),
       make('div', { className: 'row' }, on ? make('button', { className: 'main', textContent: 'Back up now', onclick: e => { e.target.disabled = true; backUp(); } }) : make('button', { className: 'main', textContent: 'Turn backup on', onclick: turnOn }),
         ...(on ? [make('button', { textContent: 'Turn off', onclick: () => { keep('user', user = { ...user, backup: false }); light(''); draw(); } })] : []), leave),

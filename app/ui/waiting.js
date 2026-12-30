@@ -88,7 +88,7 @@ export function waiting({ make, load, name, path = '', asked = '', tell = () => 
         if (writing > total) total = 0; // it became longer than was said
       }
       tell({ file, slide: writing || k + 1, mode: kind }); // Antigravity does not say which slide it changes: then it is 0
-      if (kind === 'change') swap(now, writing ? `Writing slide ${writing}${making && total ? ` of ${total}` : ''}` : !slides.length ? 'Writing the new deck' : k >= 0 ? `Changing slide ${k + 1}` : `Changing ${called(file)}`);
+      if (kind === 'change') swap(now, writing ? `Writing slide ${writing}${making && total ? ` of ${total}` : ''}` : !slides.length ? 'Writing the new mirage' : k >= 0 ? `Changing slide ${k + 1}` : `Changing ${called(file)}`);
       else swap(now, k > 0 ? `Reading ${called(file)} from slide ${k + 1}` : `Reading ${called(file)}`);
     }),
     /** A deck's file was changed. */
@@ -98,7 +98,7 @@ export function waiting({ make, load, name, path = '', asked = '', tell = () => 
       await show(file);
       const news = old.length ? touched(was, html).map(n => n - 1) : []; // a changed style counts for the slides that use it
       tell({ file, slide: news.length ? news[0] + 1 : 0, slides: news.map(k => k + 1), mode: 'saved' });
-      swap(past, !old.length ? `The deck has ${count(slides.length)} now` : !news.length ? `${called(file)} saved` : news.length > 3 ? `${count(news.length)} saved` : `${news.length > 1 ? 'Slides' : 'Slide'} ${news.map(k => k + 1).join(', ').replace(/, (\d+)$/, ' and $1')} saved`);
+      swap(past, !old.length ? `The mirage has ${count(slides.length)} now` : !news.length ? `${called(file)} saved` : news.length > 3 ? `${count(news.length)} saved` : `${news.length > 1 ? 'Slides' : 'Slide'} ${news.map(k => k + 1).join(', ').replace(/, (\d+)$/, ' and $1')} saved`);
     }),
     /** What the assistant has written to the person so far: it may say how many slides it plans. */
     heard: words => later(() => { if (!begun.length) total = planned(words) || total; }),

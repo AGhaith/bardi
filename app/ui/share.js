@@ -21,10 +21,10 @@ export function startShare({ account, make, root, copy, invoke, play, offer, fil
     draw();
   };
   const load = act('Looking for your links', async () => { links = await (await account.api('/shares')).json(); });
-  const publish = path => act('Preparing your deck', async () => {
+  const publish = path => act('Preparing your mirage', async () => {
     const { html, title } = await copy(path);
     const body = await pack('deck.html', new TextEncoder().encode(html));
-    if (body.length > 20 * 1024 * 1024) throw new Error('This deck is larger than 20 MB. Use smaller pictures or videos, then try again.');
+    if (body.length > 20 * 1024 * 1024) throw new Error('This mirage is larger than 20 MB. Use smaller pictures or videos, then try again.');
     const link = await (await account.api(route('share', path), { method: 'PUT', body, headers: { 'X-Title': encodeURIComponent(title) } })).json();
     links = [...links.filter(l => l.path !== path), link];
     play('done');
@@ -71,8 +71,8 @@ export function startShare({ account, make, root, copy, invoke, play, offer, fil
     ready();
     return [h('Shared'), picture, field, make('div', { className: 'row' }, copied, button('Save code', savePicture(svg, link.path.slice(6, -5)), 'again')),
       ...(note ? [p(note)] : []),
-      p(`People see the deck as it was on ${when(link.at)}. Later changes stay with you until you update it.`),
-      make('div', { className: 'row' }, button('Update shared deck', publish(link.path), 'again')), problem(), end];
+      p(`People see the mirage as it was on ${when(link.at)}. Later changes stay with you until you update it.`),
+      make('div', { className: 'row' }, button('Update shared mirage', publish(link.path), 'again')), problem(), end];
   };
   function draw() {
     const user = account.user();
@@ -89,13 +89,13 @@ export function startShare({ account, make, root, copy, invoke, play, offer, fil
         try { await account.google(); return void load(); } catch (why) { failed = why ? why.message || String(why) : ''; }
         draw();
       }, 'google');
-      kids = [h('Share this deck'), p('Get a link and a code that open this deck in any browser. Sign in first, so that only you can update it or turn it off.'), wait, problem()];
-    } else if (busy) kids = [h(link ? 'Shared' : 'Share this deck'), p(busy, 'wait')];
-    else if (!links) kids = [h('Share this deck'), problem(), button('Try again', load, 'again')];
+      kids = [h('Share this mirage'), p('Get a link and a code that open this mirage in any browser. Sign in first, so that only you can update it or turn it off.'), wait, problem()];
+    } else if (busy) kids = [h(link ? 'Shared' : 'Share this mirage'), p(busy, 'wait')];
+    else if (!links) kids = [h('Share this mirage'), problem(), button('Try again', load, 'again')];
     else if (link) kids = linkCard(link);
-    else kids = [h('Share this deck'), p('Make a link and a code that open this deck in any browser. Anyone who has the link can watch it, but not edit it. Your notes are left out.'),
+    else kids = [h('Share this mirage'), p('Make a link and a code that open this mirage in any browser. Anyone who has the link can watch it, but not edit it. Your notes are left out.'),
       button('Make a link', publish(deck), 'main'), problem()];
-    if (user && !busy && others.length) kids.push(make('div', { className: 'foot' }, p('Your other shared decks'), make('ul', {}, ...others.map(l => make('li', {}, make('span', { textContent: l.path.slice(6) }), button('Stop sharing', stop(l.path)))))));
+    if (user && !busy && others.length) kids.push(make('div', { className: 'foot' }, p('Your other shared mirages'), make('ul', {}, ...others.map(l => make('li', {}, make('span', { textContent: l.path.slice(6) }), button('Stop sharing', stop(l.path)))))));
     if (user) { if (offered?.path !== deck || offered.user !== user.id) offered = { path: deck, user: user.id, box: offer(deck) }; kids.push(offered.box); }
     if (saving?.path !== deck) saving = { path: deck, box: fileBox(deck) };
     root.replaceChildren(...kids, saving.box);

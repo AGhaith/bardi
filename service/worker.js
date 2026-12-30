@@ -185,15 +185,15 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
   // ---------- shared decks: one file each, in a bucket of their own, shown by share.js at another address ----------
   const publish = async (request, owner, path) => {
     if (!(await attempts.limit({ key: `share:${owner}` })).success) return no(429, 'Too many changes. Wait a minute, then try again.');
-    if (!(Number(request.headers.get('Content-Length')) <= BIGGEST)) return no(413, 'That deck is larger than 20 MB.');
+    if (!(Number(request.headers.get('Content-Length')) <= BIGGEST)) return no(413, 'That mirage is larger than 20 MB.');
     const body = new Uint8Array(await request.arrayBuffer());
-    if (body.length > BIGGEST) return no(413, 'That deck is larger than 20 MB.');
-    if (body[0] !== 0x1f || body[1] !== 0x8b) return no(400, 'That is not a packed deck.');
+    if (body.length > BIGGEST) return no(413, 'That mirage is larger than 20 MB.');
+    if (body[0] !== 0x1f || body[1] !== 0x8b) return no(400, 'That is not a packed mirage.');
     let title = '';
     try { title = cut(decodeURIComponent(request.headers.get('X-Title') || ''), 120); } catch { /* no title */ }
     const [{ used, known }] = await sql`select (select coalesce(sum(size), 0) from public.files where owner = ${owner}) + (select coalesce(sum(size), 0) from public.shares where owner = ${owner} and path <> ${path}) as used, exists(select from neon_auth."user" where id = ${owner}) as known`;
     if (!known) return no(401, 'This account was deleted.');
-    if (Number(used) + body.length > ROOM) return no(413, 'Your backup and shared decks are full (100 MB).');
+    if (Number(used) + body.length > ROOM) return no(413, 'Your backup and shared mirages are full (100 MB).');
     const fresh = newId();
     const [{ id }] = await sql`insert into public.shares (owner, path, id, size) values (${owner}, ${path}, ${fresh}, ${body.length}) on conflict (owner, path) do update set size = excluded.size, updated_at = now() returning id`;
     try { await shared.put(id, body, { customMetadata: { title: encodeURIComponent(title) } }); }
@@ -240,11 +240,11 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     if (route === 'POST /store/read') return shop.open(request, owner);
     if (route === 'POST /store/decide') return shop.decide(request, owner);
     const path = searchParams.get('path') || '';
-    if (!PATH.test(path)) return no(400, 'That is not a deck file.');
+    if (!PATH.test(path)) return no(400, 'That is not a mirage file.');
     if (route === 'POST /store/withdraw') return shop.withdraw(owner, path);
-    if (route === 'PUT /store') return path.endsWith('.html') ? shop.submit(request, owner, path) : no(400, 'That is not a deck.');
+    if (route === 'PUT /store') return path.endsWith('.html') ? shop.submit(request, owner, path) : no(400, 'That is not a mirage.');
     if (route === 'POST /unshare') return unpublish(owner, path);
-    if (route === 'PUT /share') return path.endsWith('.html') ? publish(request, owner, path) : no(400, 'That is not a deck.');
+    if (route === 'PUT /share') return path.endsWith('.html') ? publish(request, owner, path) : no(400, 'That is not a mirage.');
     if (route === 'GET /file') return send(owner, path);
     if (route === 'PUT /file') return save(request, owner, path);
     return no(405, 'Not possible.');

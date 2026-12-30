@@ -27,7 +27,7 @@ let at = { path: '/', slide: 1, picked: [] }, title = 'Bardi', showing = null; /
 let store = null, file = null; // two pages that can lie over the deck
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), EASE = 'cubic-bezier(.32, .72, 0, 1)';
 const head = () => {
-  const name = store?.open ? 'Deck store' : file?.open ? 'Deck file' : title;
+  const name = store?.open ? 'Mirage store' : file?.open ? 'Mirage file' : title;
   if (name !== $('title').textContent) { $('title').textContent = name; $('title').animate([{ opacity: 0 }, {}], { duration: 220, easing: 'ease' }); }
   $('share-tab').hidden = !!store?.open || !!file?.open || !at.path.startsWith('/decks/');
 };
@@ -59,7 +59,7 @@ addEventListener('message', e => {
   const was = at.path.startsWith('/decks/'), before = at.path;
   at = { path: decodeURIComponent(url.pathname).replace(/^\/index\.html$/, '/'), slide: parseInt(url.hash.slice(1), 10) || 1, picked: at.path === decodeURIComponent(url.pathname) ? at.picked : [] };
   const inDeck = at.path.startsWith('/decks/');
-  title = inDeck ? e.data.title : 'Your decks';
+  title = inDeck ? e.data.title : 'Your mirages';
   $('about').hidden = !inDeck;
   if (was !== inDeck && log.querySelector('.hello')) hello();
   if (inDeck && at.path !== before) follow(at.path);
@@ -287,7 +287,7 @@ const finish = (el, turn, last = true, next = '') => { // `next`: what was said 
   const { asks } = questions(turn.text), open = last && !turn.failed && !turn.stopped;
   if (asks.length && (open || !next.startsWith(asks[0].ask))) el.append(open ? card(asks) : asked(asks));
   if (turn.files?.length) el.append(make('div', { className: 'files' }, ...turn.files.map(fileRow)), ...(turn.version ? [undoRow(turn)] : []));
-  if (turn.mended) el.append(make('p', { className: 'quiet', textContent: 'A change to Bardi itself was undone. Chat can only change your decks.' }));
+  if (turn.mended) el.append(make('p', { className: 'quiet', textContent: 'A change to Bardi itself was undone. Chat can only change your mirages.' }));
   if (turn.failed) el.append(make('p', { className: 'error', textContent: plain(turn.who, turn.failed), title: turn.failed }));
   if (turn.stopped) el.append(make('p', { className: 'quiet', textContent: 'Stopped.' }));
 };
@@ -306,7 +306,7 @@ const mark = () => {
   $('chats-dot').hidden = !kept.some(c => c.unread);
   document.body.classList.toggle('busy', mine);
   Object.assign(send, { title: mine ? 'Stop' : 'Send' }).setAttribute('aria-label', send.title);
-  text.placeholder = mine ? 'Add a message for after this one' : 'Ask for a deck or a change';
+  text.placeholder = mine ? 'Add a message for after this one' : 'Ask for a mirage or a change';
   drawQueue();
   offer();
 };
@@ -330,7 +330,7 @@ function follow(path) {
 function offer() {
   const path = at.path.startsWith('/decks/') && at.path.slice(1), last = path && chat.deck !== path && newest(kept).find(c => c.deck === path && c !== chat);
   $('resume').hidden = !last || busy === chat;
-  if (last) { $('resume').replaceChildren(make('span', { textContent: 'This deck’s last chat' }), make('b', { textContent: last.title })); $('resume').onclick = () => openChat(last); }
+  if (last) { $('resume').replaceChildren(make('span', { textContent: 'This mirage’s last chat' }), make('b', { textContent: last.title })); $('resume').onclick = () => openChat(last); }
 }
 
 // ---------- all chats ----------
@@ -400,13 +400,13 @@ async function openChat(own) {
   ready().then(yes => yes && loadModels());
   if (!own.deck || at.path === '/' + own.deck && !store?.open && !file?.open) return;
   if ((await stamps()).has(own.deck)) { if (own === chat) openDeck(own.deck, true); }
-  else if (own === chat) add(make('p', { className: 'quiet', textContent: 'The deck of this chat is no longer in your decks.' }));
+  else if (own === chat) add(make('p', { className: 'quiet', textContent: 'The mirage of this chat is no longer in your mirages.' }));
 }
 // an empty chat asks about what is open: all decks, or one
 function hello() {
   const [ask, how, ...ideas] = at.path.startsWith('/decks/')
-    ? ['What should this deck say?', 'Ask for slides, other words or another look. You see every edit as it happens.', 'Add a slide that compares two things side by side', 'Make the opening slide fill the whole screen']
-    : ['What should your next deck be about?', 'Describe it, or open a deck and ask for a change. You see every edit as it happens.', 'Make a 10-slide deck about how coffee is made, for people who have only had instant', 'Make a 5-slide deck that explains gravity to children'];
+    ? ['What should this mirage say?', 'Ask for slides, other words or another look. You see every edit as it happens.', 'Add a slide that compares two things side by side', 'Make the opening slide fill the whole screen']
+    : ['What should your next mirage be about?', 'Describe it, or open a mirage and ask for a change. You see every edit as it happens.', 'Make a 10-slide mirage about how coffee is made, for people who have only had instant', 'Make a 5-slide mirage that explains gravity to children'];
   log.replaceChildren(make('div', { className: 'hello' }, make('h2', { textContent: ask }), make('p', { textContent: how }),
     ...ideas.map(t => make('button', { textContent: t, onclick: () => { text.value = t; grow(); text.focus(); } }))));
 }
@@ -494,7 +494,7 @@ async function ready() {
     const ids = Object.keys(AGENTS), all = await Promise.all(ids.map(check)), other = ids.find((_, k) => all[k] === 'ready') || ids.find((_, k) => all[k] === 'signed-out');
     if (decided) return ready(); // picked while we were asking
     if (other) { use.agent = other; label(); return ready(); }
-    notice('The chat needs an assistant on this computer: Claude Code, Codex or the Antigravity CLI. None is installed yet. You can make a deck by hand without one.', ['New deck', () => manage.heard({ manage: 'new' })], ['Choose an assistant', () => pick.click()]);
+    notice('The chat needs an assistant on this computer: Claude Code, Codex or the Antigravity CLI. None is installed yet. You can make a mirage by hand without one.', ['New mirage', () => manage.heard({ manage: 'new' })], ['Choose an assistant', () => pick.click()]);
   } else if (state === 'missing') notice(`${name === app ? name : `${name} answers through ${app}, which`} is not installed on this computer. Install it from ${get}, then come back here.`, [`Get ${app}`, () => { fetched = true; invoke('open_page', { url: `https://${get}` }); }], ['Check again', ready]);
   else if (state === 'signed-out') notice(`Sign in to ${app} to start. Your browser opens ${maker}’s own page, and Bardi never sees your password.`, ['Sign in', async e => {
     e.target.disabled = true;
@@ -898,7 +898,7 @@ const account = startBackup({ show: (...ask) => cover({ ask }), play, updates, i
 // ---------- sharing ----------
 // the deck makes its own single-file copy (portableHTML in kit.js), because only its page knows what it uses
 const copy = path => new Promise((done, stop) => {
-  const late = setTimeout(() => { removeEventListener('message', hear); stop(new Error('The deck did not answer. Open it again, then try once more.')); }, 30000);
+  const late = setTimeout(() => { removeEventListener('message', hear); stop(new Error('The mirage did not answer. Open it again, then try once more.')); }, 30000);
   const hear = e => {
     if (e.origin !== origin || e.source !== deck.contentWindow || e.data?.portable !== '/' + path) return;
     clearTimeout(late);
@@ -918,7 +918,7 @@ const suggest = (words, from, to) => {
 };
 const online = [ // where a deck can still be after it is deleted here
   { stays: 'its share link keeps working', has: path => share.linked(path), end: path => share.unshare(path) },
-  { stays: 'it stays in the deck store', has: path => store.offered(path), end: path => store.withdraw(path) },
+  { stays: 'it stays in the mirage store', has: path => store.offered(path), end: path => store.withdraw(path) },
 ];
 const manage = startManage({ make, invoke, play, openDeck, frame: () => deck, online, refresh: () => say('reload'), newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => suggest(words, words.length, words.length) });
 store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, own: () => $('home').click(),

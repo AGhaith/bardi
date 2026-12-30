@@ -141,10 +141,10 @@
 <main>
   <h1><img class="on-dark" src="engine/bardi-on-dark.svg" alt="Bardi" width="724" height="241"><img class="on-light" src="engine/bardi-on-light.svg" alt="Bardi" width="724" height="241"></h1>
   <button class="theme" id="theme" title="Light or dark (D)" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button>
-  <button class="new" id="new" hidden>New deck</button>
+  <button class="new" id="new" hidden>New mirage</button>
   <p class="sub" id="count" role="status"></p>
   <p class="keys"><span><kbd>P</kbd>present</span><span><kbd>E</kbd>edit</span><span><kbd>M</kbd>menu</span><span><kbd>D</kbd>light or dark</span><span><kbd>/</kbd>search</span></p>
-  <input class="find" id="find" type="search" placeholder="Search your decks" aria-label="Search your decks" autocomplete="off" spellcheck="false">
+  <input class="find" id="find" type="search" placeholder="Search your mirages" aria-label="Search your mirages" autocomplete="off" spellcheck="false">
   <ul class="grid" id="grid"></ul>
 </main>
 
@@ -154,8 +154,8 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // agents write list.js, so an entry may lack something, and a mistake in it must not leave an empty page
   const decks = (window.DECKS || []).filter(d => d?.file);
-  document.getElementById('count').textContent = !window.DECKS ? 'Your decks are safe, but decks/list.js has a mistake, so they cannot be shown here. Undo the last change to it, or ask your agent to repair it.'
-    : !decks.length ? 'No decks yet. Make one, or ask your agent to.' : decks.length === 1 ? '1 deck. Click it to open.' : `${decks.length} decks. Pick one to open it.`;
+  document.getElementById('count').textContent = !window.DECKS ? 'Your mirages are safe, but decks/list.js has a mistake, so they cannot be shown here. Undo the last change to it, or ask your agent to repair it.'
+    : !decks.length ? 'No mirages yet. Make one, or ask your agent to.' : decks.length === 1 ? '1 mirage. Click it to open.' : `${decks.length} mirages. Pick one to open it.`;
   grid.innerHTML = decks.map((d, i) => `
     <li><a class="deck" href="${esc(d.file)}" style="--i:${i}">
       <div class="thumb"></div>
@@ -171,7 +171,7 @@
     const words = plain(find.value).split(/\s+/).filter(Boolean);
     items.forEach((li, i) => { li.hidden = !words.every(w => texts[i].includes(w)); });
     const n = items.filter(li => !li.hidden).length;
-    count.textContent = !words.length ? all : n ? `${n} of ${decks.length} decks` : `No deck matches “${find.value.trim()}”.`;
+    count.textContent = !words.length ? all : n ? `${n} of ${decks.length} mirages` : `No mirage matches “${find.value.trim()}”.`;
   };
   find.oninput = () => { document.documentElement.classList.add('returned'); search(); }; // the cards do not arrive again
   find.onkeydown = e => {
@@ -191,7 +191,7 @@
     make.hidden = false;
     make.onclick = () => tell({ manage: window.DECKS ? 'new' : 'repair' });
     if (window.DECKS) addEventListener('DOMContentLoaded', () => tell({ manage: 'good' })); // after theme.js has said which page this is
-    else { make.textContent = 'Show my decks again'; count.textContent = 'Your decks are safe, but the list that shows them has a mistake.'; }
+    else { make.textContent = 'Show my mirages again'; count.textContent = 'Your mirages are safe, but the list that shows them has a mistake.'; }
     grid.querySelectorAll('li').forEach((li, i) => {
       const more = Object.assign(document.createElement('button'), { className: 'more', title: 'More', ariaLabel: `Rename, duplicate or delete ${decks[i].title || decks[i].file}`, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' });
       more.onclick = () => { const q = more.getBoundingClientRect(); tell({ manage: 'deck', file: decks[i].file, x: q.right, y: q.bottom }); };

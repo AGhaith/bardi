@@ -220,7 +220,7 @@
   const bar = document.createElement('div');
   bar.className = 'kit-bar';
   bar.innerHTML = `
-    <a href="../index.html" title="All decks (M)" aria-label="All decks">${icon(I.grid)}</a>
+    <a href="../index.html" title="All mirages (M)" aria-label="All mirages">${icon(I.grid)}</a>
     <button data-act="slides" title="All slides (O)" aria-label="All slides">${icon(I.slides)}</button>
     <button data-act="presenter" title="Presenter view (S)" aria-label="Open presenter view">${icon(I.screens)}</button>
     <button data-act="theme" title="Light or dark (D)" aria-label="Switch between light and dark">${icon(I.theme)}</button>
@@ -231,7 +231,7 @@
   const side = document.createElement('aside');
   side.className = parent !== window && !frameElement ? 'kit-side kit-in-app' : 'kit-side'; // the app's top bar has the way back and light or dark
   side.innerHTML = `
-    <a class="kit-back" href="../index.html">${icon(I.grid)}Decks</a>
+    <a class="kit-back" href="../index.html">${icon(I.grid)}Mirages</a>
     <div class="kit-seg">
       <button data-mode="present" title="Present full screen (P)">${icon(I.present)}Present</button>
       <button data-mode="edit" title="Edit (E)">${icon(I.edit)}Edit</button>
@@ -276,7 +276,7 @@
     const [dot, ...others] = side.querySelectorAll('[data-look-name]'), colour = name => ownRule.style.getPropertyValue(name), worn = document.documentElement.dataset.look || '';
     others.forEach(b => { b.dataset.lookName += '-colours'; }); // only its colours: see theme.css
     dot.dataset.lookName = /"([\w-]+)"/.exec(ownRule.selectorText)?.[1] || (worn.endsWith('-colours') ? '' : worn);
-    dot.title = 'This deck’s own colours';
+    dot.title = 'This mirage’s own colours';
     dot.setAttribute('aria-label', dot.title);
     dot.style.cssText = `--a: ${colour('--bg')}; --b: ${colour('--accent-fill') || colour('--accent')}`;
     drawLooks();
@@ -1052,7 +1052,7 @@
     startTyping(title, true);
   };
   const delSlide = (k, root) => {
-    if (slidesNow().length === 1) return toast('A deck needs at least one slide');
+    if (slidesNow().length === 1) return toast('A mirage needs at least one slide');
     keepActive(() => { slidesNow()[k].remove(); return k; });
     focusTile(k, root);
     toast(keys('Slide deleted. Ctrl+Z brings it back.'));
@@ -1062,7 +1062,7 @@
     if (off && slidesNow().filter(n => !n.hasAttribute('data-skip')).length === 1) return toast('One slide has to stay visible');
     keepActive(() => s.toggleAttribute('data-skip', off));
     tiles(root)[k]?.querySelector('[data-ov="skip"]').focus();
-    toast(off ? 'Hidden while presenting. The slide stays in your deck.' : 'The slide is back in your talk.');
+    toast(off ? 'Hidden while presenting. The slide stays in your mirage.' : 'The slide is back in your talk.');
   };
   const resetAll = () => {
     if (last === orig) return toast('No edits to reset');
@@ -1487,7 +1487,7 @@
       else toast('HTML exported. Send the downloaded file.');
     } catch (err) {
       console.error('HTML export failed:', err);
-      toast('Export failed. Open the deck through serve.py and try again.');
+      toast('Export failed. Open the mirage through serve.py and try again.');
     } finally {
       buttons.forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); });
       label.textContent = 'Export HTML';
@@ -1521,7 +1521,7 @@
     const [ic, label, help] = STATES[state];
     status.dataset.state = state;
     status.innerHTML = `${icon(ic)}<span><b>${label}</b>${note || help ? `<small>${note || help}</small>` : ''}</span>`;
-    saveLabel.textContent = conflict ? 'Reload deck' : served || file ? 'Save now' : 'Save to file';
+    saveLabel.textContent = conflict ? 'Reload mirage' : served || file ? 'Save now' : 'Save to file';
   };
   // opened through serve.py: the server writes this very file, no dialog needed
   const web = location.protocol.startsWith('http');
@@ -1581,11 +1581,11 @@
         conflict = true;
         forgetDraft(); // or a reload would bring this tab's older copy back
         setSave('conflict');
-        toast('This deck was changed outside this tab. Saving is off here.');
+        toast('This mirage was changed outside this tab. Saving is off here.');
         if (window.parent !== window) try { sessionStorage.setItem('bardi-missed', location.pathname); } catch {}
         return version;
       }
-      if (res.status === 423) throw new Error('The deck is open in another program or read-only');
+      if (res.status === 423) throw new Error('The mirage is open in another program or read-only');
       if (!res.ok && !now) throw new Error(`${res.status} ${res.statusText}`);
       known = now || res.headers.get('ETag');
       inFile = sent;
@@ -1638,7 +1638,7 @@
         return toast('Downloaded. Replace the original file with it.');
       }
       try {
-        file = await showSaveFilePicker({ suggestedName: fileName, types: [{ description: 'Deck', accept: { 'text/html': ['.html'] } }] });
+        file = await showSaveFilePicker({ suggestedName: fileName, types: [{ description: 'Mirage', accept: { 'text/html': ['.html'] } }] });
       } catch (err) {
         if (err.name !== 'AbortError') setSave('error', err.message);
         return;
@@ -1662,7 +1662,7 @@
         past.length = 0;
         forgetDraft();
         onCommit();
-        toast('This deck was changed since you left it. A last edit that was never saved is not in it.', 7000);
+        toast('This mirage was changed since you left it. A last edit that was never saved is not in it.', 7000);
       });
     }
     // leaving right after an edit: do not wait for the timer
@@ -1688,7 +1688,7 @@
     .catch(err => {
       loading = null;
       console.error('Presenting tools failed:', err);
-      toast('That needs the deck to be opened through serve.py.', 5000);
+      toast('That needs the mirage to be opened through serve.py.', 5000);
     });
   function openPresenter() {
     withExtra(x => x.open() || toast('Pop-up blocked. Allow pop-ups for this page, then press S again.', 7000));
@@ -1711,7 +1711,7 @@
     stopTyping();
     const portable = decodeURIComponent(location.pathname);
     try { e.source.postMessage({ portable, title: document.title, source: deckText(), html: await portableHTML() }, '*'); }
-    catch (err) { e.source.postMessage({ portable, why: `The deck could not be prepared. ${err.message}` }, '*'); }
+    catch (err) { e.source.postMessage({ portable, why: `The mirage could not be prepared. ${err.message}` }, '*'); }
   });
 
   addEventListener('pointermove', wake);

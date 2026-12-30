@@ -6,7 +6,7 @@ const safe = text => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`).repl
 const COMMON = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' };
 const DECK = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src data: blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self' tauri://localhost http://tauri.localhost https://tauri.localhost"; // the app shows store decks itself
 
-const page = (status, title, body, more = '') => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${title}</title><meta property="og:title" content="${title}"><meta property="og:description" content="A deck made with Bardi"><meta name="theme-color" content="#151513"><style>
+const page = (status, title, body, more = '') => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${title}</title><meta property="og:title" content="${title}"><meta property="og:description" content="A mirage made with Bardi"><meta name="theme-color" content="#151513"><style>
 *{box-sizing:border-box;margin:0}html,body{height:100%}body{display:grid;grid-template-rows:1fr auto;background:#151513;color:#fdfcf9;font:400 14px/1.4 system-ui,sans-serif;-webkit-text-size-adjust:100%}
 iframe{width:100%;height:100%;border:0;display:block;background:#151513}
 footer{display:flex;align-items:center;gap:4px 18px;min-height:44px;padding:0 max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left));border-top:1px solid #3a3a35;color:#b0afa5}
@@ -23,7 +23,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === '/') return Response.redirect(HOME, 302);
     const [, name, deck] = /^\/([a-z2-9]{10})(\/deck)?\/?$/i.exec(pathname) || [], id = name?.toLowerCase(); // the code holds the address in capitals, which makes it simpler
-    const gone = () => page(404, 'Nothing here', `<main><h1>This deck is not shared</h1><p>The link may be mistyped, or its owner stopped sharing.</p></main><footer>${made}</footer>`);
+    const gone = () => page(404, 'Nothing here', `<main><h1>This mirage is not shared</h1><p>The link may be mistyped, or its owner stopped sharing.</p></main><footer>${made}</footer>`);
     if (!id) return gone();
     if (deck) {
       if (request.headers.get('Sec-Fetch-Dest') === 'document') return new Response(null, { status: 302, headers: { Location: `/${id}` } });
@@ -32,7 +32,7 @@ export default {
     }
     const file = await env.SHARED.head(id);
     if (!file) return gone();
-    const title = safe(decodeURIComponent(file.customMetadata?.title || '') || 'A Bardi deck'), nonce = crypto.randomUUID();
+    const title = safe(decodeURIComponent(file.customMetadata?.title || '') || 'A Bardi mirage'), nonce = crypto.randomUUID();
     const report = `${REPORT}?title=${encodeURIComponent(`Report a shared deck: ${id}`)}&body=${encodeURIComponent('What is wrong with it? This page is public, so do not include anything private.')}`;
     return page(200, title, `<iframe src="/${id}/deck" title="${title}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" allow="fullscreen"></iframe>
 <footer><b>${title}</b><span class="keys">Arrow keys to move, F for full screen</span><span class="touch">Swipe to move</span>${made}<a href="${safe(report)}" rel="noopener" target="_blank">Report</a></footer>

@@ -19,7 +19,7 @@ export function newDeck({ make, play, shown, done, create, chat }) {
   root.classList.add('new-deck');
   let title = '', look = '', way = 'hand', at = 0, busy = false;
 
-  const message = () => `Write the rest of this deck about ${title}`;
+  const message = () => `Write the rest of this mirage about ${title}`;
   const picture = () => {
     name.textContent = title || 'Your title';
     name.classList.toggle('blank', !title);
@@ -46,7 +46,7 @@ export function newDeck({ make, play, shown, done, create, chat }) {
     wrong.setAttribute('role', 'alert');
     dots.setAttribute('role', 'img');
     dots.setAttribute('aria-label', `Step ${step + 1} of 3`);
-    const yes = make('button', { className: 'main', textContent: step < 2 ? 'Next' : 'Create deck' });
+    const yes = make('button', { className: 'main', textContent: step < 2 ? 'Next' : 'Create mirage' });
     let ask, field;
     if (step === 0) {
       field = make('input', { value: title, maxLength: 120, autocomplete: 'off', placeholder: 'How coffee is made', oninput: () => { title = field.value.trim(); wrong.textContent = ''; picture(); } });
@@ -64,7 +64,7 @@ export function newDeck({ make, play, shown, done, create, chat }) {
       try {
         const { there } = await create(title, look, way === 'chat'); // the file is written; from here on nothing can go wrong
         play('done');
-        paint('made', false, h('Here is your deck')); // the night ends and the sun comes up
+        paint('made', false, h('Here is your mirage')); // the night ends and the sun comes up
         root.classList.add('made');
         await Promise.all([there, new Promise(done => setTimeout(done, still ? 0 : 1500))]);
         if (way === 'chat') chat(message()); // under the page, so the circle closes on the deck with the chat next to it
@@ -79,7 +79,7 @@ export function newDeck({ make, play, shown, done, create, chat }) {
     };
     const form = make('form', { onsubmit: next }, ask, ...(step === 1 ? [p('You can change it later, or ask the chat for a look of your own.', 'note')] : []), wrong, make('div', { className: 'row' }, yes, step ? button('Back', () => go(step - 1)) : button('Cancel', () => { play('tap'); leave(); }), dots));
     form.querySelectorAll('.row button:not(.main)').forEach(b => { b.type = 'button'; });
-    paint(['title', 'look', 'way'][step], true, h(['What is your deck about?', 'Pick a look', 'Who writes it?'][step]), form);
+    paint(['title', 'look', 'way'][step], true, h(['What is your mirage about?', 'Pick a look', 'Who writes it?'][step]), form);
     (field || form.querySelector('input:checked')).focus({ preventScroll: true });
     picture();
   };

@@ -1,6 +1,6 @@
 ---
 name: bardi
-description: Bardi slide decks. Use whenever you create, change, animate, review or fix a deck in decks/, in this repo or in the Bardi app's chat. Teaches the plan, the composition, the drawing, the motion and the check that make a deck worth watching.
+description: Bardi slide decks, which people call mirages. Use whenever you create, change, animate, review or fix a deck or mirage in decks/, in this repo or in the Bardi app's chat. Teaches the plan, the composition, the drawing, the motion and the check that make a deck worth watching.
 ---
 
 # Making great decks with Bardi

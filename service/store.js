@@ -17,7 +17,7 @@ export function store({ sql, shared, shareUrl, keeper, attempts, later, newId, j
     if (!(await attempts.limit({ key: `store:${request.headers.get('CF-Connecting-IP') || 'local'}` })).success) return no(429, 'Too many downloads. Wait a minute, then try again.');
     const [row] = await sql`select live->>'object' as object from public.store where id = ${id} and live is not null`;
     const file = row && await shared.get(`${row.object}.source`);
-    if (!file) return no(404, 'This deck is no longer in the store.');
+    if (!file) return no(404, 'This mirage is no longer in the store.');
     later(sql`update public.store set downloads = downloads + 1 where id = ${id}`);
     return new Response(file.body, { headers: { 'Content-Type': 'application/octet-stream' } });
   };
@@ -34,17 +34,17 @@ export function store({ sql, shared, shareUrl, keeper, attempts, later, newId, j
   // the body is the page and the source, one after the other; X-Split says where the first ends
   const submit = async (request, owner, path) => {
     if (!(await attempts.limit({ key: `share:${owner}` })).success) return no(429, 'Too many changes. Wait a minute, then try again.');
-    if (!(Number(request.headers.get('Content-Length')) <= BIGGEST)) return no(413, 'That deck is larger than 20 MB.');
+    if (!(Number(request.headers.get('Content-Length')) <= BIGGEST)) return no(413, 'That mirage is larger than 20 MB.');
     let about;
-    try { about = JSON.parse(decodeURIComponent(request.headers.get('X-About'))); } catch { return no(400, 'That deck has no title.'); }
+    try { about = JSON.parse(decodeURIComponent(request.headers.get('X-About'))); } catch { return no(400, 'That mirage has no title.'); }
     const deck = { title: line(about?.title, 80), about: line(about?.about, 240), author: line(about?.author, 40), slides: Math.min(999, Math.max(1, Number(about?.slides) | 0)), object: newId() };
-    if (!deck.title || !deck.author) return no(400, 'Give the deck a title and your name.');
+    if (!deck.title || !deck.author) return no(400, 'Give the mirage a title and your name.');
     const body = new Uint8Array(await request.arrayBuffer()), split = Number(request.headers.get('X-Split'));
-    if (body.length > BIGGEST) return no(413, 'That deck is larger than 20 MB.');
-    if (!Number.isSafeInteger(split) || split < 2 || split > body.length - 2 || !zipped(body) || !zipped(body.subarray(split))) return no(400, 'That is not a packed deck.');
+    if (body.length > BIGGEST) return no(413, 'That mirage is larger than 20 MB.');
+    if (!Number.isSafeInteger(split) || split < 2 || split > body.length - 2 || !zipped(body) || !zipped(body.subarray(split))) return no(400, 'That is not a packed mirage.');
     const [{ known, others }] = await sql`select exists(select from neon_auth."user" where id = ${owner}) as known, (select count(*) from public.store where owner = ${owner} and path <> ${path}) as others`;
     if (!known) return no(401, 'This account was deleted.');
-    if (Number(others) >= DECKS) return no(413, `You can have ${DECKS} decks in the store.`);
+    if (Number(others) >= DECKS) return no(413, `You can have ${DECKS} mirages in the store.`);
     const [view, whole] = files(deck.object);
     try {
       await shared.put(view, body.slice(0, split), { customMetadata: { title: encodeURIComponent(deck.title) } });
@@ -66,18 +66,18 @@ export function store({ sql, shared, shareUrl, keeper, attempts, later, newId, j
   const decide = async (request, owner) => {
     if (!keeper || owner !== keeper) return no(403, 'Only the keeper of the store can do that.');
     const { object, approve, why } = await request.json().catch(() => ({}));
-    if (typeof object !== 'string') return no(400, 'Which deck?');
+    if (typeof object !== 'string') return no(400, 'Which mirage?');
     if (approve === true) {
       const [row] = await sql`with was as (select id, live->>'object' as object from public.store where waiting->>'object' = ${object} for update)
         update public.store s set live = s.waiting, waiting = null, declined = null, live_at = now() from was where s.id = was.id returning was.object as old`;
-      if (!row) return no(409, 'This deck changed or was withdrawn. Look again.');
+      if (!row) return no(409, 'This mirage changed or was withdrawn. Look again.');
       drop(row.old);
       return json({});
     }
     const reason = line(why, 300) || 'No reason was given.';
     const [row] = await sql`update public.store set declined = ${reason}, live = case when live->>'object' = ${object} then null else live end, waiting = case when waiting->>'object' = ${object} then null else waiting end
       where live->>'object' = ${object} or waiting->>'object' = ${object} returning id`;
-    if (!row) return no(409, 'This deck changed or was withdrawn. Look again.');
+    if (!row) return no(409, 'This mirage changed or was withdrawn. Look again.');
     drop(object);
     return json({});
   };
@@ -86,7 +86,7 @@ export function store({ sql, shared, shareUrl, keeper, attempts, later, newId, j
     if (!keeper || owner !== keeper) return no(403, 'Only the keeper of the store can do that.');
     const { object } = await request.json().catch(() => ({}));
     const [row] = await sql`select id from public.store where waiting->>'object' = ${String(object)}`, file = row && await shared.get(`${object}.source`);
-    return file ? new Response(file.body, { headers: { 'Content-Type': 'application/octet-stream' } }) : no(409, 'This deck changed or was withdrawn. Look again.');
+    return file ? new Response(file.body, { headers: { 'Content-Type': 'application/octet-stream' } }) : no(409, 'This mirage changed or was withdrawn. Look again.');
   };
   const forget = async owner => {
     const rows = await sql`delete from public.store where owner = ${owner} returning live->>'object' as live, waiting->>'object' as waiting`;

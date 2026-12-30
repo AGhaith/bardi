@@ -29,7 +29,7 @@ export const titleIn = (list, path) => { const at = find(list, path)?.title; ret
 
 export function retitle(list, path, title) {
   const at = find(list, path);
-  if (!at?.title) throw new Error('This deck’s entry in decks/list.js could not be read, so nothing was changed.');
+  if (!at?.title) throw new Error('This mirage’s entry in decks/list.js could not be read, so nothing was changed.');
   return list.slice(0, at.title[0]) + JSON.stringify(title) + list.slice(at.title[1]);
 }
 
@@ -43,7 +43,7 @@ export function takeOut(list, path) {
 
 const top = (list, text) => {
   const at = list.match(/DECKS\s*=\s*\[[ \t]*\r?\n?/);
-  if (!at) throw new Error('decks/list.js has a mistake, so the deck could not be added to it.');
+  if (!at) throw new Error('decks/list.js has a mistake, so the mirage could not be added to it.');
   const k = at.index + at[0].length;
   return list.slice(0, k) + (at[0].endsWith('\n') ? '' : '\n') + text + list.slice(k);
 };

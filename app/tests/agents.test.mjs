@@ -69,7 +69,7 @@ assert.deepEqual(writes('Read', { file_path: '/x/decks/a.html' }), []);
 assert.deepEqual(writes('Edit', { file_path: '/x/decks/a.html', old_string: '<section "old">', new_string: '<section "old"></section><section new>' }).map(o => [o.text, o.count]), [[undefined, undefined], ['<section "old">', undefined], ['<section "old">', 1], ['<section "old">', 2]]); // the slides in the old words are not written
 // the web: the site by name, else that it searches
 const web = (name, input) => play('claude', { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'w', name, input }] } }).find(o => o.doing)?.doing;
-assert.deepEqual([web('WebFetch', { url: 'https://www.example.com/a?b' }), web('WebFetch', { url: 'x' }), web('WebSearch', { query: 'tea' }), web('Agent', { subagent_type: 'web-fetch', prompt: 'Read https://example.com and report' }), web('Agent', { prompt: 'x' })], ['Reading example.com', 'Searching the web', 'Searching the web', 'Reading example.com', 'Looking through the decks']);
+assert.deepEqual([web('WebFetch', { url: 'https://www.example.com/a?b' }), web('WebFetch', { url: 'x' }), web('WebSearch', { query: 'tea' }), web('Agent', { subagent_type: 'web-fetch', prompt: 'Read https://example.com and report' }), web('Agent', { prompt: 'x' })], ['Reading example.com', 'Searching the web', 'Searching the web', 'Reading example.com', 'Looking through the mirages']);
 console.log('agents ok');
 
 { // questions

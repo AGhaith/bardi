@@ -340,7 +340,7 @@ export async function presenterView() {
   const started = Date.now();
   const beat = () => {
     post({ type: 'hello' });
-    $('.pv-lost').textContent = Date.now() - (heard || started) > 5000 ? 'The slides are not connected. Keep the deck tab open.' : '';
+    $('.pv-lost').textContent = Date.now() - (heard || started) > 5000 ? 'The slides are not connected. Keep the mirage tab open.' : '';
   };
   beat();
   tick();

@@ -320,7 +320,7 @@ try {
   const dots = page.locator('[data-look-name]'), ground = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
   const own = await ground();
   assert.match(own, /#2e2a27|#dcd8d0/);
-  assert.equal(await dots.first().getAttribute('aria-label'), 'This deck’s own colours');
+  assert.equal(await dots.first().getAttribute('aria-label'), 'This mirage’s own colours');
   await dots.nth(2).click();
   assert.match(await ground(), /#0b2a5b|#edf3fb/, 'the picked look shows');
   await dots.first().click();
@@ -395,7 +395,7 @@ try {
     await new Promise(r => setTimeout(r, 1500));
     return seen;
   });
-  assert.equal(counted.at(-1), 3, 'both presses count');
+  assert.equal(counted.at(-1), 3, `both presses count: ${counted}, then ${await page.evaluate(() => location.hash)}`);
   assert.ok(counted.every((n, k) => !k || n >= counted[k - 1]), `the presenter window never goes back: ${counted}`);
   await talk.close();
 
