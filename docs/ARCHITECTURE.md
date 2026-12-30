@@ -42,7 +42,7 @@ A change in `engine/` affects every deck, so check them all.
 
 Slides live in `.stage`, a fixed 1920 by 1080 box. `fitStage()` in `deck.js` scales it to the window. In edit mode, `window.stageArea()` (set in `kit.js`) returns the space left between the sidebar and the slide strip, and the stage fits there instead.
 
-`show(n)` counts from 0. It sets `.is-active` on the current slide and `.is-past` on earlier ones, updates the counter and the address, and pauses SVG animations on hidden slides. The address is read only on load. `fitCode()` shrinks any `pre` that is too wide for its panel.
+`show(n)` counts from 0. A slide with `data-skip` is left out while presenting: `near()` steps past it, `count()` leaves it out of the number, and `portableHTML()` takes it out of shared and exported copies. The editor shows and counts every slide. It sets `.is-active` on the current slide and `.is-past` on earlier ones, updates the counter and the address, and pauses SVG animations on hidden slides. The address is read only on load. `fitCode()` shrinks any `pre` that is too wide for its panel.
 
 `show`, `fitStage` and `fitCode` are globals because `kit.js` uses them.
 

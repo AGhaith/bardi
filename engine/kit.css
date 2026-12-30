@@ -283,6 +283,9 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 @keyframes kitWave { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .kit-work, .kit-work i { animation: none; } }
 .kit-tile:focus-visible .kit-thumb { box-shadow: 0 0 0 2px var(--kit-accent), 0 16px 32px -16px var(--kit-shadow); }
+.kit-tile.is-skipped .kit-stage { opacity: .28; }
+.kit-tile.is-skipped .kit-tile-foot span { text-decoration: line-through; }
+.kit-tile-foot [aria-pressed="true"] { color: var(--kit-accent); }
 .kit-tile.is-lifted { opacity: .4; }
 .kit-tile.is-target .kit-thumb { transform: scale(1.03); box-shadow: 0 0 0 2px var(--kit-accent), 0 16px 32px -16px var(--kit-shadow); }
 .kit-tile-foot { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
@@ -291,10 +294,11 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-tile-foot button {
   display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
   border: 0; border-radius: 8px; background: transparent; color: var(--kit-muted); cursor: pointer;
-  transition: background-color .15s ease, color .15s ease, transform .15s var(--kit-ease);
+  transition: background-color .15s ease, color .15s ease, opacity .15s ease, transform .15s var(--kit-ease);
 }
 .kit-tile-foot button:active { transform: scale(.88); }
 @media (hover: hover) and (pointer: fine) {
+  .kit-tile:not(:hover, :focus-within, .is-current) .kit-tile-foot button:not([aria-pressed="true"]) { opacity: 0; }
   .kit-tile:hover .kit-thumb { border-color: var(--kit-accent); transform: translateY(-2px); }
   .kit-ov-head button:hover, .kit-tile-foot button:hover { background: var(--kit-hover); color: var(--kit-fg); }
 }

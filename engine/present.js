@@ -260,20 +260,23 @@ export async function presenterView() {
     w.document.fonts.ready.then(() => w.fitCode?.());
   };
   let shown = '';
+  // slides marked data-skip are left out of the talk, as in deck.js
+  const near = (n, d) => { const all = slidesIn(frames[0]); while (all[n]?.hasAttribute('data-skip')) n += d; return all[n] ? n : i; };
   const render = () => {
     frames.forEach(sync);
-    const total = slidesIn(frames[0]).length;
+    const all = slidesIn(frames[0]), total = all.length;
     if (!total || !frames[0].contentWindow.show) return;
     i = Math.max(0, Math.min(total - 1, i));
+    const next = near(i + 1, 1), left = all.filter(s => !s.hasAttribute('data-skip'));
     frames.forEach((f, n) => {
-      const slides = slidesIn(f), k = Math.min(i + n, slides.length - 1);
+      const slides = slidesIn(f), k = n ? next : i;
       if (slides[k] && !slides[k].classList.contains('is-active')) f.contentWindow.show?.(k); // a frame still loading comes here again when it is done
     });
-    $('.pv-end').hidden = i + 1 < total;
-    $('.pv-count b').textContent = i + 1;
-    $('.pv-count span').textContent = total;
-    $('[data-act="prev"]').disabled = !i;
-    $('[data-act="next"]').disabled = i + 1 >= total;
+    $('.pv-end').hidden = next !== i;
+    $('.pv-count b').textContent = left.includes(all[i]) ? left.indexOf(all[i]) + 1 : '–';
+    $('.pv-count span').textContent = left.length || total;
+    $('[data-act="prev"]').disabled = near(i - 1, -1) === i;
+    $('[data-act="next"]').disabled = next === i;
     const note = slidesIn(frames[0])[i].querySelector(':scope > aside.notes')?.textContent.trim() || '';
     const notes = $('.pv-notes'), text = note || 'No notes for this slide. Add them in the editor, under the slide.';
     notes.classList.toggle('is-empty', !note);
@@ -308,8 +311,8 @@ export async function presenterView() {
     $('.pv-clock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   };
   const acts = {
-    prev: () => go(i - 1),
-    next: () => go(i + 1),
+    prev: () => go(near(i - 1, -1)),
+    next: () => go(near(i + 1, 1)),
     black: () => { const b = $('[data-act="black"]'); if (!b.disabled) post({ type: 'black', on: b.getAttribute('aria-pressed') !== 'true' }); },
     reset: () => { banked = 0; if (since) since = Date.now(); tick(); },
     pause: b => {
@@ -328,7 +331,7 @@ export async function presenterView() {
     e.stopImmediatePropagation();
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if ((e.key === ' ' || e.key === 'Enter') && e.target.closest?.('button')) return;
-    const to = { ArrowRight: i + 1, ArrowDown: i + 1, PageDown: i + 1, ' ': i + 1, Enter: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, PageUp: i - 1, Backspace: i - 1, Home: 0, End: 1e4 }[e.key];
+    const on = near(i + 1, 1), back = near(i - 1, -1), to = { ArrowRight: on, ArrowDown: on, PageDown: on, ' ': on, Enter: on, ArrowLeft: back, ArrowUp: back, PageUp: back, Backspace: back, Home: near(0, 1), End: near(slidesIn(frames[0]).length - 1, -1) }[e.key];
     if (to !== undefined) { e.preventDefault(); go(to); }
     else if (e.key.toLowerCase() === 'd') window.toggleTheme();
     else if (['b', '.'].includes(e.key.toLowerCase()) && !e.repeat) acts.black();
