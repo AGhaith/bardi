@@ -1312,6 +1312,39 @@
     if (both.missed) miss();
     return true;
   };
+  // The app says that the assistant saved this deck. Its slides, words and styles come into this page as it is: nothing loads, nothing
+  // flashes, and the person stays on their slide. false if only a new page can show it, because a script is part of what changed
+  const PARTS = /(<meta name="deck-version" content=")[^"]*|(<title>)[^<]*|(id="tot">)\d+|(<html\b[^>]*?)\s+data-look="[^"]*"/g, STYLE = /<style\b[^>]*>([\s\S]*?)<\/style>/g;
+  const take = async () => {
+    const res = await fetch(location.pathname, { cache: 'no-store' }), tag = res.headers.get('ETag'), text = await res.text();
+    if (!res.ok || !source || conflict) return known;
+    if (tag === known) return taken = true, known;
+    const now = slidesIn(text), was = new Set(filed.map(unnumbered)), old = source.head + source.tail;
+    if (!now.at.length) return known;
+    const next = text.slice(0, now.at[0][0]) + text.slice(now.at.at(-1)[1]), bare = s => s.replace(PARTS, '$1$2$3$4').replace(STYLE, '').replace(/\s+/g, '');
+    if (bare(old) !== bare(next) || now.html.some(h => /<script\b/.test(h) && !was.has(unnumbered(h)))) return known;
+    const styles = s => [...s.matchAll(STYLE)].map(m => m[1]), before = styles(old), after = styles(next);
+    const own = before.map(css => [...document.querySelectorAll('style')].find(s => s.textContent === css));
+    if (own.includes(undefined) || !own.length && after.length) return known;
+    const slide = slidesNow()[cur()];
+    if (!join(text, tag)) return known;
+    after.forEach((css, k) => { if (own[k]) { if (css !== before[k]) own[k].textContent = css; } else { const s = Object.assign(document.createElement('style'), { textContent: css }); own.at(-1).after(s); own.push(s); } });
+    own.slice(after.length).forEach(s => s.remove());
+    restyled = false;
+    document.title = new DOMParser().parseFromString(text, 'text/html').title;
+    if (slide.isConnected) go(slidesNow().indexOf(slide)); // slides may have come in before it
+    if (last !== inFile) onPersist(); // what the person changed meanwhile goes into the new file
+    taken = true;
+    return tag;
+  };
+  let taken = false;
+  window.takeNew = async () => { // in line with the saves: each needs the version the one before it left
+    if (!served || !window.settle) return false;
+    await window.settle();
+    taken = false;
+    await (opened = opened.then(v => take().then(t => t ?? v, () => v)));
+    return taken;
+  };
   const deckText = () => {
     if (!source) return serialize();
     const now = slidesNow().map(htmlOf);

@@ -437,6 +437,25 @@ try {
   assert.match(twice.says, /was not kept/);
   await page.keyboard.press('ControlOrMeta+z');
   assert.match(await page.evaluate(() => document.querySelector('.stage').textContent), /Theirs/, 'undo never takes their change out');
+  // the app says that the assistant saved the deck: its slides come into this page, and nothing else moves
+  const take = async (theirs, mine) => {
+    writeFileSync(joint, four.replace('</head>', '<style>h2 { color: rgb(1, 2, 3); }</style></head>'));
+    await page.goto('about:blank');
+    await page.goto(`http://127.0.0.1:${port}/decks/joint.html#2`);
+    await page.waitForSelector('.kit-strip .is-current');
+    await page.evaluate(() => { window.here = document.querySelectorAll('.stage > .slide')[1]; return window.settle(); });
+    if (mine) await page.evaluate(mine);
+    writeFileSync(joint, theirs(readFileSync(joint, 'utf8')));
+    const took = await page.evaluate(() => window.takeNew());
+    await page.evaluate(() => window.settle());
+    return { took, stays: await page.evaluate(() => window.here.isConnected && window.here.classList.contains('is-active')), page: await page.evaluate(() => [...document.querySelectorAll('.stage > .slide h2')].map(h => h.textContent).join(' ')), file: [...readFileSync(joint, 'utf8').matchAll(/<h2[^>]*>([^<]*)/g)].map(m => m[1]).join(' '), colour: await page.evaluate(() => getComputedStyle(document.querySelector('.stage h2')).color) };
+  };
+  const takes = (words, more) => ({ took: true, stays: true, page: words, file: words, colour: 'rgb(1, 2, 3)', ...more });
+  assert.deepEqual(await take(t => t.replace('>Three<', '>Theirs<')), takes('One Two Theirs Four'), 'a slide they changed');
+  assert.deepEqual(await take(t => t.replace('<section', '<section class="slide" aria-label="Slide 1: New"><h2>New</h2></section>\n<section')), takes('New One Two Three Four'), 'a slide they added before the one on screen');
+  assert.deepEqual(await take(t => t.replace('rgb(1, 2, 3)', 'rgb(9, 8, 7)')), takes('One Two Three Four', { colour: 'rgb(9, 8, 7)' }), 'a style they changed');
+  assert.deepEqual(await take(t => t.replace('>Three<', '>Theirs<'), () => { document.querySelectorAll('.stage > .slide h2')[3].textContent = 'Mine'; }), takes('One Two Theirs Mine'), 'and what was changed here stays');
+  assert.equal((await take(t => t.replace('</body>', '<script>window.more = 1</script></body>'))).took, false, 'a new script needs a new page');
   // a page that loads while the joined slides are being saved must see which version of the file they belong to
   const saves = [];
   await page.route('**/decks/joint.html', async route => {

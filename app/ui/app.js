@@ -10,7 +10,7 @@ import { mute, muted, play } from './sound.js';
 import { startStore } from './store.js';
 import { startUpdate } from './update.js';
 import { newDeck } from './newdeck.js';
-import { fine, looking, pictures, show as seen, touched } from './look.js';
+import { fine, looking, pictures, sees, show as seen, touched } from './look.js';
 import { slidesOf, waiting } from './waiting.js';
 import { welcome } from './welcome.js';
 
@@ -48,7 +48,7 @@ function tint() {
 addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow) return;
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
-  if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; return about(); }
+  if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; if (sea) sea.see?.(at.path === '/' + sea.file && sea.edit !== at.slide ? sea.edit : 0); return about(); }
   if (e.data?.again) return say('reload');
   if (e.data?.renew) return renew(e.data.version);
   if (e.data && 'still' in Object(e.data)) return still?.(e.data.still);
@@ -509,12 +509,13 @@ async function ready() {
 
 // ---------- where the assistant works, shown in the deck ----------
 // `sea` is there while a message is answered: { file, mode, edit, slides, free }. `edit` is the slide being changed. `slides` are changed or checked now: they are under water and marked in the strip until others are, or the answer is there.
-// The deck goes to it until the person goes to a slide themself (`free`)
+// The deck stays where the person is; `see` in the progress takes them to the slide being changed. `free`: they went to a slide themself
 var sea = null; // `var`: the deck may speak before this line is reached
-function stir(loaded = false) {
+function stir(loaded = false, go = false) {
   if (!sea?.file || at.path !== '/' + sea.file) return;
   const { mode, edit, slides } = sea;
-  say({ work: { slide: edit, slides, word: mode === 'check' ? 'Checking' : 'Editing', wet: !!slides.length, from: loaded && !!sea.fresh, go: !!edit && !sea.free } });
+  sea.see?.(edit !== at.slide ? edit : 0);
+  say({ work: { slide: edit, slides, word: mode === 'check' ? 'Checking' : 'Editing', wet: !!slides.length, from: loaded && !!sea.fresh, go } });
   if (loaded) sea.fresh = false;
 }
 const works = ({ file, slide = 0, slides = slide ? [slide] : [], mode }) => {
@@ -531,6 +532,14 @@ localStorage.removeItem('took'); // earlier versions guessed the time left from 
 // ---------- one message ----------
 const idle = () => at.path === '/' && !store?.open && !file?.open; // the page with all decks
 const stamps = async () => new Map((await invoke('list_files')).map(f => [f.path, f.stamp]));
+/** The slide on screen as { sight, slide }, taken by the deck itself. null if it has none in two seconds: the message does not wait longer. */
+const sight = path => new Promise(done => {
+  if (at.path !== '/' + path) return done(null);
+  const end = shot => { clearTimeout(late); removeEventListener('message', hear); done(shot); }, late = setTimeout(end, 2000, null);
+  const hear = e => { if (e.origin === origin && e.source === deck.contentWindow && e.data && 'sight' in Object(e.data)) end(e.data.sight instanceof ArrayBuffer ? e.data : null); };
+  addEventListener('message', hear);
+  say('sight');
+});
 let glances = ''; // where the pictures are that the assistant looks at
 let stopped = false;
 async function ask({ own, message, given, aside, spot }) { // `spot`: what was on screen when it was sent
@@ -550,7 +559,8 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   if (here()) { log.querySelectorAll('.card').forEach(c => { if (message.startsWith(c.asks[0].ask)) c.remove(); else c.replaceWith(asked(c.asks)); }); add(you({ text: message, given })); log.scrollTop = log.scrollHeight; }
   const el = answer(turn), body = el.querySelector('.body'), open = spot.deck, source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path })));
   sea = { edit: 0, slides: [] };
-  const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, asked: message, tell: works });
+  const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, asked: message, tell: works, go: () => stir(false, true) });
+  sea.see = wait.see;
   el.append(wait.el);
   own.live = el;
   if (here()) add(el);
@@ -590,7 +600,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
     place = where(open, spot.slide, spot.picked);
     if (slidesOf(await olds.get(open) || '').length === 1) place += STARTED;
   }
-  const pass = (earlier, prompt = place + aside + tell(given) + (message || 'Look at what I attached.'), shown = given.flatMap(g => g.parts.filter(p => /\.(png|jpe?g|gif|webp)$/i.test(p)).map(p => `${g.id}/${p}`)).slice(0, 20)) => {
+  const pass = (earlier, prompt = place + aside + tell(given) + (message || 'Look at what I attached.'), shown = given.flatMap(g => g.parts.filter(p => /\.(png|jpe?g|gif|webp)$/i.test(p)).map(p => `${g.id}/${p}`)).concat(seeing).slice(0, 20)) => {
     const events = Object.assign(new Channel(), { onmessage: hear }); // a channel serves one call only
     const told = earlier.length ? `[Earlier in this chat:\n${earlier.map(t => `${t.who === 'you' ? 'User' : 'Bardi'}: ${tell(t.given)}${t.text}`).join('\n').slice(-8000)}]\n\n` : '';
     return invoke('chat', { agent, model: use.model[agent] || null, session: session || null, prompt: told + prompt, pictures: shown, events }).catch(why => { turn.failed ||= String(why); });
@@ -612,6 +622,13 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
     }
     return shots;
   };
+  // it sees the slide the person sees, so it can answer "how does this look?"
+  let seeing = [];
+  if (open && !stopped) {
+    glances = crypto.randomUUID().slice(0, 8);
+    const shot = await sight(open), path = `${glances}/open-slide-${spot.slide}.jpg`;
+    if (shot?.slide === spot.slide && await invoke('attach_file', new Uint8Array(shot.sight), { headers: { path: encodeURIComponent(path) } }).then(() => true, () => false)) { seeing = [path]; place += sees(spot.slide, path); }
+  }
   let mended = await pass(missed);
   // agents delete old conversations: start a new one and tell it what was said
   if (thread && !stopped && !parts.size && /\bno (conversation|session|thread|rollout) found\b|\b(conversation|session|thread) not found\b/i.test(turn.failed)) {
@@ -651,6 +668,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   paint();
   wait.end();
   sea = null;
+  if (turn.files.includes(at.path.slice(1))) say('fresh');
   if (glances) { glances = ''; if (!lost) tidy(); } // the pictures were only for the assistant
   if (cut) { turn.stopped = true; delete turn.failed; }
   else if (!turn.text && !turn.failed) turn.failed = `${name} stopped without an answer.`;
