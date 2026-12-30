@@ -225,6 +225,9 @@ try {
   assert.equal(await chosen.count(), 0, 'and Tab leaves the slide after the last one');
 
   // typed, and loaded again before the save finished
+  const sends = [];
+  page.on('response', r => { if (r.request().method() === 'PUT') sends.push(r.status()); });
+  page.on('requestfailed', r => { if (r.method() === 'PUT') sends.push(r.failure()?.errorText); });
   for (const wait of [0, 60]) {
     const word = `Quick${wait}`, first = page.locator('.stage > .slide.is-active h2').first();
     await first.dblclick();
@@ -233,9 +236,13 @@ try {
     await page.waitForTimeout(wait);
     await page.reload({ waitUntil: 'commit' });
     await page.locator('.stage > .slide.is-active h2', { hasText: word }).waitFor(); // the last edit is on the page
-    await page.waitForTimeout(1600);
-    assert.match(await (await fetch(page.url().split(/[?#]/)[0])).text(), new RegExp(word), 'and in the file');
-    assert.equal(await page.locator('.kit-status').getAttribute('data-state'), 'saved');
+    // seen missing twice on GitHub, never here: say whether it was late or lost, and what was sent
+    const since = Date.now(), filed = async () => (await (await fetch(page.url().split(/[?#]/)[0])).text()).includes(word);
+    let there = await filed();
+    while (!there && Date.now() - since < 8000) { await page.waitForTimeout(100); there = await filed(); }
+    if (Date.now() - since > 1600) console.log(`${word}: ${there ? 'in the file after' : 'not in the file after'} ${Date.now() - since} ms. Saves: ${sends.join(', ') || 'none'}`);
+    assert.ok(there, `and in the file: ${await page.locator('.kit-status').innerText()}`);
+    await page.locator('.kit-status[data-state="saved"]').waitFor();
   }
 
   // typed while an earlier save is still under way, and loaded again: the file is newer, but it is this tab's own
