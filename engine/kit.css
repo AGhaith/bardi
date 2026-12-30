@@ -314,6 +314,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-embed .stage { transform: none; zoom: var(--stage-k, 1); left: 0; top: 0; box-shadow: none; }
 :is(.kit-embed, .kit-stage) .aurora i { animation: none !important; will-change: auto; }
 .kit-stage { contain: paint; } /* keeps what is position: fixed inside its own picture */
+.kit-strip .kit-stage { content-visibility: auto; } /* a change restyles every slide: not the thumbnails out of sight too */
 .kit-stage .aurora i { width: 336px; height: 336px; margin: 504px; }
 .kit-embed .packet, .kit-embed .brand, .kit-embed .counter, .kit-embed .progress { display: none; }
 
