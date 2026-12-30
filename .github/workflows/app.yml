@@ -30,19 +30,8 @@ jobs:
             ~/.cargo/registry
             app/target
           key: ${{ matrix.os }}-${{ hashFiles('app/Cargo.lock') }}
-      - run: node tests/agents.test.mjs
-      - run: node tests/sync.test.mjs
-      - run: node tests/pack.test.mjs
-      - run: node tests/code.test.mjs
-      - run: node tests/bundle.test.mjs
-      - run: node tests/list.test.mjs
-      - run: node tests/chats.test.mjs
-      - run: node tests/attach.test.mjs
-      - run: node tests/waiting.test.mjs
-      - run: node tests/look.test.mjs
-      - run: node tests/opened.test.mjs
-      - run: node tests/starter.test.mjs
-      - run: node tests/style.test.mjs
+      - run: for t in tests/*.test.mjs; do node "$t" || exit 1; done
+        shell: bash
       - run: npm ci && npm test
         working-directory: service
       - run: cargo test --release --locked
