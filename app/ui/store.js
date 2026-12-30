@@ -251,6 +251,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
   };
   const PROMISE = what => make('label', { className: 'agree' }, make('input', { type: 'checkbox', required: true }), make('span', { textContent: `${what} mine to give. Anyone may use and change them, without crediting me. I cannot take that back for copies people already have.` }));
   const label = (name, el) => make('label', {}, name, el);
+  const ALONG = () => make('p', { className: 'quiet', textContent: 'Hidden slides go along, still hidden. Your notes do not.' });
 
   // ---------- offering a whole dune: a page of its own ----------
   const offerPage = name => {
@@ -290,7 +291,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
         if (!kept) return render();
         box.classList.remove('sending');
         [...form.elements].forEach(el => { el.disabled = false; });
-      } }, label('About the dune', about), label('Your name, shown to everyone', author), PROMISE('These mirages and their pictures and videos are'), wrong, make('div', { className: 'row' }, send));
+      } }, label('About the dune', about), label('Your name, shown to everyone', author), ALONG(), PROMISE('These mirages and their pictures and videos are'), wrong, make('div', { className: 'row' }, send));
       box.classList.remove('sending');
       box.replaceChildren(...head, inside, ...(files.length < 2 ? [p('A dune in the store needs at least two mirages. Put another one in it first.')] : files.length > 40 ? [p('The store takes up to 40 mirages from one person.')] : there.length && !no && !again ? [make('div', { className: 'row' }, button('Send a new version', () => { again = true; render(); }, 'again'))] : [form]), ...(there.length ? [leaving(there.map(d => d.path), live ? 'Take the dune out of the store' : 'Withdraw it', live ? 'Take it out' : 'Withdraw')] : []));
     };
@@ -325,7 +326,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
         author: make('input', { required: true, maxLength: 40, value: now?.author || localStorage.getItem('author') || '' }),
       };
       form = make('form', { onsubmit: e => { e.preventDefault(); send(fields)(); } }, label('Title', fields.title), label('About', fields.about), label('Your name, shown to everyone', fields.author),
-        PROMISE('This mirage and its pictures and videos are'),
+        ALONG(), PROMISE('This mirage and its pictures and videos are'),
         make('div', { className: 'row' }, make('button', { className: 'main', textContent: 'Send for approval' }), make('button', { type: 'button', textContent: 'Cancel', onclick: () => { form = null; wrong = ''; render(); } })));
       render();
       fields.title.focus();
