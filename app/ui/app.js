@@ -560,6 +560,8 @@ const sight = path => new Promise(done => {
 });
 let glances = ''; // where the pictures are that the assistant looks at
 let stopped = false;
+let listed = '', moved = false; // the menu before the answer at work. What the person changes meanwhile goes in too, so undoing the answer leaves it alone
+const edited = change => { if (!busy) return; moved = true; try { listed = change(listed); } catch {} };
 async function ask({ own, message, given, aside, spot }) { // `spot`: what was on screen when it was sent
   const here = () => own === chat; // another chat may be opened meanwhile
   const agent = use.agent, thread = own.sessions[agent], read = reader(agent), { name } = AGENTS[agent];
@@ -586,7 +588,9 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   let parts = answered;
   const recall = path => { if (!olds.has(path)) olds.set(path, source(path).catch(() => '')); };
   if (open) recall(open);
-  const version = await invoke('keep_version').catch(() => null), first = await stamps(), listed = names = await readList().catch(() => '');
+  const version = await invoke('keep_version').catch(() => null), first = await stamps();
+  listed = names = await readList().catch(() => '');
+  moved = false;
   let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
   const paint = () => { queued = false; const stay = here() && pinned(); write(body, questions(turn.text = [...answered.values()].join('\n\n')).text); if (stay) log.scrollTop = log.scrollHeight; };
   // an agent names a deck when it reads one too, so only a changed file counts
@@ -680,7 +684,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
     turn.listed = before.get(LIST) !== first.get(LIST); // a new deck also changed the menu
     if (turn.listed) {
       const list = names = await readList().catch(() => listed);
-      turn.list = before.get(LIST);
+      turn.list = moved ? null : before.get(LIST); // null: never the whole menu
       turn.menu = Object.fromEntries(turn.files.filter(f => entryOf(list, f) !== entryOf(listed, f)).map(f => [f, entryOf(listed, f)]));
     }
   }
@@ -980,8 +984,8 @@ const halt = async file => {
   for (let k = 0; busy === own && k < 80; k++) await new Promise(done => setTimeout(done, 100));
   if (busy === own) throw new Error('The chat is still changing this mirage. Wait for it, then delete the mirage.');
 };
-const manage = startManage({ make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => { suggest(words, words.length, words.length); begin(); } });
-store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, home: copyUnseen, signIn: () => { if (showing !== 'backup') show('backup'); },
+const manage = startManage({ edited, make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => { suggest(words, words.length, words.length); begin(); } });
+store = startStore({ edited, account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, home: copyUnseen, signIn: () => { if (showing !== 'backup') show('backup'); },
   own: dune => { shop(false); visit(home + (dune ? `#dune=${encodeURIComponent(dune)}` : '')); deck.focus(); },
   reference: path => {
     openDeck(path);
