@@ -214,6 +214,26 @@ try {
     await until('they are back in the new deck', async () => await words.inputValue() === suggested);
     await page.context().close();
   }
+  { // undoing an answer asks before it takes what the person did by hand during that answer
+    const { page, menu, send, undo, changed } = await open(), hidden = () => /<section[^>]* data-skip/.test(text('dot'));
+    await send('Change the line');
+    await until('the chat changes the slide', changed);
+    await page.waitForTimeout(1500); // the new version comes on screen
+    await menu.locator('.kit-tile').nth(1).hover();
+    await menu.locator('.kit-tile').nth(1).locator('button').first().click();
+    await until('the slide is hidden', () => hidden() && changed());
+    await page.evaluate(() => finish());
+    await undo.click();
+    await page.getByText('Your edits are undone too.').waitFor();
+    await undo.filter({ hasText: 'Keep them' }).click();
+    assert.ok(hidden() && changed(), 'nothing is undone yet');
+    await undo.click();
+    await undo.filter({ hasText: 'Undo all' }).click();
+    await until('both are undone', () => !hidden() && !changed());
+    await undo.filter({ hasText: 'Bring them back' }).click();
+    await until('both are back', () => hidden() && changed());
+    await page.context().close();
+  }
   assert.deepEqual(errors, []);
   console.log('app ok');
 } finally {

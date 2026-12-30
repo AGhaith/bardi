@@ -38,6 +38,7 @@ const about = () => {
 };
 // the app around a deck wears the accent of its slide, checked there (kit.js) to be readable. The menu and the store stay sand
 var accents = null; // `var`: as `sea`
+const byHand = new Set(); // decks the person edited during the answer at work
 function tint() {
   const on = at.path.startsWith('/decks/') && !deck.hidden ? accents : null;
   for (const [name, key] of [['--accent', 'accent'], ['--fill', 'fill'], ['--on-fill', 'ink']]) {
@@ -49,6 +50,7 @@ addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow) return;
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
   if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; if (sea) sea.see?.(at.path === '/' + sea.file && sea.edit !== at.slide ? sea.edit : 0); return about(); }
+  if (typeof e.data?.saved === 'string') return void (busy && byHand.add(decodeURIComponent(e.data.saved).slice(1)));
   if (e.data?.again) return say('reload');
   if (e.data?.renew) return renew(e.data.version);
   if (e.data && 'still' in Object(e.data)) return still?.(e.data.still);
@@ -235,8 +237,9 @@ const undoRow = turn => {
   const fill = () => row.replaceChildren(...(turn.undone ? [make('span', { textContent: 'Changes undone.' })] : []), make('button', { textContent: turn.undone ? 'Bring them back' : 'Undo changes', onclick: async e => {
     if (busy) return;
     e.target.disabled = true;
-    if (await since().catch(() => false)) {
-      row.replaceChildren(make('span', { textContent: 'Later changes are undone too.' }), make('button', { textContent: turn.undone ? 'Bring back anyway' : 'Undo all', onclick: go }), make('button', { textContent: 'Keep them', onclick: () => { fill(); row.querySelector('button').focus(); } }));
+    const mixed = turn.mixed && !turn.undone;
+    if (mixed || await since().catch(() => false)) {
+      row.replaceChildren(make('span', { textContent: mixed ? 'Your edits are undone too.' : 'Later changes are undone too.' }), make('button', { textContent: turn.undone ? 'Bring back anyway' : 'Undo all', onclick: go }), make('button', { textContent: 'Keep them', onclick: () => { fill(); row.querySelector('button').focus(); } }));
       row.querySelector('button').focus();
     } else go(e);
   } }));
@@ -598,6 +601,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   listed = names = await readList().catch(() => '');
   moved = false;
   renames.clear();
+  byHand.clear();
   let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
   const paint = () => { queued = false; const stay = here() && pinned(); write(body, questions(turn.text = [...answered.values()].join('\n\n')).text); if (stay) log.scrollTop = log.scrollHeight; };
   // an agent names a deck when it reads one too, so only a changed file counts
@@ -690,6 +694,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
     if (!turn.files.includes(own.deck)) own.deck = turn.files[0]; // it made another deck
     turn.version = version;
     turn.stamps = Object.fromEntries(turn.files.map(f => [f, before.get(f)]));
+    if (turn.files.some(f => byHand.has(f))) turn.mixed = true;
     turn.listed = before.get(LIST) !== first.get(LIST); // a new deck also changed the menu
     if (turn.listed) {
       const list = names = await readList().catch(() => listed);

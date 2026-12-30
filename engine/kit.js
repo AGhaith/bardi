@@ -1624,6 +1624,7 @@
       filed = slides;
       if (last === sent && !leaving) forgetDraft(); else dateDraft(); // the file has it now. The next page may have loaded before that, and needs the draft
       setSave('saved', toFile);
+      if (parent !== window && !frameElement) parent.postMessage({ saved: location.pathname }, '*'); // the app: undoing an answer takes this too
       if (restyled && last === sent && !typing && window.parent === window) location.reload();
       return known;
     } catch (err) {
