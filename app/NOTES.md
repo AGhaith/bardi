@@ -5,6 +5,8 @@
 - **Hide a slide.** The eye under a thumbnail leaves a slide out when you present. It stays in your mirage, and one click brings it back. Links, exports and the store leave it out too.
 - **Slide counter.** It has a new look, and a switch in the side panel turns it off.
 - **The chat works more calmly.** You stay on your slide while it writes. A new slide gets its place in the strip first, and changed words flow in instead of jumping.
+- **The chat keeps things apart.** A half-typed message stays with its mirage while you look at another one. "Try again" repeats its own message, also after a change that stopped halfway.
+- **Undo asks first.** "Undo changes" says so when it would also take what you changed later.
 - **New logo**, also on the last slide when you present.
 - **Chats on every computer.** If you sign in, you can turn on chat sync under Account and go on with a chat on another computer. It is off until you do. Attached files stay where you added them.
 - **The chat on Windows** starts again when Claude was installed with npm, and with older versions of Codex. By @ahmeddshaban.
