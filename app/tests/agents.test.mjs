@@ -67,6 +67,10 @@ assert.deepEqual(writes('Edit', { replace_all: false, file_path: '/x/decks/a.htm
 assert.deepEqual(writes('Write', { file_path: '/x/decks/a.html', content: '<section a></section><section b></section>' }).map(o => o.count), [undefined, 1, 2]);
 assert.deepEqual(writes('Read', { file_path: '/x/decks/a.html' }), []);
 assert.deepEqual(writes('Edit', { file_path: '/x/decks/a.html', old_string: '<section "old">', new_string: '<section "old"></section><section new>' }).map(o => [o.text, o.count]), [[undefined, undefined], ['<section "old">', undefined], ['<section "old">', 1], ['<section "old">', 2]]); // the slides in the old words are not written
+// words at the end of a slide are where a new one goes in: nothing is said about the slide before it
+assert.deepEqual(writes('Edit', { file_path: '/x/decks/a.html', old_string: 'a</p></section>', new_string: 'a</p></section><section new>' }).map(o => o.count), [undefined, 1]);
+const whole = input => play('claude', { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'e', name: 'Edit', input: { file_path: '/x/decks/a.html', ...input } }] } }).find(o => o.on).on.count;
+assert.deepEqual([whole({ old_string: 'a</section>', new_string: 'a</section><section new>' }), whole({ old_string: 'a', new_string: 'b' })], [1, undefined]);
 // the web: the site by name, else that it searches
 const web = (name, input) => play('claude', { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'w', name, input }] } }).find(o => o.doing)?.doing;
 assert.deepEqual([web('WebFetch', { url: 'https://www.example.com/a?b' }), web('WebFetch', { url: 'x' }), web('WebSearch', { query: 'tea' }), web('Agent', { subagent_type: 'web-fetch', prompt: 'Read https://example.com and report' }), web('Agent', { prompt: 'x' })], ['Reading example.com', 'Searching the web', 'Searching the web', 'Reading example.com', 'Looking through the mirages']);

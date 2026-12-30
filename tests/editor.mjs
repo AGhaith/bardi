@@ -381,6 +381,20 @@ try {
   await page.waitForFunction(() => put > 0);
   assert.equal(await page.evaluate(() => put), 1, 'only the changed thumbnail is put in');
 
+  // the place of a slide the assistant is writing: free in the strip, never in the file, and gone when nothing is written
+  const place = () => page.evaluate(() => [...document.querySelectorAll('.kit-strip > *')].findIndex(e => e.className === 'kit-next') + 1);
+  await page.evaluate(() => markSlide([], 'Editing', 3));
+  assert.equal(await place(), 3);
+  assert.equal(await page.locator('.kit-work').count(), 1, 'no slide that is there is marked');
+  await page.evaluate(() => { document.querySelector('.stage > .slide :is(h1, h2)').style.color = 'blue'; document.querySelector('.kit-notes textarea').dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelector('.kit-strip .kit-tile .kit-thumb-slide :is(h1, h2)').style.color === 'blue');
+  assert.equal(await place(), 3, 'also after another slide was changed');
+  await page.evaluate(() => window.settle());
+  assert.doesNotMatch(readFileSync(join(copy, 'decks/own.html'), 'utf8'), /kit-next/);
+  await page.evaluate(() => markSlide([2], 'Editing'));
+  assert.equal(await place(), 0);
+  await page.evaluate(() => markSlide([], 'Editing'));
+
   // Next pressed again before a slow slide is up: every press counts, and the talk never goes back
   await page.goto(`http://127.0.0.1:${port}/decks/own.html#1`);
   await page.waitForSelector('.kit-strip .kit-tile:nth-child(3)');
@@ -495,6 +509,15 @@ try {
   };
   const takes = (words, more) => ({ took: true, stays: true, page: words, file: words, colour: 'rgb(1, 2, 3)', ...more });
   assert.deepEqual(await take(t => t.replace('>Three<', '>Theirs<')), takes('One Two Theirs Four'), 'a slide they changed');
+  { // the slide on screen: taking it is no edit, so there is nothing to undo and nothing to save
+    let puts = 0;
+    const count = r => { if (r.method() === 'PUT') puts++; };
+    page.on('request', count);
+    assert.deepEqual(await take(t => t.replace('>Two<', '>Second<')), takes('One Second Three Four', { stays: false }));
+    await page.waitForTimeout(1100);
+    assert.deepEqual([puts, await page.locator('[data-act="undo"]').getAttribute('aria-disabled')], [0, 'true']);
+    page.off('request', count);
+  }
   assert.deepEqual(await take(t => t.replace('<section', '<section class="slide" aria-label="Slide 1: New"><h2>New</h2></section>\n<section')), takes('New One Two Three Four'), 'a slide they added before the one on screen');
   assert.deepEqual(await take(t => t.replace('rgb(1, 2, 3)', 'rgb(9, 8, 7)')), takes('One Two Three Four', { colour: 'rgb(9, 8, 7)' }), 'a style they changed');
   assert.deepEqual(await take(t => t.replace('>Three<', '>Theirs<'), () => { document.querySelectorAll('.stage > .slide h2')[3].textContent = 'Mine'; }), takes('One Two Theirs Mine'), 'and what was changed here stays');

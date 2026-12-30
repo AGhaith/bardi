@@ -268,6 +268,9 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-stage .packet { display: none; }
 .kit-tile.is-current .kit-thumb { border-color: var(--kit-accent); }
 /* the slide the assistant is changing: water in its thumbnail, as on the slide itself */
+.kit-next { flex: none; scroll-margin-inline: 12px; animation: kitWork .3s ease both; }
+.kit-next > div { position: relative; height: 80px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 7px; border: 1px dashed color-mix(in srgb, var(--kit-accent) 55%, transparent); }
+.kit-next > span { display: block; margin-top: 4px; font: 500 .7rem/24px var(--kit-mono); color: var(--kit-muted); }
 .kit-work { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: kitWork .3s ease both; }
 .kit-work i {
   position: absolute; left: 0; bottom: 0; width: 200%; height: 62%; background: var(--kit-fg); opacity: .16;
@@ -281,7 +284,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-ov-grid .kit-work b { left: 10px; bottom: 10px; font-size: .8rem; }
 @keyframes kitWork { from { opacity: 0; } }
 @keyframes kitWave { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .kit-work, .kit-work i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .kit-next, .kit-work, .kit-work i { animation: none; } }
 .kit-tile:focus-visible .kit-thumb { box-shadow: 0 0 0 2px var(--kit-accent), 0 16px 32px -16px var(--kit-shadow); }
 .kit-tile.is-skipped .kit-stage { opacity: .28; }
 .kit-tile.is-skipped .kit-tile-foot span { text-decoration: line-through; }

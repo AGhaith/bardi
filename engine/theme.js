@@ -42,8 +42,8 @@
       // that version is drawn: is this page still what it was made from?
       if (e.data === 'still') Promise.resolve(window.settle?.()).catch(() => {}).then(still => window.parent.postMessage({ still }, '*'));
       if (e.data?.work) { // the assistant works on this deck
-        const { slide, slides, go, wet, from, word } = e.data.work;
-        window.markSlide?.(slides, word);
+        const { slide, slides, next, go, wet, from, word } = e.data.work;
+        window.markSlide?.(slides, word, next);
         if (go && !document.fullscreenElement && !document.activeElement?.isContentEditable && document.querySelectorAll('.stage > .slide')[slide - 1]?.matches(':not(.is-active)')) window.show?.(slide - 1);
         import('./water.js').then(m => m.water({ slides, wet, from }));
       }

@@ -100,6 +100,7 @@
     document.documentElement.toggleAttribute('data-uncounted', uncounted);
   };
   // a slide that is the same stays as it is, with its 3D scene. Gives the slides before and after
+  let swapping = false; // the slide on screen may be a new one after it: that is no edit
   const load = (html, at) => {
     const old = slidesNow(), had = old.map(s => unnumbered(htmlOf(s))), tpl = document.createElement('template');
     const [, look, uncounted] = html.match(LOOK) || [];
@@ -119,7 +120,9 @@
     start.remove();
     number();
     mark();
+    swapping = true;
     go(Math.min(at, now.length - 1));
+    swapping = false;
     window.fitCode?.();
     return [old, now];
   };
@@ -871,7 +874,7 @@
     c.querySelectorAll('[autoplay]').forEach(n => n.removeAttribute('autoplay'));
     Object.assign(c.style, { display: cs.display, alignContent: cs.alignContent, padding: cs.padding });
     // fixed 16:9 stage, with the deck's background decor (glows, logo) behind the slide
-    const decor = [...document.querySelectorAll('body > [aria-hidden="true"]:not(.slide, .kit-water), .stage > [aria-hidden="true"]:not(.slide)')].map(n => {
+    const decor = [...document.querySelectorAll('body > [aria-hidden="true"]:not(.slide, .kit-water), .stage:not(.kit-thumb) > [aria-hidden="true"]:not(.slide)')].map(n => {
       const d = n.cloneNode(true);
       d.removeAttribute('id');
       return d;
@@ -902,14 +905,38 @@
     if (!on) return sign?.remove();
     tile.querySelector('.kit-work b').textContent = doing;
   };
-  window.markSlide = (list, word) => { worked = list; doing = word === 'Checking' ? word : 'Editing'; document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i))); };
+  // `next` is the place of a slide that is being written: it is held free in the strip until the slide is there
+  let next = 0, led = '';
+  const holdPlace = () => {
+    const there = strip.querySelector('.kit-next');
+    if (!next || mode !== 'edit') return there?.remove();
+    const number = String(next).padStart(2, '0');
+    if (there?.dataset.n === number) return;
+    there?.remove();
+    const place = Object.assign(document.createElement('div'), { className: 'kit-next', ariaHidden: 'true', innerHTML: `<div><div class="kit-work"><i></i><i></i><b>Writing</b></div></div><span>${number}</span>` });
+    place.dataset.n = number;
+    strip.insertBefore(place, strip.children[next - 1] || null);
+  };
+  window.markSlide = (list, word, coming = 0) => {
+    worked = list;
+    next = coming;
+    doing = word === 'Checking' ? word : 'Editing';
+    document.querySelectorAll('.kit-tile').forEach(t => label(t, Number(t.dataset.i)));
+    holdPlace();
+    // the strip goes along with the work, and back to the slide on screen after it. The slide on screen stays, and so does a strip somebody is using
+    const lead = coming ? `next ${coming}` : list.length && doing === 'Editing' ? `slide ${list[0]}` : list.length ? led : '';
+    if (lead === led) return;
+    led = lead;
+    if (strip.matches(':hover, :focus-within')) return;
+    (coming ? strip.querySelector('.kit-next') : strip.querySelector(list.length ? `.kit-tile[data-i="${list[0] - 1}"]` : '.is-current'))?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
   const fitThumbs = grid => {
     const all = [...grid.querySelectorAll('.kit-thumb')], wide = all.map(t => t.clientWidth / 1920);
     all.filter(t => !t.still).forEach(t => { t.still = true; still(t); });
     all.forEach((t, k) => { t.firstElementChild.style.zoom = wide[k]; });
   };
   const fill = (grid, edit) => {
-    const old = [...grid.children], at = cur();
+    const old = [...grid.children], at = cur(), held = old.findIndex(t => t.className === 'kit-next');
     // a slide that did not change keeps its thumbnail; building one copies the whole slide
     const now = slidesNow().map(s => {
       const html = unnumbered(htmlOf(s)), hit = old.findIndex(t => t.html === html);
@@ -921,7 +948,9 @@
       label(tile, k);
       tile.classList.toggle('is-current', k === at);
       tile.querySelector('.kit-tile-foot span').textContent = String(k + 1).padStart(2, '0');
+      const fresh = !tile.isConnected;
       if (grid.children[k] !== tile) grid.insertBefore(tile, grid.children[k] || null);
+      if (k === held && fresh) tile.querySelector('.kit-stage').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' }); // into the place that was held for it
     });
     requestAnimationFrame(() => fitThumbs(grid));
   };
@@ -943,8 +972,9 @@
   body.append(strip);
   const buildStrip = () => {
     if (mode !== 'edit') return;
-    const keep = strip.scrollLeft, first = !strip.childElementCount;
+    const keep = strip.scrollLeft, first = !strip.childElementCount, place = strip.querySelector('.kit-next'), many = strip.querySelectorAll('.kit-tile').length;
     fill(strip, true);
+    if (place && slidesNow().length <= many) strip.insertBefore(place, strip.children[next - 1] || null); // something else changed: its slide is still being written
     if (first) return strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (strip.scrollLeft !== keep) strip.scrollLeft = keep; // setting it at all would stop a scroll on its way
   };
@@ -991,12 +1021,12 @@
     const from = cur();
     deckShow?.(n);
     const at = cur();
-    if (at !== from) { if (mode === 'edit') commit(); extra?.clear(); report(); wearAccent(); }
+    if (at !== from) { if (mode === 'edit' && !swapping) commit(); extra?.clear(); report(); wearAccent(); }
     if (extra?.active() === 'black') extra.leave(); // the next slide is there to be seen
     syncNote();
     extra?.send();
     document.querySelectorAll('.kit-strip .kit-tile, .kit-overview .kit-tile').forEach(t => t.classList.toggle('is-current', Number(t.dataset.i) === at));
-    strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    if (at !== from) strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); // the same slide again: the strip may be where the work is
   };
   strip.addEventListener('wheel', e => {
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { strip.scrollLeft += e.deltaY; e.preventDefault(); }
@@ -1330,6 +1360,7 @@
     if (!at.isConnected) select([]);
     last = snapshot();
     past.length = future.length = 0; // a step back would take their change out too
+    steps();
     known = tag;
     dateDraft(); // first: a page that loads now must not take the draft for one of an unknown version
     try { localStorage.setItem(KEY, last); } catch {}

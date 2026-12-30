@@ -27,7 +27,10 @@ const doing = (name, value) => {
     const url = find(value, /^url$/i, 'string') || /https?:\/\/[^\s"'<>)]+/.exec(value?.prompt)?.[0];
     return step(URL.canParse(url) ? `Reading ${new URL(url).hostname.replace(/^www\./, '')}` : 'Searching the web', 'other');
   }
-  if (/edit|write|replace|create|file_change/i.test(name)) { const text = find(value, /^(old_?string|target_?content)$/i, 'string'); return step(`Changing ${file?.slice(6) || 'files'}`, 'change', text && { text }); }
+  if (/edit|write|replace|create|file_change/i.test(name)) {
+    const text = find(value, /^(old_?string|target_?content)$/i, 'string'), count = (find(value, /^(new_?string|replacement_?content|content|code_?content)$/i, 'string')?.match(/<section\b/g) || []).length;
+    return step(`Changing ${file?.slice(6) || 'files'}`, 'change', { ...(text && { text }), ...(count && { count }) });
+  }
   if (/read|view/i.test(name)) { const line = find(value, /^(offset|start_?line)$/i, 'number'); return step(`Reading ${file?.slice(6) || 'the guide'}`, 'read', line && { line }); }
   return step(/command|bash/i.test(name) ? 'Running a command' : 'Looking through the mirages', 'other');
 };
@@ -45,6 +48,7 @@ const early = name => {
     if (edit) { const text = value('old_string'); if (text) { old = text; edit = false; at = json.indexOf('"', json.indexOf('"old_string"') + 12) + JSON.stringify(text).length; } else if (before === file + count) return []; }
     else for (let k; (k = json.indexOf('<section', at)) >= 0; at = k + 8) count++;
     if (before === file + count && !(old && !told)) return [];
+    if (old && !count && /<\/section>\s*$/.test(old) && !/<section\b/.test(old)) return []; // most likely a new slide comes after this one: wait for its first words
     if (old) { input.old_string = old; told = true; }
     const step = doing(name, input);
     if (count) step.on.count = count;

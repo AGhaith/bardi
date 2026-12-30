@@ -4,7 +4,7 @@ import { copy, image, settled } from './picture.js';
 
 const VERT = 'attribute vec2 a; varying vec2 v; void main() { v = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }';
 const FRAG = `precision highp float;
-varying vec2 v; uniform sampler2D slide; uniform float t, level, stir, has, light; uniform vec3 ground;
+varying vec2 v; uniform sampler2D slide, was; uniform float t, level, stir, has, light, fade; uniform vec3 ground;
 // how far the swell pushes the picture. Every wave is long for its height, so letters sway and never tear
 vec2 swell(vec2 q) {
   vec2 b = vec2(0.);
@@ -24,6 +24,7 @@ float net(vec2 p) { // light that the surface gathers into a net
   }
   return c;
 }
+vec3 through(sampler2D s, vec2 o, vec2 split, float soft) { return vec3(texture2D(s, o + split, soft).r, texture2D(s, o, soft).g, texture2D(s, o - split, soft).b); }
 void main() {
   vec2 q = v * vec2(1.778, 1.);
   float tall = .009 + .024 * stir, line = level * 1.1 - .05 + tall * (sin(q.x * 3.6 + t * 1.5) + .5 * sin(q.x * 8.3 - t * 2.1) + .2 * sin(q.x * 17. + t * 3.1));
@@ -34,12 +35,14 @@ void main() {
   vec2 p = clamp(v + bend, .001, .999);
   float soft = d * (1. + .8 * sin(dot(q, vec2(1.7, 2.6)) - t * .6)); // the blur wanders, so some of the slide is always clear
   vec2 r = vec2(.5625, 1.) * soft * .0042, split = bend * .06;
-  vec3 c = vec3(0.);
+  vec3 c = vec3(0.), old = vec3(0.);
   for (int k = 0; k < 9; k++) {
     float a = float(k) * 2.4, far = sqrt((float(k) + .5) / 9.);
     vec2 o = p + vec2(cos(a), sin(a)) * r * far;
-    c += vec3(texture2D(slide, o + split, soft * .9).r, texture2D(slide, o, soft * .9).g, texture2D(slide, o - split, soft * .9).b);
+    c += through(slide, o, split, soft * .9);
+    if (fade < 1.) old += through(was, o, split, soft * .9);
   }
+  c = mix(old, c, fade); // what changed comes in while everything moves
   c = mix(ground, c / 9., has);
   float web = clamp(LIGHT, 0., 1.);
   // clear water: it only makes the slide's own colours lighter or darker
@@ -66,15 +69,20 @@ const start = (stage, slide, full) => {
   gl.enableVertexAttribArray(0);
   gl.bindAttribLocation(program, 0, 'a');
   gl.vertexAttribPointer(gl.getAttribLocation(program, 'a'), 2, gl.FLOAT, false, 0, 0);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  for (const [k, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, value);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-  const at = name => gl.getUniformLocation(program, name), u = { t: at('t'), level: at('level'), stir: at('stir'), has: at('has'), light: at('light'), ground: at('ground') };
+  const sheets = [0, 1].map(() => { // the slide, and the slide as it was
+    const sheet = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, sheet);
+    for (const [k, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, value);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    return sheet;
+  });
+  const at = name => gl.getUniformLocation(program, name), u = { t: at('t'), level: at('level'), stir: at('stir'), has: at('has'), light: at('light'), ground: at('ground'), fade: at('fade') };
+  gl.uniform1i(at('was'), 1);
   const probe = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); // reads any way to write a colour
   probe.fillStyle = getComputedStyle(document.body).backgroundColor;
   probe.fillRect(0, 0, 1, 1);
-  const p = { canvas, gl, slide, level: full ? 1 : 0, speed: 0, want: 0, has: 0, seen: false, frame: 0, ground: [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255) };
+  const p = { canvas, gl, slide, level: full ? 1 : 0, speed: 0, want: 0, has: 0, fade: 1, sheets, turn: 0, seen: false, frame: 0, ground: [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255) };
   let last = 0, place = '', moved = 0, sized = false;
   const born = performance.now();
   const draw = now => {
@@ -88,13 +96,15 @@ const start = (stage, slide, full) => {
     const w = Math.round(Math.min(1440, width * devicePixelRatio));
     if (canvas.width !== w && (!sized || now - moved > 150)) { sized = true; canvas.width = w; canvas.height = Math.round(w * 9 / 16); gl.viewport(0, 0, canvas.width, canvas.height); }
     p.has += ((p.seen ? 1 : 0) - p.has) * (1 - Math.exp(-step * 7));
+    p.fade = Math.min(1, p.fade + step / .7);
+    p.sheets.forEach((sheet, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, sheet); });
     if (p.seen) { // it rises and falls like something heavy, and can turn round halfway
       const pull = p.want ? 7 : 4.5;
       p.speed += (pull * ((p.want ? 1 : -.04) - p.level) - 2 * Math.sqrt(pull) * p.speed) * step;
       p.level += p.speed * step;
     }
     if (!p.want && p.level < .002 && p.seen) return stop();
-    gl.uniform1f(u.t, (now - born) / 1000); gl.uniform1f(u.level, p.level); gl.uniform1f(u.stir, Math.min(1, Math.abs(p.speed) * 1.1)); gl.uniform1f(u.has, p.has); gl.uniform1f(u.light, document.documentElement.dataset.theme === 'light' ? 1 : 0); gl.uniform3fv(u.ground, p.ground);
+    gl.uniform1f(u.t, (now - born) / 1000); gl.uniform1f(u.level, p.level); gl.uniform1f(u.stir, Math.min(1, Math.abs(p.speed) * 1.1)); gl.uniform1f(u.has, p.has); gl.uniform1f(u.fade, p.fade * p.fade * (3 - 2 * p.fade)); gl.uniform1f(u.light, document.documentElement.dataset.theme === 'light' ? 1 : 0); gl.uniform3fv(u.ground, p.ground);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   p.frame = requestAnimationFrame(draw);
@@ -116,13 +126,17 @@ export const sight = async () => {
   return (await settled(sheet, g => { g.fillStyle = ground; g.fillRect(0, 0, 1280, 720); g.drawImage(img, 0, 0, 1280, 720); }, 'image/jpeg')).arrayBuffer();
 };
 const look = async p => {
-  const img = await plain(), flat = Object.assign(document.createElement('canvas'), { width: 2048, height: 1024 }), g = flat.getContext('2d'); // sizes the graphics card can blur by itself
-  for (let k = 0; k < 4 && p === pool; k++) { // WebKit draws it before its fonts and pictures are there
+  const turn = ++p.turn, again = p.seen, img = await plain(), flat = Object.assign(document.createElement('canvas'), { width: 2048, height: 1024 }), g = flat.getContext('2d'); // sizes the graphics card can blur by itself
+  for (let k = 0; k < 4 && p === pool && turn === p.turn; k++) { // WebKit draws it before its fonts and pictures are there
     await new Promise(r => setTimeout(r, k ? 150 : 40));
     g.fillStyle = `rgb(${p.ground.map(v => v * 255)})`;
     g.fillRect(0, 0, 2048, 1024);
     g.drawImage(img, 0, 0, 2048, 1024);
-    if (p !== pool) return;
+    if (p !== pool || turn !== p.turn) return;
+    if (again && !k) continue;
+    if (again && k === 1) { p.sheets.reverse(); p.fade = 0; }
+    p.gl.activeTexture(p.gl.TEXTURE0);
+    p.gl.bindTexture(p.gl.TEXTURE_2D, p.sheets[0]);
     p.gl.texImage2D(p.gl.TEXTURE_2D, 0, p.gl.RGBA, p.gl.RGBA, p.gl.UNSIGNED_BYTE, flat);
     p.gl.generateMipmap(p.gl.TEXTURE_2D);
     if (k) p.seen = true;

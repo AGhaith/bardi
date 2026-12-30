@@ -11,7 +11,7 @@ assert.deepEqual(touched(old, old.replace('<style>\n', '<style>\n:root { --bg: r
 assert.deepEqual(touched(old, old.replace('<html>', '<html><meta name="deck-version" content="2">')), []);
 for (const yes of ['OK', 'ok.', '**OK**', '', ' Okay! ']) assert.ok(fine(yes), yes);
 for (const no of ['OK, I moved the title.', 'I moved the title.']) assert.ok(!fine(no), no);
-assert.equal(looking([2]), 'Checking how slide 2 looks');
-assert.equal(looking([2, 3, 5]), 'Checking how slides 2, 3 and 5 look');
+assert.equal(looking([2]), 'Checking slide 2');
+assert.equal(looking([2, 3, 5]), 'Checking slides 2, 3 and 5');
 assert.match(show([{ file: 'decks/a "b.html', slide: 2, path: 'x/1-slide-2.jpg' }]), /slide 2 of "decks\/a \\"b\.html": \.attached\/x\/1-slide-2\.jpg/);
 console.log('look ok');
