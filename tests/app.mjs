@@ -1,0 +1,186 @@
+// The app's chat and menu, in a browser with a pretend native side and a pretend assistant, on a copy of the decks. Needs Playwright, like editor.mjs.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), copy = mkdtempSync(join(tmpdir(), 'bardi-app-')), APP = 'http://localhost:8799';
+for (const name of ['engine', 'decks', 'index.html', 'serve.py']) cpSync(join(root, name), join(copy, name), { recursive: true });
+mkdirSync(join(copy, 'deleted'));
+// the decks trust the app's own address; here the app has another one
+for (const name of ['theme.js', 'kit.js', 'look.js', 'look.html']) {
+  const path = join(copy, 'engine', name);
+  writeFileSync(path, readFileSync(path, 'utf8').replaceAll("'tauri://localhost',", `'${APP}', 'tauri://localhost',`));
+}
+const server = spawn('python3', ['-c', `
+import http.server, serve
+serve.Handler.log_message = lambda *a: None
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), serve.Handler)
+server.handle_error = lambda *a: None  # a page that leaves breaks off its downloads
+serve.HOSTS.add(f'127.0.0.1:{server.server_port}')
+print(server.server_port, flush=True)
+server.serve_forever()`], { cwd: copy, stdio: ['ignore', 'pipe', 'inherit'] });
+const port = await new Promise((resolve, reject) => {
+  server.stdout.once('data', d => resolve(Number(d)));
+  server.once('exit', () => reject(new Error('serve.py did not start')));
+});
+process.once('exit', () => server.kill());
+const HOME = `http://127.0.0.1:${port}/`, versions = [];
+const files = () => ['decks', 'decks/img'].flatMap(d => readdirSync(join(copy, d)).map(n => `${d}/${n}`)).filter(f => statSync(join(copy, f)).isFile());
+const native = {
+  server_url: () => HOME,
+  agent_status: () => 'ready',
+  'plugin:app|version': () => '0.0.0',
+  list_files: () => files().map(path => ({ path, stamp: String(statSync(join(copy, path)).mtimeMs), size: statSync(join(copy, path)).size })),
+  taken_names: files,
+  read_file: ({ path }) => [...readFileSync(join(copy, path))],
+  write_file: (bytes, path) => writeFileSync(join(copy, decodeURIComponent(path)), Buffer.from(bytes)),
+  delete_deck: ({ path }) => renameSync(join(copy, path), join(copy, 'deleted', basename(path))),
+  opened_file: () => [],
+  keep_version: () => String(versions.push(new Map(files().map(f => [f, readFileSync(join(copy, f))]))) - 1),
+  restore_version: ({ version, files }) => {
+    const now = native.keep_version();
+    for (const f of files) if (versions[version].has(f)) writeFileSync(join(copy, f), versions[version].get(f));
+    return now;
+  },
+};
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+const list = () => new Function('window', `${readFileSync(join(copy, 'decks/list.js'), 'utf8')};return window.DECKS`)({});
+const deck = name => list().find(d => d.file === `decks/${name}.html`);
+const text = name => readFileSync(join(copy, `decks/${name}.html`), 'utf8');
+const until = async (what, test) => {
+  for (const end = Date.now() + 40000; Date.now() < end; await new Promise(done => setTimeout(done, 100))) if (await test()) return;
+  assert.fail(`never happened: ${what}`);
+};
+
+// the app's page is not on a real address, and Chromium would keep such a page from loading one on this computer
+const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks'] }), errors = [];
+/** The app from the start, with a fresh copy of the decks. */
+async function open() {
+  cpSync(join(root, 'decks'), join(copy, 'decks'), { recursive: true });
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })).newPage();
+  page.setDefaultTimeout(40000);
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route(`${APP}/**`, route => {
+    const path = new URL(route.request().url()).pathname.slice(1) || 'index.html', file = join(root, path.startsWith('fonts/') ? 'engine' : 'app/ui', path);
+    return existsSync(file) ? route.fulfill({ body: readFileSync(file), contentType: TYPES[extname(file)] || 'application/octet-stream' }) : route.fulfill({ status: 404 });
+  });
+  await page.exposeFunction('native', (name, args, path) => native[name]?.(args, path) ?? null);
+  await page.addInitScript(() => {
+    if (window !== top) return;
+    localStorage.setItem('welcomed', '1');
+    localStorage.setItem('chat', JSON.stringify({ agent: 'claude', model: {} }));
+    window.prompts = [];
+    // it changes the first slide of the "dot" deck at once and answers when the test calls `finish`
+    const chat = async ({ prompt, events }) => {
+      // no session id: then the app does not take pictures of the slides for it, which is slow without a graphics card
+      const line = e => events.onmessage(JSON.stringify(e)), path = 'decks/dot.html';
+      const say = words => { line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: words } } }); line({ type: 'result', subtype: 'success', result: words }); return []; };
+      line({ type: 'system', subtype: 'init' });
+      prompts.push(prompt);
+      if (!prompt.endsWith('Change the line')) return say('Done.');
+      line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'Edit', input: { file_path: path, old_string: 'Give it something to do', new_string: 'By the chat' } }] } });
+      const html = new TextDecoder().decode(await invoke('read_file', { path }));
+      await invoke('write_file', new TextEncoder().encode(html.replace('Give it something to do', 'By the chat')), { headers: { path } });
+      line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't' }] } });
+      const stopped = await new Promise(done => { window.finish = () => done(false); window.halt = () => done(true); });
+      return stopped ? [] : say('Done.');
+    };
+    const invoke = async (name, args, options) => {
+      if (name === 'chat') return chat(args);
+      if (name === 'chat_stop') return window.halt?.();
+      const given = await native(name, name === 'write_file' ? [...new Uint8Array(args.buffer || args)] : ['attach_file', 'place_attached', 'keep_attached'].includes(name) ? null : args, options?.headers?.path);
+      return ['read_file', 'opened_file'].includes(name) ? new Uint8Array(given).buffer : given;
+    };
+    window.__TAURI__ = { event: { listen() {} }, core: { Channel: class {}, invoke } };
+  });
+  await page.goto(APP);
+  const menu = page.frameLocator('#deck'), words = page.locator('#text');
+  const go = async path => {
+    await page.evaluate(url => { document.getElementById('deck').src = url; }, HOME + path);
+    await (path === 'index.html' ? menu.locator('.grid li').first() : menu.locator('.kit-strip .kit-tile').first()).waitFor();
+    await page.waitForTimeout(500); // the page before it leaves
+  };
+  const send = async message => { await words.fill(message); await words.press('Enter'); };
+  const remove = async title => {
+    const card = menu.locator('.grid li:visible', { hasText: title });
+    await card.hover();
+    await card.locator('.more').click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.getByRole('button', { name: 'Delete mirage' }).click();
+  };
+  await menu.locator('.grid li').first().waitFor();
+  await go('decks/dot.html#1');
+  if (await words.evaluate(el => !!el.closest('[inert]'))) await page.locator('#chat-tab').click();
+  return { page, menu, words, go, send, remove, undo: page.locator('.undo button'), changed: () => text('dot').includes('By the chat') };
+}
+
+try {
+  { // what the person did in the menu during an answer stays when that answer is undone
+    const { page, menu, go, send, undo, changed } = await open();
+    await send('Change the line');
+    await until('the chat changes the slide', changed);
+    await go('index.html');
+    await menu.locator('#gather').click();
+    await page.locator('.asking input:not([type=checkbox])').fill('Made meanwhile');
+    for (const title of ['How a lock', 'Building blocks']) await page.locator('.picks label', { hasText: title }).click();
+    await page.getByRole('button', { name: 'Make the dune' }).click();
+    await until('the dune is there', () => deck('lock').dune === 'Made meanwhile');
+    await page.evaluate(() => finish());
+    await undo.click();
+    await until('the change is undone', () => !changed());
+    assert.deepEqual([deck('lock').dune, deck('blocks').dune], ['Made meanwhile', 'Made meanwhile'], 'undoing an answer leaves the dune alone');
+    await undo.filter({ hasText: 'Bring them back' }).click();
+    await until('the change is back', changed);
+    assert.equal(deck('lock').dune, 'Made meanwhile');
+
+    // a later change of the same deck is not undone without a question
+    const again = undo.filter({ hasText: 'Undo changes' });
+    await again.waitFor(); // the app is done with the files
+    writeFileSync(join(copy, 'decks/dot.html'), text('dot').replace('By the chat', 'By the chat, then by me'));
+    await again.click();
+    await undo.filter({ hasText: 'Keep them' }).click();
+    assert.ok(text('dot').includes('then by me'), 'a later change stays');
+    await page.context().close();
+  }
+  { // a deck that the chat is changing can be deleted, and does not come back
+    const { page, go, send, remove, changed } = await open();
+    await send('Change the line');
+    await until('the chat changes the slide', changed);
+    await go('index.html');
+    await remove('only a dot');
+    await until('the deck is gone', () => !deck('dot') && !existsSync(join(copy, 'decks/dot.html')));
+    await page.getByText('Stopped.').waitFor();
+    assert.equal(deck('dot'), undefined, 'the end of the answer does not list it again');
+    await page.context().close();
+  }
+  { // a half-typed message belongs to its deck, and one that waits is held when its deck is deleted
+    const { page, words, go, send, remove, changed } = await open();
+    await send('Change the line');
+    await until('the chat changes the slide', changed);
+    await words.fill('Half a thought');
+    await go('decks/lock.html#1');
+    await until('the other deck has an empty box', async () => await words.inputValue() === '');
+    await send('Make the lock red');
+    await page.locator('#queue', { hasText: 'Make the lock red' }).waitFor();
+    await go('decks/dot.html#1');
+    await until('the words are back', async () => await words.inputValue() === 'Half a thought');
+    await go('index.html');
+    await remove('How a lock');
+    await until('the deck is gone', () => !deck('lock'));
+    await page.evaluate(() => finish());
+    await page.locator('.undo').first().waitFor({ state: 'attached' });
+    await page.waitForTimeout(1500); // time in which it would go out
+    assert.equal(await page.evaluate(() => prompts.length), 1, 'nothing is sent about a deleted deck');
+    await page.context().close();
+  }
+  assert.deepEqual(errors, []);
+  console.log('app ok');
+} finally {
+  await browser.close();
+  server.kill();
+  rmSync(copy, { recursive: true, force: true });
+}
