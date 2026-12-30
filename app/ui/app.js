@@ -682,7 +682,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   play(turn.stopped ? 'stop' : turn.failed ? 'fail' : 'done');
   const stay = here() && pinned();
   finish(el, turn);
-  if (turn.failed && !turn.files.length) el.append(make('button', { className: 'again', textContent: 'Try again', onclick: () => { if (busy) return; own.turns.splice(-2); draw(); text.value = message; adding = given.map(g => ({ given: g })); drawAdding(); submit(message); } })); // the message waits in its box if the agent is not ready
+  if (turn.failed) el.append(make('button', { className: 'again', textContent: 'Try again', onclick: () => { if (busy) return; const k = own.turns.indexOf(turn); if (k > 0 && !turn.files.length) own.turns.splice(k - 1, 2); /* what it did change stays, with its undo */ draw(); text.value = message; adding = given.map(g => ({ given: g })); drawAdding(); submit(message); } })); // the message waits in its box if the agent is not ready
   if (stay) log.scrollTop = log.scrollHeight;
   own.turns.push(turn);
   if (session) own.sessions[agent] = { id: session, seen: own.turns.length };

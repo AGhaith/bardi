@@ -110,6 +110,7 @@ export const plain = (agent, why) => {
   if (/ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|unable to connect|connection (error|refused|reset)|error sending request|stream disconnected|network (error|is unreachable)|dns error/i.test(why)) return `${name} cannot be reached. Check your internet connection, then try again.`;
   if (/not logged in|authenticat|unauthori[sz]ed|invalid api key|please run \/login|\b401\b/i.test(why)) return `${app} could not sign you in. Check your internet connection, or sign in again.`;
   if (/overloaded|internal server error|\b(502|503|529)\b/i.test(why)) return `${name} is overloaded right now. Wait a minute, then try again.`;
+  if (/^(It is not installed|[^:]+ \(os error (2|3|5|13|193)\))$/.test(why)) return `${app} could not be started. Install it again, then try again.`; // what the system says when a program is missing or may not run
   return why;
 };
 
