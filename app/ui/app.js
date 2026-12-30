@@ -74,7 +74,10 @@ addEventListener('message', e => {
 });
 let lost = false; // the chats could not be read: then their files must stay
 let kept = await readChats().catch(() => { lost = true; return []; }); // before the deck loads: from then on nothing below may wait
+for (const own of kept) if (own.cut) { own.turns.push(own.cut); delete own.cut; keepChat(own).catch(() => {}); } // the app closed during an answer
+const LIST = 'decks/list.js', source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path }))), readList = () => source(LIST);
 await listAll(invoke).catch(() => {}); // the menu itself says when the list cannot be read
+let names = await readList().catch(() => ''); // decks/list.js as it was last read
 // goes to another page
 const visit = url => { coming?.remove(); coming = null; deck.src = url; };
 // shows the new version of the page on screen: it loads behind this one, which leaves when the new one is drawn
@@ -208,7 +211,6 @@ const write = (el, raw) => blocks(raw).forEach((block, k) => {
   fresh.source = now;
   if (old) old.replaceWith(fresh); else el.append(fresh);
 });
-let names = ''; // decks/list.js as it was last read
 const called = path => titleIn(names, path) || path.slice(6, -5); // nobody has to know the files
 const fileRow = file => make('button', { className: 'file', title: `Open “${called(file)}”`, onclick: () => openDeck(file, true) }, make('span', { textContent: called(file), dir: 'auto' }), make('em', { textContent: 'Open' }));
 const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5v-13h6l2 2.5h9v10.5z"/></svg>', FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5v12H7zM14 3.5v5h5"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
@@ -229,7 +231,6 @@ const answer = turn => {
   write(body, questions(turn.text).text);
   return make('div', { className: 'answer' }, make('div', { className: 'by', textContent: 'Bardi', title: `With ${AGENTS[turn.who]?.name || turn.who}` }), body);
 };
-const LIST = 'decks/list.js', source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path }))), readList = () => source(LIST);
 const undoRow = turn => {
   const row = make('div', { className: 'undo' });
   // a whole version goes back, so what was changed after this answer goes with it: that takes a second click
@@ -387,7 +388,6 @@ const redraw = own => {
   if (own === chat) { const from = log.scrollTop, end = pinned(); draw(); if (!end) log.scrollTop = from; } else mark();
   if (!$('chats').hidden && !$('chats').contains(document.activeElement)) chats.draw();
 };
-readList().then(list => { names ||= list; }, () => {});
 const chats = startList({ make, root: $('chats'), chats: () => kept, current: () => chat, answering: () => busy, deckName: path => path && called(path), open: own => openChat(own),
   rename: (own, title) => { own.title = title; remember(own); mark(); },
   remove: own => {
@@ -582,6 +582,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   const missed = own.turns.slice(thread?.seen || 0); // said to another agent
   const turn = { who: agent, text: '', files: [] };
   own.turns.push({ who: 'you', text: message, ...(given.length && { given }) });
+  own.cut = { who: agent, text: '', files: [], stopped: true };
   remember();
   mark();
   play('send');
@@ -605,11 +606,25 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
   const paint = () => { queued = false; const stay = here() && pinned(); write(body, questions(turn.text = [...answered.values()].join('\n\n')).text); if (stay) log.scrollTop = log.scrollHeight; };
   // an agent names a deck when it reads one too, so only a changed file counts
+  // what undoing the answer needs
+  const undoable = async turn => {
+    turn.version = version;
+    turn.stamps = Object.fromEntries(turn.files.map(f => [f, before.get(f)]));
+    if (turn.files.some(f => byHand.has(f))) turn.mixed = true;
+    turn.listed = before.get(LIST) !== first.get(LIST); // a new deck also changed the menu
+    if (turn.listed) {
+      const list = names = await readList().catch(() => listed);
+      turn.list = moved ? null : before.get(LIST); // null: never the whole menu
+      turn.menu = Object.fromEntries(turn.files.filter(f => entryOf(list, f) !== entryOf(listed, f)).map(f => [f, entryOf(listed, f)]));
+    }
+  };
   const compare = () => checking = checking.then(async () => {
+    let more = false;
     const now = await stamps();
     for (const file of named) if (now.has(file) && now.get(file) !== before.get(file)) {
       if (!turn.files.includes(file)) turn.files.push(file);
       own.deck ||= file;
+      more = true;
       play('change', edits++);
       const files = own.turns.flatMap(t => t.given || []).filter(g => !g.away);
       if (files.length) for (const [from, to] of used(files, await source(file))) await invoke('place_attached', { from, to }).catch(() => {});
@@ -618,6 +633,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
       else if (file !== LIST && !first.has(file) && here() && (idle() || !sea?.free && at.path === '/' + open)) openDeck(file, true); // and so does a new deck, unless the person went somewhere else
     }
     before = now;
+    if (more && own.cut) { own.cut.files = [...turn.files]; await undoable(own.cut); remember(own); }
   }).catch(() => {});
   const hear = line => {
     for (const e of read(line)) {
@@ -692,15 +708,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   await compare();
   if (turn.files.length) {
     if (!turn.files.includes(own.deck)) own.deck = turn.files[0]; // it made another deck
-    turn.version = version;
-    turn.stamps = Object.fromEntries(turn.files.map(f => [f, before.get(f)]));
-    if (turn.files.some(f => byHand.has(f))) turn.mixed = true;
-    turn.listed = before.get(LIST) !== first.get(LIST); // a new deck also changed the menu
-    if (turn.listed) {
-      const list = names = await readList().catch(() => listed);
-      turn.list = moved ? null : before.get(LIST); // null: never the whole menu
-      turn.menu = Object.fromEntries(turn.files.filter(f => entryOf(list, f) !== entryOf(listed, f)).map(f => [f, entryOf(listed, f)]));
-    }
+    await undoable(turn);
   }
   paint();
   wait.end();
@@ -718,6 +726,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   if (session) own.sessions[agent] = { id: session, seen: own.turns.length };
   own.at = Date.now();
   delete own.live;
+  delete own.cut;
   busy = null;
   own.unread = !here();
   remember(own);
