@@ -230,7 +230,17 @@ const answer = turn => {
 const LIST = 'decks/list.js', readList = async () => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path: LIST })));
 const undoRow = turn => {
   const row = make('div', { className: 'undo' });
+  // a whole version goes back, so what was changed after this answer goes with it: that takes a second click
+  const since = async () => { const now = await stamps(); return Object.entries(turn.stamps || {}).some(([f, stamp]) => now.get(f) !== stamp); };
   const fill = () => row.replaceChildren(...(turn.undone ? [make('span', { textContent: 'Changes undone.' })] : []), make('button', { textContent: turn.undone ? 'Bring them back' : 'Undo changes', onclick: async e => {
+    if (busy) return;
+    e.target.disabled = true;
+    if (await since().catch(() => false)) {
+      row.replaceChildren(make('span', { textContent: 'Later changes are undone too.' }), make('button', { textContent: turn.undone ? 'Bring back anyway' : 'Undo all', onclick: go }), make('button', { textContent: 'Keep them', onclick: () => { fill(); row.querySelector('button').focus(); } }));
+      row.querySelector('button').focus();
+    } else go(e);
+  } }));
+  const go = async e => {
     if (busy) return;
     e.target.disabled = true;
     try {
@@ -242,13 +252,14 @@ const undoRow = turn => {
       await listAll(invoke);
       if (turn.menu) { turn.menu = Object.fromEntries(paths.map(path => [path, entryOf(list, path)])); if (whole) turn.list = (await stamps()).get(LIST); }
       turn.undone = !turn.undone;
+      if (turn.stamps) { const now = await stamps(); turn.stamps = Object.fromEntries(Object.keys(turn.stamps).map(f => [f, now.get(f)])); }
       play(turn.undone ? 'stop' : 'change', 3);
       remember();
       fill();
       if (turn.files.includes(at.path.slice(1)) && !(await stamps()).has(at.path.slice(1))) visit(home); // the open deck is gone
       else if (at.path === '/' || turn.files.includes(at.path.slice(1))) say('reload');
     } catch (why) { row.replaceChildren(make('span', { className: 'error', textContent: String(why) })); }
-  } }));
+  };
   fill();
   return row;
 };
@@ -665,6 +676,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   if (turn.files.length) {
     if (!turn.files.includes(own.deck)) own.deck = turn.files[0]; // it made another deck
     turn.version = version;
+    turn.stamps = Object.fromEntries(turn.files.map(f => [f, before.get(f)]));
     turn.listed = before.get(LIST) !== first.get(LIST); // a new deck also changed the menu
     if (turn.listed) {
       const list = names = await readList().catch(() => listed);
