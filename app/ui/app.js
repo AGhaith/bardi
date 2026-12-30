@@ -815,6 +815,16 @@ addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); ov
 
 // ---------- messages that wait for the answer before them ----------
 var line = []; // what `ask` takes, and `changing` while one is edited. `var`: as `sea`
+const keepLine = () => { try { localStorage.setItem('line', JSON.stringify(line.map(({ own: { id, title, deck }, message, given, aside, spot }) => ({ id, title, deck, message, given, aside, spot })))); } catch { /* full: they wait until the app closes */ } };
+// what still waited when the app closed. It goes out when the person says so, not by itself
+try {
+  for (const { id, title, deck, ...m } of JSON.parse(localStorage.getItem('line')) || []) {
+    let own = [chat, ...kept].find(c => c.id === id);
+    if (!own) kept.push(own = Object.assign(blank(), { id, title, deck })); // a chat is stored with its first answer
+    own.paused = true;
+    line.push({ ...m, own });
+  }
+} catch { /* unreadable: nothing waits */ }
 const next = () => {
   const m = !busy && line.find(m => !m.own.paused && !line.find(o => o.own === m.own).changing);
   if (!m) return;
@@ -828,6 +838,7 @@ const drop = m => {
   mark();
 };
 function drawQueue() {
+  keepLine();
   const mine = line.filter(m => m.own === chat), root = $('queue');
   root.hidden = !mine.length;
   if (!mine.length) return root.lastChild.replaceChildren();
