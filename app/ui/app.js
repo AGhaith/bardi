@@ -971,7 +971,9 @@ const online = [ // where a deck can still be after it is deleted here
   { stays: 'it stays in the mirage store', has: path => store.offered(path), end: path => store.withdraw(path) },
 ];
 // a chat that is still at work would write a deleted deck again
-const halt = async () => {
+const halt = async file => {
+  for (const m of line) if (m.spot.deck === file) m.own.paused = true; // what waits for this deck does not go out by itself
+  if (busy?.deck !== file) return;
   const own = busy;
   stopped = true;
   invoke('chat_stop');
