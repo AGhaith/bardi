@@ -12,7 +12,8 @@ const work = async (mode, act) => {
   return new Promise((done, stop) => { const deal = db.transaction('chats', mode), ask = act(deal.objectStore('chats')); deal.oncomplete = () => done(ask.result); deal.onerror = deal.onabort = () => stop(deal.error); });
 };
 export const readChats = () => work('readonly', all => all.getAll());
-export const keepChat = ({ id, title, deck, at, turns, sessions }) => work('readwrite', all => all.put({ id, title, deck, at, turns, sessions }));
+// `cut`: the answer at work, as it is if the app closes now
+export const keepChat = ({ id, title, deck, at, turns, sessions, cut }) => work('readwrite', all => all.put({ id, title, deck, at, turns, sessions, ...(cut && { cut }) }));
 export const dropChat = id => work('readwrite', all => all.delete(id));
 
 /** A chat is called after its first message. */

@@ -72,7 +72,7 @@ async function open() {
   await page.addInitScript(() => {
     if (window !== top) return;
     localStorage.setItem('welcomed', '1');
-    localStorage.setItem('chat', JSON.stringify({ agent: 'claude', model: {} }));
+    if (!localStorage.getItem('chat')) localStorage.setItem('chat', JSON.stringify({ agent: 'claude', model: {} }));
     window.prompts = [];
     // it changes the first slide of the "dot" deck at once and answers when the test calls `finish`
     const chat = async ({ prompt, events }) => {
@@ -232,6 +232,20 @@ try {
     await until('both are undone', () => !hidden() && !changed());
     await undo.filter({ hasText: 'Bring them back' }).click();
     await until('both are back', () => hidden() && changed());
+    await page.context().close();
+  }
+  { // an answer that was at work when the app closed is still there, and can be undone
+    const { page, words, send, undo, changed } = await open();
+    await send('Change the line');
+    await until('the chat changes the slide', changed);
+    await page.waitForTimeout(1500); // it is written down
+    await page.reload();
+    await page.locator('#log').getByText('Stopped.').waitFor({ state: 'attached' });
+    assert.match(await page.locator('#log .file').innerText(), /only a dot/, 'called by its title');
+    await page.locator('#deck').contentFrame().locator('.grid li, .kit-tile').first().waitFor();
+    if (await words.evaluate(el => !!el.closest('[inert]'))) await page.locator('#chat-tab').click();
+    await undo.click();
+    await until('the change is undone', () => !changed());
     await page.context().close();
   }
   assert.deepEqual(errors, []);
