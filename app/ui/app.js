@@ -970,7 +970,15 @@ const online = [ // where a deck can still be after it is deleted here
   { stays: 'its share link keeps working', has: path => share.linked(path), end: path => share.unshare(path) },
   { stays: 'it stays in the mirage store', has: path => store.offered(path), end: path => store.withdraw(path) },
 ];
-const manage = startManage({ make, invoke, play, openDeck, frame: () => deck, online, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => { suggest(words, words.length, words.length); begin(); } });
+// a chat that is still at work would write a deleted deck again
+const halt = async () => {
+  const own = busy;
+  stopped = true;
+  invoke('chat_stop');
+  for (let k = 0; busy === own && k < 80; k++) await new Promise(done => setTimeout(done, 100));
+  if (busy === own) throw new Error('The chat is still changing this mirage. Wait for it, then delete the mirage.');
+};
+const manage = startManage({ make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => { suggest(words, words.length, words.length); begin(); } });
 store = startStore({ account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, home: copyUnseen, signIn: () => { if (showing !== 'backup') show('backup'); },
   own: dune => { shop(false); visit(home + (dune ? `#dune=${encodeURIComponent(dune)}` : '')); deck.focus(); },
   reference: path => {
