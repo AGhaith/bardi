@@ -130,10 +130,19 @@ try {
     for (const title of ['How a lock', 'Building blocks']) await page.locator('.picks label', { hasText: title }).click();
     await page.getByRole('button', { name: 'Make the dune' }).click();
     await until('the dune is there', () => deck('lock').dune === 'Made meanwhile');
+    const card = menu.locator('.grid li:visible', { hasText: 'only a dot' });
+    await card.hover();
+    await card.locator('.more').click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    await page.locator('.asking input').fill('Tom & the dot');
+    await page.locator('.asking .main').click();
+    await until('the deck has its new name', () => deck('dot').title === 'Tom & the dot' && text('dot').includes('<title>Tom &amp; the dot</title>'));
     await page.evaluate(() => finish());
     await undo.click();
     await until('the change is undone', () => !changed());
     assert.deepEqual([deck('lock').dune, deck('blocks').dune], ['Made meanwhile', 'Made meanwhile'], 'undoing an answer leaves the dune alone');
+    await undo.filter({ hasText: 'Bring them back' }).waitFor(); // the app is done with the files
+    assert.deepEqual([deck('dot').title, text('dot').includes('<title>Tom &amp; the dot</title>')], ['Tom & the dot', true], 'and the new name, in the menu and in the deck');
     await undo.filter({ hasText: 'Bring them back' }).click();
     await until('the change is back', changed);
     assert.equal(deck('lock').dune, 'Made meanwhile');

@@ -49,6 +49,9 @@ export function retitle(list, path, title) {
   return list.slice(0, at.title[0]) + JSON.stringify(title) + list.slice(at.title[1]);
 }
 
+/** A deck's page with this title. */
+export const titled = (page, title) => page.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${title.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</title>`);
+
 /** Without the deck, and the text that was taken out, for `putBack`. */
 export function takeOut(list, path) {
   const at = find(list, path);

@@ -1,12 +1,12 @@
 // Make, rename, copy and delete decks. The menu page only asks for these windows (index.html); everything that changes a file
 // is clicked here, in the app's own page, so a deck's code can never do it.
 import { freeName } from './bundle.js';
-import { duneIn, find, listAll, putBack, putFirst, putIn, retitle, takeOut, titleIn } from './list.js';
+import { duneIn, find, listAll, putBack, putFirst, putIn, retitle, takeOut, titleIn, titled } from './list.js';
 import { starter, STARTER_SLIDES } from './starter.js';
 
 const LIST = 'decks/list.js', EMPTY = '// Every deck in this folder. The menu (../index.html) reads this list; add an entry per new deck.\nwindow.DECKS = [\n];\n', DECK = /^decks\/[^/\\]+\.html$/;
 
-export function startManage({ edited, make, invoke, play, openDeck, refresh, askChat, newPage, offerDune, frame, online, working, halt }) {
+export function startManage({ edited, renamed, make, invoke, play, openDeck, refresh, askChat, newPage, offerDune, frame, online, working, halt }) {
   const text = new TextDecoder(), bytes = s => new TextEncoder().encode(s);
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, body) => invoke('write_file', body, { headers: { path: encodeURIComponent(path) } });
@@ -63,8 +63,8 @@ export function startManage({ edited, make, invoke, play, openDeck, refresh, ask
   const rename = ({ file, title }) => ask({ title: 'Rename mirage', field: { label: 'Title', value: title }, yes: 'Rename', act: async name => {
     if (name === title) return;
     await list(now => retitle(now, file, name));
-    const page = text.decode(await read(file)), safe = name.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    await write(file, bytes(page.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${safe}</title>`)));
+    await write(file, bytes(titled(text.decode(await read(file)), name)));
+    renamed(file, name);
     refresh();
   } });
 
