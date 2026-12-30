@@ -20,9 +20,9 @@ async function unzip(bytes) {
 export const zip = (html, images) => pack('deck.html', new TextEncoder().encode(JSON.stringify({ bardi: 1, html, images })));
 export async function unzipDeck(bytes) {
   let file;
-  try { file = JSON.parse(text.decode(await unzip(bytes))); } catch { throw new Error('This file is damaged, or it is not a Bardi deck.'); }
+  try { file = JSON.parse(text.decode(await unzip(bytes))); } catch { throw new Error('This file is damaged, or it is not a Bardi mirage.'); }
   if (file?.bardi > 1) throw new Error('A newer Bardi made this file. Update the app, then open it again.');
-  if (file?.bardi !== 1 || typeof file.html !== 'string' || !file.images || typeof file.images !== 'object') throw new Error('This file is damaged, or it is not a Bardi deck.');
+  if (file?.bardi !== 1 || typeof file.html !== 'string' || !file.images || typeof file.images !== 'object') throw new Error('This file is damaged, or it is not a Bardi mirage.');
   return { html: file.html, images: file.images };
 }
 
@@ -59,8 +59,8 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
   }
 
   function draw() {
-    const back = make('button', { className: 'back', textContent: '← Your decks', onclick: () => openDeck('') });
-    if (!deck) return root.replaceChildren(back, make('h1', { textContent: failed ? 'This file did not open' : 'Opening the deck' }), ...(failed ? [problem(failed)] : []));
+    const back = make('button', { className: 'back', textContent: '← Your mirages', onclick: () => openDeck('') });
+    if (!deck) return root.replaceChildren(back, make('h1', { textContent: failed ? 'This file did not open' : 'Opening the mirage' }), ...(failed ? [problem(failed)] : []));
     if (!root.querySelector('.stage')) {
       const frame = make('iframe', { src: `${home}opened/deck?${++visit}`, title: deck.title });
       frame.setAttribute('sandbox', 'allow-scripts');
@@ -70,9 +70,9 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
     const n = deck.code.length;
     root.lastChild.replaceChildren(
       make('div', {}, make('h2', { textContent: deck.title }), p(`From a file · ${deck.slides} slide${deck.slides === 1 ? '' : 's'}`),
-        ...(n ? [p('This deck contains code. It is locked in while you watch it here. Once you add it, that code can read and change your other decks, so only add it if you trust the person who sent it.', 'about'),
+        ...(n ? [p('This mirage contains code. It is locked in while you watch it here. Once you add it, that code can read and change your other mirages, so only add it if you trust the person who sent it.', 'about'),
           make('details', {}, make('summary', { textContent: `Show the code (${n} piece${n === 1 ? '' : 's'})` }), make('div', { className: 'code-list' }, ...deck.code.map(s => make('pre', { textContent: s, tabIndex: 0 }))))] : [])),
-      make('div', { className: 'get' }, busy ? p('Adding it to your decks', 'wait') : make('button', { className: 'main', textContent: 'Add to my decks', onclick: add }), p('You get your own copy to present and change. The file stays as it is.'), ...(failed ? [problem(failed)] : [])));
+      make('div', { className: 'get' }, busy ? p('Adding it to your mirages', 'wait') : make('button', { className: 'main', textContent: 'Add to my mirages', onclick: add }), p('You get your own copy to present and change. The file stays as it is.'), ...(failed ? [problem(failed)] : [])));
   }
 
   async function look() {
@@ -88,7 +88,7 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
       const file = await unzipDeck(bytes), doc = new DOMParser().parseFromString(file.html, 'text/html'), slides = doc.querySelectorAll('.stage > .slide').length;
       if (!slides) throw new Error('This file has no slides in it.');
       await invoke('preview_deck', preview(file));
-      deck = { ...file, slides, title: doc.title.trim().slice(0, 80) || 'Untitled deck', code: scripts(file.html) };
+      deck = { ...file, slides, title: doc.title.trim().slice(0, 80) || 'Untitled mirage', code: scripts(file.html) };
     } catch (why) { deck = null; failed = plain(why); show(); }
     draw();
   }
@@ -103,7 +103,7 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
       render('', '', true);
       try {
         const { source, title } = await copy(path), images = {}, here = new Map((await invoke('list_files')).map(f => [f.path, f.size])), parts = pictures(source).filter(f => here.has(f));
-        const tooLarge = new Error('This deck is larger than 100 MB, which is more than Bardi opens. Use shorter videos or smaller pictures, then try again.');
+        const tooLarge = new Error('This mirage is larger than 100 MB, which is more than Bardi opens. Use shorter videos or smaller pictures, then try again.');
         if (parts.reduce((sum, f) => sum + here.get(f), 0) > ROOM) throw tooLarge; // before any of it is read
         for (const part of parts) images[part] = toText(await read(part));
         const file = await zip(source, images);
@@ -119,5 +119,5 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
 
   listen('opened', look);
   look(); // the file that started the app
-  return { fileBox, get open() { return !root.hidden; }, get title() { return deck?.title || 'Deck file'; }, close() { root.hidden = true; root.replaceChildren(); deck = null; } };
+  return { fileBox, get open() { return !root.hidden; }, get title() { return deck?.title || 'Mirage file'; }, close() { root.hidden = true; root.replaceChildren(); deck = null; } };
 }

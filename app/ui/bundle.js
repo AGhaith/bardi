@@ -30,7 +30,7 @@ export const toBytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0))
 
 /** What to write for a downloaded deck. `has(path)` gives the bytes of a file here. Pictures already here are used again; other pictures of the same name keep theirs. */
 export async function arrange({ html, images }, title, taken, has) {
-  if (typeof html !== 'string' || !images || typeof images !== 'object') throw new Error('This deck is damaged.');
+  if (typeof html !== 'string' || !images || typeof images !== 'object') throw new Error('This mirage is damaged.');
   const files = [], names = new Set(taken), moved = new Map();
   for (const path of pictures(html)) {
     if (typeof images[path] !== 'string' || !/^decks\/img\/[^/\\]+$/.test(path)) continue;

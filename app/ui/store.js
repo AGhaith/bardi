@@ -99,7 +99,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     draw();
   };
   const fetchSource = async (path, init) => JSON.parse(text.decode(await unpack('deck.html', new Uint8Array(await (await path(init)).arrayBuffer()))));
-  const add = (deck, after) => act('Adding it to your decks', async () => {
+  const add = (deck, after) => act('Adding it to your mirages', async () => {
     const source = await fetchSource(() => account.open(`/store/source?id=${encodeURIComponent(deck.id)}`));
     const { path, files } = await arrange(source, deck.title, new Set(await invoke('taken_names')), read);
     for (const file of files) await write(file.path, file.bytes);
@@ -137,12 +137,12 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
   const page = deck => {
     const stage = make('div', { className: 'stage' }, frame(`${deck.view}/deck`, deck.title)), waits = mine?.waiting.some(d => d.object === deck.object), own = mine?.own.find(d => d.id === deck.id);
     stage.firstChild.onload = e => e.target.focus({ preventScroll: true });
-    return [button('← All decks', back, 'back'), stage,
+    return [button('← All mirages', back, 'back'), stage,
       make('div', { className: 'facts' },
         make('div', {}, make('h2', { textContent: deck.title, dir: 'auto' }), p(`By ${by(deck)} · ${count(deck.slides, 'slide')}${deck.downloads ? ` · ${count(deck.downloads, 'download')}` : ''}`), ...(deck.about ? [make('p', { textContent: deck.about, className: 'about', dir: 'auto' })] : [])),
-        make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : waits ? [] : [button('Add to my decks', add(deck, opened), 'main'), button('Use as a reference', add(deck, reference), 'again'), p('Free to use and change. You do not have to credit anyone.')]),
+        make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : waits ? [] : [button('Add to my mirages', add(deck, opened), 'main'), button('Use as a reference', add(deck, reference), 'again'), p('Free to use and change. You do not have to credit anyone.')]),
           ...(failed ? [problem(failed)] : []),
-          ...(waits || busy ? [] : own ? [leaving(own.path)] : [make('button', { className: 'link', textContent: 'Report this deck', onclick: () => invoke('open_page', { url: `https://github.com/AGhaith/bardi/issues/new?title=${encodeURIComponent(`Report a store deck: ${deck.id}`)}&body=${encodeURIComponent('What is wrong with it? This page is public, so do not include anything private.')}` }) })]))),
+          ...(waits || busy ? [] : own ? [leaving(own.path)] : [make('button', { className: 'link', textContent: 'Report this mirage', onclick: () => invoke('open_page', { url: `https://github.com/AGhaith/bardi/issues/new?title=${encodeURIComponent(`Report a store deck: ${deck.id}`)}&body=${encodeURIComponent('What is wrong with it? This page is public, so do not include anything private.')}` }) })]))),
       ...(mine?.keeper && !busy ? [keeping(deck)] : [])];
   };
 
@@ -151,7 +151,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     const own = mine?.own.filter(d => !d.live && !mine.waiting.some(w => w.id === d.id)) || []; // the keeper's own are in the list to approve
     return own.length ? [make('h3', { textContent: 'Yours, not in the store yet' }), busy ? p(busy, 'wait') : make('ul', { className: 'unseen' }, ...own.map(d => make('li', {},
       make('div', {}, make('b', { textContent: d.title || d.path.slice(6, -5), dir: 'auto' }), p(d.declined ? `Not accepted: ${d.declined}` : 'Waiting for approval')),
-      leaving(d.path, d.declined ? 'Take it off this list' : 'Withdraw it', d.declined ? 'Take it off' : 'Withdraw', 'To offer it again, open the deck and press Share.'))))] : [];
+      leaving(d.path, d.declined ? 'Take it off this list' : 'Withdraw it', d.declined ? 'Take it off' : 'Withdraw', 'To offer it again, open the mirage and press Share.'))))] : [];
   };
 
   // ---------- all decks ----------
@@ -161,11 +161,11 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     const words = simple(find).split(/\s+/).filter(Boolean);
     decks.forEach((d, k) => { grid.children[k].hidden = !words.every(w => simple(`${d.title} ${d.about} ${d.author}`).includes(w)); });
     grid.querySelector('.none:not(.first)')?.remove();
-    if (decks.length && [...grid.children].every(el => el.hidden)) grid.append(make('li', { className: 'none' }, p(`No deck matches “${find}”.`)));
+    if (decks.length && [...grid.children].every(el => el.hidden)) grid.append(make('li', { className: 'none' }, p(`No mirage matches “${find}”.`)));
   };
   const fill = () => {
     grid.replaceChildren(...(decks.length ? decks.map((d, k) => { const el = card(d); el.style.setProperty('--k', Math.min(k, 12)); return el; }) : [make('li', { className: 'none first' },
-      make('h2', { textContent: 'Be the first' }), p('Open one of your decks, press Share, and put it in the store for others to use.'), make('button', { className: 'main', textContent: 'Choose a deck', onclick: () => { play('tap'); own(); } }))]));
+      make('h2', { textContent: 'Be the first' }), p('Open one of your mirages, press Share, and put it in the store for others to use.'), make('button', { className: 'main', textContent: 'Choose a mirage', onclick: () => { play('tap'); own(); } }))]));
     sift();
   };
   function draw() {
@@ -175,7 +175,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     if (chosen) { [...root.children].forEach(el => { if (!list.includes(el)) el.remove(); }); return root.append(...page(chosen)); }
     list = [];
     grid.hidden = false;
-    const head = make('div', { className: 'top' }, make('div', {}, make('h1', { textContent: 'Deck store' }), p('Decks other people made. Add one to yours, or use it as a reference.')));
+    const head = make('div', { className: 'top' }, make('div', {}, make('h1', { textContent: 'Mirage store' }), p('Mirages other people made. Add one to yours, or use it as a reference.')));
     if (failed) return root.replaceChildren(head, problem(failed), button('Try again', load, 'again'));
     if (!decks) return root.replaceChildren(head, p('Loading the store', 'wait'));
     const search = make('input', { type: 'search', placeholder: 'Search', ariaLabel: 'Search the store', value: find, oninput: e => { find = e.target.value; grid.classList.remove('fresh'); sift(); } });
@@ -198,7 +198,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
       word = '';
       render();
     };
-    const send = fields => run('Preparing your deck', async () => {
+    const send = fields => run('Preparing your mirage', async () => {
       const { html } = await copy(path), source = withoutNotes(text.decode(await read(path))), images = {}, here = new Set((await invoke('list_files')).map(f => f.path));
       for (const picture of pictures(source.html)) if (here.has(picture)) images[picture] = toText(await read(picture));
       const zip = value => pack('deck.html', new TextEncoder().encode(value));
@@ -206,7 +206,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
       const body = new Uint8Array(view.length + whole.length);
       body.set(view);
       body.set(whole, view.length);
-      if (body.length > 20 * 1024 * 1024) throw new Error('This deck is larger than 20 MB. Use smaller pictures or shorter videos, then try again.');
+      if (body.length > 20 * 1024 * 1024) throw new Error('This mirage is larger than 20 MB. Use smaller pictures or shorter videos, then try again.');
       const about = { title: fields.title.value, about: fields.about.value, author: fields.author.value, slides: source.slides };
       localStorage.setItem('author', about.author);
       await account.api(`/store?path=${encodeURIComponent(path)}`, { method: 'PUT', body, headers: { 'X-Split': String(view.length), 'X-About': encodeURIComponent(JSON.stringify(about)) } });
@@ -220,7 +220,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
         author: make('input', { required: true, maxLength: 40, value: now?.author || localStorage.getItem('author') || '' }),
       };
       form = make('form', { onsubmit: e => { e.preventDefault(); send(fields)(); } }, label('Title', fields.title), label('About', fields.about), label('Your name, shown to everyone', fields.author),
-        make('label', { className: 'agree' }, make('input', { type: 'checkbox', required: true }), make('span', { textContent: 'This deck and its pictures and videos are mine to give. Anyone may use and change them, without crediting me. I cannot take that back for copies people already have.' })),
+        make('label', { className: 'agree' }, make('input', { type: 'checkbox', required: true }), make('span', { textContent: 'This mirage and its pictures and videos are mine to give. Anyone may use and change them, without crediting me. I cannot take that back for copies people already have.' })),
         make('div', { className: 'row' }, make('button', { className: 'main', textContent: 'Send for approval' }), make('button', { type: 'button', textContent: 'Cancel', onclick: () => { form = null; wrong = ''; render(); } })));
       render();
       fields.title.focus();
@@ -228,11 +228,11 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
     const render = () => {
       const now = mine?.own.find(d => d.path === path), out = make('button', { className: 'link', textContent: now?.live ? 'Take it out of the store' : 'Withdraw it', onclick: run('Taking it out', () => withdraw(path)) });
       const go = name => make('button', { className: 'again', textContent: name, onclick: () => ask().catch(why => { wrong = plain(why); render(); }) });
-      box.replaceChildren(make('h3', { textContent: 'Deck store' }), ...(word ? [p(word, 'wait')] : form ? [form] : [
+      box.replaceChildren(make('h3', { textContent: 'Mirage store' }), ...(word ? [p(word, 'wait')] : form ? [form] : [
         ...(now?.declined ? [p(`${now.live ? 'The new version was' : 'It was'} not accepted: ${now.declined}`)] : []),
         ...(now?.waiting ? [p(now.live ? 'Your new version is waiting for approval. People see the old one until then.' : 'Waiting for approval. Nobody else sees it yet.'), out]
-          : now?.live ? [p('Everyone can find this deck in the store.'), go('Send a new version'), out]
-          : [...(now?.declined ? [] : [p('Let everyone browse, download and reuse this deck.')]), go(now ? 'Send it again' : 'Put it in the store'), ...(now ? [out] : [])]),
+          : now?.live ? [p('Everyone can find this mirage in the store.'), go('Send a new version'), out]
+          : [...(now?.declined ? [] : [p('Let everyone browse, download and reuse this mirage.')]), go(now ? 'Send it again' : 'Put it in the store'), ...(now ? [out] : [])]),
       ]), ...(wrong ? [problem(wrong)] : []));
     };
     // an answer can arrive while the app is open, so this runs each time the panel is shown; a form being filled in stays as it is

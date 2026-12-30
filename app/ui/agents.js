@@ -29,7 +29,7 @@ const doing = (name, value) => {
   }
   if (/edit|write|replace|create|file_change/i.test(name)) { const text = find(value, /^(old_?string|target_?content)$/i, 'string'); return step(`Changing ${file?.slice(6) || 'files'}`, 'change', text && { text }); }
   if (/read|view/i.test(name)) { const line = find(value, /^(offset|start_?line)$/i, 'number'); return step(`Reading ${file?.slice(6) || 'the guide'}`, 'read', line && { line }); }
-  return step(/command|bash/i.test(name) ? 'Running a command' : 'Looking through the decks', 'other');
+  return step(/command|bash/i.test(name) ? 'Running a command' : 'Looking through the mirages', 'other');
 };
 
 // an edit takes a while to write, and its step is only complete at the end. The file, the words it replaces and the slides written so far are known earlier

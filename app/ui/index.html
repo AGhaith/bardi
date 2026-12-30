@@ -10,22 +10,22 @@
 </head>
 <body>
 <header data-tauri-drag-region>
-  <button id="home" title="All decks" aria-label="All decks"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
+  <button id="home" title="All mirages" aria-label="All mirages"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
   <strong id="title" data-tauri-drag-region>Bardi</strong>
   <button id="theme" title="Light or dark" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
   <button id="sound" aria-pressed="true" title="Sounds" aria-label="Sounds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5M21 9.5l-5 5"/></svg></button>
   <button id="update-tab" aria-expanded="false" aria-controls="panel" hidden><i class="dot new"></i>Update</button>
-  <button id="store-tab" aria-expanded="false" aria-controls="store">Store<i class="dot new" id="store-dot" title="Decks are waiting for approval" hidden></i></button>
+  <button id="store-tab" aria-expanded="false" aria-controls="store">Store<i class="dot new" id="store-dot" title="Mirages are waiting for approval" hidden></i></button>
   <button id="folder">Show files</button>
   <button id="share-tab" aria-expanded="false" aria-controls="panel" hidden>Share</button>
   <button id="backup-tab" aria-expanded="false" aria-controls="panel"><i class="dot" id="backup-dot"></i>Account</button>
   <button id="chat-tab" aria-expanded="false" aria-controls="panel">Chat</button>
 </header>
 <main>
-  <iframe id="deck" class="deck" title="Your decks" allow="fullscreen; clipboard-write"></iframe>
+  <iframe id="deck" class="deck" title="Your mirages" allow="fullscreen; clipboard-write"></iframe>
   <canvas id="sand" aria-hidden="true" hidden></canvas>
-  <section id="store" aria-label="Deck store" hidden></section>
-  <section id="opened" class="one" aria-label="Deck file" hidden></section>
+  <section id="store" aria-label="Mirage store" hidden></section>
+  <section id="opened" class="one" aria-label="Mirage file" hidden></section>
   <aside id="panel" inert>
     <section id="chat" aria-label="Chat">
       <div class="top">
@@ -42,7 +42,7 @@
         <div id="about" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg><span></span></div>
         <ul id="given" aria-label="Attached files" hidden></ul>
         <p id="given-note" role="status"></p>
-        <textarea id="text" rows="1" placeholder="Ask for a deck or a change" aria-label="Message"></textarea>
+        <textarea id="text" rows="1" placeholder="Ask for a mirage or a change" aria-label="Message"></textarea>
         <div class="tools">
           <button type="button" id="add" title="Attach files" aria-label="Attach files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/></svg></button>
           <input type="file" id="browse" multiple hidden>

@@ -43,7 +43,7 @@ export function startList({ make, root, chats, current, answering, deckName, ope
     const li = make('li', { className: chat === current() ? 'now' : '' });
     const back = where => { li.replaceWith(row(chat)); [...list.querySelectorAll(where)].find(b => b.dataset.id === chat.id)?.focus(); };
     const tool = (icon, name, className, onclick) => { const b = make('button', { type: 'button', className, title: name, ariaLabel: `${name} “${chat.title}”`, onclick }); b.innerHTML = icon; b.dataset.id = chat.id; return b; };
-    const go = make('button', { type: 'button', className: 'go', onclick: () => open(chat) }, make('b', { textContent: chat.title }), make('small', {}, make('span', { textContent: deckName(chat.deck) || 'No deck' }), make('time', { textContent: chat === answering() ? 'Answering' : chat.unread ? 'New answer' : when(chat.at) })));
+    const go = make('button', { type: 'button', className: 'go', onclick: () => open(chat) }, make('b', { textContent: chat.title }), make('small', {}, make('span', { textContent: deckName(chat.deck) || 'No mirage' }), make('time', { textContent: chat === answering() ? 'Answering' : chat.unread ? 'New answer' : when(chat.at) })));
     if (chat === current()) go.setAttribute('aria-current', 'true');
     if (chat === answering() || chat.unread) go.classList.add('new');
     li.append(go, tool(PEN, 'Rename', 'pen', () => {
@@ -54,7 +54,7 @@ export function startList({ make, root, chats, current, answering, deckName, ope
       name.select();
     }), tool(BIN, 'Delete', 'bin', () => {
       const no = button('Keep', () => back('.bin'));
-      li.replaceChildren(make('form', { className: 'sure', onkeydown: e => { if (e.key === 'Escape') { e.preventDefault(); back('.bin'); } } }, make('span', { textContent: 'Delete this chat? Its decks stay.' }), button('Delete', () => { remove(chat); draw(); field.focus(); }, 'danger'), no));
+      li.replaceChildren(make('form', { className: 'sure', onkeydown: e => { if (e.key === 'Escape') { e.preventDefault(); back('.bin'); } } }, make('span', { textContent: 'Delete this chat? Its mirages stay.' }), button('Delete', () => { remove(chat); draw(); field.focus(); }, 'danger'), no));
       no.focus();
     }));
     return li;

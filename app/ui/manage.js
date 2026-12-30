@@ -57,7 +57,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
     },
     chat: askChat });
 
-  const rename = ({ file, title }) => ask({ title: 'Rename deck', field: { label: 'Title', value: title }, yes: 'Rename', act: async name => {
+  const rename = ({ file, title }) => ask({ title: 'Rename mirage', field: { label: 'Title', value: title }, yes: 'Rename', act: async name => {
     if (name === title) return;
     await list(now => retitle(now, file, name));
     const page = text.decode(await read(file)), safe = name.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -80,7 +80,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
     const late = new Promise(done => setTimeout(done, 800)), found = await Promise.all(there.map(place => Promise.race([place.has, late])));
     const places = there.filter((_, i) => found[i]), stays = places.map(place => place.stays).join(' and ');
     const away = () => takeAway(file, title);
-    ask({ title: `Delete “${title}”?`, words: `It leaves your decks. The file is kept in the folder “deleted”, next to your decks folder.${stays && ` Online, ${stays} unless you delete that too.`}`, yes: 'Delete deck', danger: true, act: away,
+    ask({ title: `Delete “${title}”?`, words: `It leaves your mirages. The file is kept in the folder “deleted”, next to your mirages folder.${stays && ` Online, ${stays} unless you delete that too.`}`, yes: 'Delete mirage', danger: true, act: away,
       other: stays && { words: 'Delete online too', act: async () => { for (const place of places) await place.end(file); await away(); } } }); // online first: if that fails, the deck is still here to try again
   };
   const takeAway = async (file, title) => {
@@ -90,7 +90,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
     await list(now => { const cut = takeOut(now, file); gone = cut.text; was = now; left = cut.list; return left; });
     refresh();
     toast(`“${title}” was deleted.`, body && ['Undo', async () => {
-      if ((await invoke('list_files')).some(f => f.path === file)) throw new Error('A new deck has that file name now. The old one is in the folder “deleted”.');
+      if ((await invoke('list_files')).some(f => f.path === file)) throw new Error('A new mirage has that file name now. The old one is in the folder “deleted”.');
       await write(file, body);
       if (gone) await list(now => now === left ? was : putBack(now, gone)); // back in its place; at the top if the list changed since
       refresh();
@@ -166,7 +166,7 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
       if (manage === 'new') return create();
       if (manage !== 'deck' || typeof file !== 'string' || !DECK.test(file)) return;
       const now = text.decode(await read(LIST)), at = find(now, file);
-      if (!at) return toast('This deck’s entry in decks/list.js could not be read.');
+      if (!at) return toast('This mirage’s entry in decks/list.js could not be read.');
       let title = file.slice(6, -5);
       if (at.title) { const raw = now.slice(...at.title); title = raw.slice(1, -1).replace(/\\u([\da-f]{4})|\\(.)/gi, (_, hex, c) => hex ? String.fromCharCode(parseInt(hex, 16)) : c === 'n' ? ' ' : c); }
       open({ file, title, there: online.map(place => ({ ...place, has: place.has(file).catch(() => false) })) }, x, y);

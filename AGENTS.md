@@ -1,6 +1,6 @@
 # Building decks with Bardi
 
-You are in a repo of HTML slide decks. Each deck is one file in `decks/`; what makes them run is in `engine/`. There is no framework, build step or dependency; do not add any. If you are changing Bardi itself rather than a deck, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first.
+You are in a repo of HTML slide decks. People know a deck as a **mirage** and a group of decks as a **dune**; use those words when you talk to them, and `deck` in files and code. Each deck is one file in `decks/`; what makes them run is in `engine/`. There is no framework, build step or dependency; do not add any. If you are changing Bardi itself rather than a deck, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first.
 
 ## Before you write
 

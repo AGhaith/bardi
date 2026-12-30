@@ -11,7 +11,7 @@ const PICTURE = `<svg viewBox="0 0 640 520">
   <g class="scene s1 s2 s6" aria-hidden="true"><g transform="translate(-12 96)"><g class="cat">${CAT}</g><path class="purr" d="M206 246q-14-20 0-40M182 256q-20-30 0-60M484 236q14-20 0-40M508 246q20-30 0-60"/></g></g>
   <g class="scene s2" aria-hidden="true"><path class="guide gx" d="M320 30V433"/><path class="guide gy" d="M10 116H630"/></g>
   <g class="scene s1 s2 s6"><g class="drag"><rect class="pick" y="82" height="64" rx="5"/><text class="name" y="132">Why cats purr</text><path class="hand" d="M0 0l12 46 11-16 20-3z"/></g></g>
-  <g class="scene s1 s6" aria-hidden="true"><g class="say"><path d="M30 440h404a18 18 0 0 1 18 18v36a18 18 0 0 1-18 18H30a18 18 0 0 1-18-18v-36a18 18 0 0 1 18-18z"/><text x="36" y="485">Make a deck about why cats purr</text></g></g>
+  <g class="scene s1 s6" aria-hidden="true"><g class="say"><path d="M30 440h404a18 18 0 0 1 18 18v36a18 18 0 0 1-18 18H30a18 18 0 0 1-18-18v-36a18 18 0 0 1 18-18z"/><text x="36" y="485">Make a mirage about why cats purr</text></g></g>
   <g class="scene s3 s4" aria-hidden="true"><path class="base" d="M14 424h612l-20 30a16 16 0 0 1-13 7H47a16 16 0 0 1-13-7z"/>
     <path class="room" d="M65 254h142a10 10 0 0 1 10 10v82a10 10 0 0 1-10 10H65a10 10 0 0 1-10-10v-82a10 10 0 0 1 10-10zM249 254h142a10 10 0 0 1 10 10v82a10 10 0 0 1-10 10H249a10 10 0 0 1-10-10v-82a10 10 0 0 1 10-10zM433 254h142a10 10 0 0 1 10 10v82a10 10 0 0 1-10 10H433a10 10 0 0 1-10-10v-82a10 10 0 0 1 10-10z"/>
     <g class="deck d1"><rect x="55" y="126" width="162" height="102" rx="10"/><path d="M76 156h78M76 180h48"/></g>
@@ -22,7 +22,7 @@ const PICTURE = `<svg viewBox="0 0 640 520">
 </svg>`;
 const STEPS = [
   ['Welcome to Bardi', 'Make slides that move. They open on your computer, with or without the internet.'],
-  ['Say what you want', 'Describe your talk in the chat. Bardi works with the assistant you already use: Claude, Codex or Antigravity. You can also make decks by hand, without one.'],
+  ['Say what you want', 'Describe your talk in the chat. Bardi works with the assistant you already use: Claude, Codex or Antigravity. You can also make mirages by hand, without one.'],
   ['Change it by hand', 'Everything on a slide can be moved, resized and rewritten. Try it: drag the title to the middle.'],
 ];
 
@@ -44,7 +44,7 @@ export function welcome({ make, google, turnOn, syncOn, privacy, play, shown, do
     svg.classList.toggle('on-x', now.includes('x'));
     svg.classList.toggle('on-y', now.includes('y'));
     svg.classList.toggle('right', now === 'xy');
-    if (now === 'xy' && root.dataset.step === '2') text.querySelector('.page:last-child .say-it').textContent = 'That is all it takes. Every deck works like this, and Bardi saves as you go.';
+    if (now === 'xy' && root.dataset.step === '2') text.querySelector('.page:last-child .say-it').textContent = 'That is all it takes. Every mirage works like this, and Bardi saves as you go.';
     hits = now;
   };
   const move = (nx, ny) => { // zero is the middle of the slide; close to it, the title snaps like it does in the editor
@@ -126,10 +126,10 @@ export function welcome({ make, google, turnOn, syncOn, privacy, play, shown, do
     const cancel = make('button', { textContent: 'Cancel', hidden: true, onclick: () => google.stop() });
     const guest = button('Continue as a guest', () => { google.stop(); play('tap'); assistant(); }, 'guest');
     const row = (name, ...words) => make('div', {}, make('dt', { textContent: name }), make('dd', {}, ...words));
-    paint(3, h('Your decks are yours'), p('You can use Bardi without giving us anything. No ads, no tracking. We never sell your data or train AI with it.', 'say-it'),
+    paint(3, h('Your mirages are yours'), p('You can use Bardi without giving us anything. No ads, no tracking. We never sell your data or train AI with it.', 'say-it'),
       make('dl', {},
         row('As a guest', 'Everything Bardi saves stays on this computer. Nothing is sent to us.'),
-        row('Signed in', 'We keep your name, username, date of birth, email, Google picture link and any picture you add. Decks and chats are copied to our server only if you turn that on. You can delete it all at any time.'),
+        row('Signed in', 'We keep your name, username, date of birth, email, Google picture link and any picture you add. Mirages and chats are copied to our server only if you turn that on. You can delete it all at any time.'),
         row('In the chat', 'Your messages go to the assistant you chose, under its own terms.')),
       make('div', { className: 'stack' }, go, cancel, guest), problem,
       make('div', { className: 'small' }, button('Read the privacy notes', privacy)));
@@ -149,7 +149,7 @@ export function welcome({ make, google, turnOn, syncOn, privacy, play, shown, do
     [...form.elements].find(e => e.required && !e.value)?.focus({ preventScroll: true });
     return ask ? close : () => {};
   };
-  const signedIn = user => paint(4, h('You are signed in'), p(user.email, 'who'), p('Should Bardi keep a copy of your decks? You can then restore them, or open them on another computer. Change this at any time under Account.', 'say-it'),
+  const signedIn = user => paint(4, h('You are signed in'), p(user.email, 'who'), p('Should Bardi keep a copy of your mirages? You can then restore them, or open them on another computer. Change this at any time under Account.', 'say-it'),
     make('div', { className: 'row' }, button('Turn backup on', () => { turnOn(); talks(); }, 'main big'), button('Not now', () => { play('tap'); talks(); })));
   const talks = () => paint(4, h('Your chats on every computer?'), p('Bardi can also keep your chats in sync, so you can go on with them on another computer. We then keep your messages on our server. Attached files stay here. Change this at any time under Account.', 'say-it'),
     make('div', { className: 'row' }, button('Sync my chats', () => { syncOn(); assistant(); }, 'main big'), button('Not now', () => { play('tap'); assistant(); })));
@@ -181,7 +181,7 @@ export function welcome({ make, google, turnOn, syncOn, privacy, play, shown, do
     const list = make('div', { className: 'helpers' }, ...all.sort(([a], [b]) => (states[a] === 'missing') - (states[b] === 'missing')).map(card));
     if (some) { list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-labelledby', 'welcome-title'); }
     const more = here.length < all.length ? ' A plan alone is not enough: its assistant must be installed too.' : '';
-    const [title, words] = !here.length ? ['No assistant here yet', 'Do you pay for Claude, ChatGPT or Google AI? Download its assistant, and the chat can use your plan. You can also make decks by hand.']
+    const [title, words] = !here.length ? ['No assistant here yet', 'Do you pay for Claude, ChatGPT or Google AI? Download its assistant, and the chat can use your plan. You can also make mirages by hand.']
       : some ? ['Who should answer you?', `You can change this at any time in the chat.${more}`]
       : [`${helpers.all[picked].name} will answer you`, `It is the only assistant on this computer. You can change this at any time in the chat.${more}`];
     const still = p('', 'still');
