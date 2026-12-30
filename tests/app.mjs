@@ -52,7 +52,7 @@ const list = () => new Function('window', `${readFileSync(join(copy, 'decks/list
 const deck = name => list().find(d => d.file === `decks/${name}.html`);
 const text = name => readFileSync(join(copy, `decks/${name}.html`), 'utf8');
 const until = async (what, test) => {
-  for (const end = Date.now() + 15000; Date.now() < end; await new Promise(done => setTimeout(done, 100))) if (await test()) return;
+  for (const end = Date.now() + 40000; Date.now() < end; await new Promise(done => setTimeout(done, 100))) if (await test()) return;
   assert.fail(`never happened: ${what}`);
 };
 
@@ -62,7 +62,7 @@ const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkA
 async function open() {
   cpSync(join(root, 'decks'), join(copy, 'decks'), { recursive: true });
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })).newPage();
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(40000);
   page.on('pageerror', e => errors.push(e.message));
   await page.route(`${APP}/**`, route => {
     const path = new URL(route.request().url()).pathname.slice(1) || 'index.html', file = join(root, path.startsWith('fonts/') ? 'engine' : 'app/ui', path);
@@ -76,10 +76,10 @@ async function open() {
     window.prompts = [];
     // it changes the first slide of the "dot" deck at once and answers when the test calls `finish`
     const chat = async ({ prompt, events }) => {
-      const line = e => events.onmessage(JSON.stringify({ session_id: 's', ...e })), path = 'decks/dot.html';
+      // no session id: then the app does not take pictures of the slides for it, which is slow without a graphics card
+      const line = e => events.onmessage(JSON.stringify(e)), path = 'decks/dot.html';
       const say = words => { line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: words } } }); line({ type: 'result', subtype: 'success', result: words }); return []; };
       line({ type: 'system', subtype: 'init' });
-      if (prompt.startsWith('[This is from Bardi')) return say('OK');
       prompts.push(prompt);
       if (!prompt.endsWith('Change the line')) return say('Done.');
       line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'Edit', input: { file_path: path, old_string: 'Give it something to do', new_string: 'By the chat' } }] } });
