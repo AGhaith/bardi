@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { duneIn, entryOf, find, putBack, putFirst, putIn, retitle, swap, takeOut } from '../ui/list.js';
+import { aboutIn, duneIn, entryOf, find, putBack, putFirst, putIn, retitle, swap, takeOut } from '../ui/list.js';
 
 const run = text => new Function('window', `${text}; return window.DECKS;`)({});
 const real = await readFile(new URL('../../decks/list.js', import.meta.url), 'utf8');
@@ -47,5 +47,6 @@ for (const text of [real, odd]) for (const file of names(text)) {
   assert.equal(duneIn(putIn(inside, file, ''), file), '');
 }
 assert.equal(putIn(real, 'decks/dot.html', ''), real);
+assert.equal(aboutIn(real, 'decks/dot.html'), run(real)[1].about);
 assert.equal(run(putFirst(real, { path: 'decks/a.html', title: 'A', dune: 'Tea', slides: 5, date: '2026-12-27' }))[0].dune, 'Tea');
 console.log('list ok');

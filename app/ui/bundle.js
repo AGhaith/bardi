@@ -50,6 +50,19 @@ export async function arrange({ html, images }, title, taken, has) {
   return { path, files: [...files, { path, bytes: new TextEncoder().encode(readdress(html, p => moved.get(p))) }] };
 }
 
+/** Decks of the store as the page shows them: those of one dune are together, where the first of them was. One that is alone in its dune stays a deck. */
+export function heaps(decks) {
+  const of = new Map();
+  for (const d of decks) if (d.dune) of.set(d.dune.id, [...(of.get(d.dune.id) || []), d]);
+  return decks.flatMap(d => {
+    const own = d.dune && of.get(d.dune.id);
+    if (!own || own.length < 2) return [d];
+    if (own[0] !== d) return [];
+    const all = own.toSorted((a, b) => a.dune.at - b.dune.at);
+    return [{ id: d.dune.id, title: d.dune.name, about: d.dune.about, author: d.author, decks: all, downloads: Math.max(...all.map(o => o.downloads || 0)), update: all.some(o => o.update) }];
+  });
+}
+
 /** The parts of a deck that can do something, for the person who approves it. */
 export function scripts(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html'), own = new Set(['theme.js', 'kit.js', 'deck.js', 'three.js', 'scene.js'].map(f => '../engine/' + f));

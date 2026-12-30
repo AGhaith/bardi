@@ -4,7 +4,7 @@ import { entry, listMissing } from './sync.js';
 
 const LIST = 'decks/list.js';
 
-/** Where a deck's entry is: { from, to, title and dune: [from, to] of the quoted words }. Null if the deck is not in the list. */
+/** Where a deck's entry is: { from, to, title, dune and about: [from, to] of the quoted words }. Null if the deck is not in the list. */
 export function find(list, path) {
   const open = [];
   for (let k = 0; k < list.length; k++) {
@@ -12,13 +12,13 @@ export function find(list, path) {
     if (c === '/' && list[k + 1] === '/') { k = list.indexOf('\n', k); if (k < 0) return null; }
     else if (c === '/' && list[k + 1] === '*') { k = list.indexOf('*/', k) + 1; if (k < 1) return null; }
     else if (c === '{') open.push({ from: k });
-    else if (c === '}') { const own = open.pop(); if (own?.hit) return { from: own.from, to: k + 1, title: own.title, dune: own.dune }; }
+    else if (c === '}') { const own = open.pop(); if (own?.hit) return { from: own.from, to: k + 1, title: own.title, dune: own.dune, about: own.about }; }
     else if (c === '"' || c === "'" || c === '`') {
       const from = k;
       for (k++; k < list.length && list[k] !== c; k++) if (list[k] === '\\') k++;
       const own = open.at(-1), name = list.slice(0, from).match(/(\w+)['"]?\s*:\s*$/)?.[1];
       if (own && name === 'file' && list.slice(from + 1, k).replace(/\\(.)/g, '$1') === path) own.hit = true;
-      if (own && (name === 'title' || name === 'dune')) own[name] = [from, k + 1];
+      if (own && ['title', 'dune', 'about'].includes(name)) own[name] = [from, k + 1];
     }
   }
   return null;
@@ -29,6 +29,9 @@ const said = (list, at) => at ? list.slice(at[0] + 1, at[1] - 1).replace(/\\u([\
 export const titleIn = (list, path) => said(list, find(list, path)?.title);
 /** The dune a deck is in, or ''. A dune is a name that decks share; without decks there is none. */
 export const duneIn = (list, path) => said(list, find(list, path)?.dune);
+
+/** What the menu says about a deck, or ''. */
+export const aboutIn = (list, path) => said(list, find(list, path)?.about);
 
 /** Puts a deck in a dune; '' takes it out. */
 export function putIn(list, path, dune) {
