@@ -34,7 +34,7 @@ const head = () => {
 // what "this" means in a message
 const about = () => {
   const [one, ...more] = at.picked;
-  $('about').lastElementChild.textContent = `${at.path.slice(7)}, slide ${at.slide}${more.length ? `, ${at.picked.length} things selected` : one ? `, ${one.words ? `“${one.words}”` : 'one thing'} selected` : ''}`;
+  $('about').lastElementChild.textContent = `Slide ${at.slide}${more.length ? `, ${at.picked.length} things selected` : one ? `, ${one.words ? `“${one.words}”` : 'one thing'} selected` : ''}`;
 };
 // the app around a deck wears the accent of its slide, checked there (kit.js) to be readable. The menu and the store stay sand
 var accents = null; // `var`: as `sea`
@@ -206,7 +206,9 @@ const write = (el, raw) => blocks(raw).forEach((block, k) => {
   fresh.source = now;
   if (old) old.replaceWith(fresh); else el.append(fresh);
 });
-const fileRow = file => make('button', { className: 'file', title: `Open ${file.slice(6)}`, onclick: () => openDeck(file, true) }, make('span', { textContent: file.slice(6) }), make('em', { textContent: 'Open' }));
+let names = ''; // decks/list.js as it was last read
+const called = path => titleIn(names, path) || path.slice(6, -5); // nobody has to know the files
+const fileRow = file => make('button', { className: 'file', title: `Open “${called(file)}”`, onclick: () => openDeck(file, true) }, make('span', { textContent: called(file), dir: 'auto' }), make('em', { textContent: 'Open' }));
 const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5v-13h6l2 2.5h9v10.5z"/></svg>', FILE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l5 5v12H7zM14 3.5v5h5"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
 const chip = given => {
   const el = make('li', { className: given.kind === 'video' ? 'chip video' : 'chip', title: given.away ? `${given.name} is on the computer where you attached it` : given.name }), face = make('i');
@@ -368,9 +370,8 @@ const redraw = own => {
   if (own === chat) { const from = log.scrollTop, end = pinned(); draw(); if (!end) log.scrollTop = from; } else mark();
   if (!$('chats').hidden && !$('chats').contains(document.activeElement)) chats.draw();
 };
-let names = ''; // decks/list.js as it was last read
 readList().then(list => { names ||= list; }, () => {});
-const chats = startList({ make, root: $('chats'), chats: () => kept, current: () => chat, answering: () => busy, deckName: path => path && (titleIn(names, path) || path.slice(6, -5)), open: own => openChat(own),
+const chats = startList({ make, root: $('chats'), chats: () => kept, current: () => chat, answering: () => busy, deckName: path => path && called(path), open: own => openChat(own),
   rename: (own, title) => { own.title = title; remember(own); mark(); },
   remove: own => {
     own.gone = true;
@@ -565,7 +566,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   if (here()) { log.querySelectorAll('.card').forEach(c => { if (message.startsWith(c.asks[0].ask)) c.remove(); else c.replaceWith(asked(c.asks)); }); add(you({ text: message, given })); log.scrollTop = log.scrollHeight; }
   const el = answer(turn), body = el.querySelector('.body'), open = spot.deck, source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path })));
   sea = { edit: 0, slides: [] };
-  const wait = waiting({ make, load: source, name: path => titleIn(names, path) || path.slice(6, -5), path: open, asked: message, tell: works, go: () => stir(false, true) });
+  const wait = waiting({ make, load: source, name: called, path: open, asked: message, tell: works, go: () => stir(false, true) });
   sea.see = wait.see;
   el.append(wait.el);
   own.live = el;
@@ -666,7 +667,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
     turn.version = version;
     turn.listed = before.get(LIST) !== first.get(LIST); // a new deck also changed the menu
     if (turn.listed) {
-      const list = await readList().catch(() => listed);
+      const list = names = await readList().catch(() => listed);
       turn.list = before.get(LIST);
       turn.menu = Object.fromEntries(turn.files.filter(f => entryOf(list, f) !== entryOf(listed, f)).map(f => [f, entryOf(listed, f)]));
     }
@@ -946,7 +947,7 @@ file = startOpened({ make, root: $('opened'), home, copy, invoke, listen, play, 
   deck.hidden = true;
   head();
 } });
-const share = startShare({ account, make, root: $('share'), copy, invoke, play, offer: store.offer, fileBox: file.fileBox });
+const share = startShare({ called, account, make, root: $('share'), copy, invoke, play, offer: store.offer, fileBox: file.fileBox });
 
 // ---------- the first launch ----------
 if (!localStorage.getItem('welcomed')) {
