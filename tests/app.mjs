@@ -138,8 +138,10 @@ try {
     assert.equal(deck('lock').dune, 'Made meanwhile');
 
     // a later change of the same deck is not undone without a question
+    const again = undo.filter({ hasText: 'Undo changes' });
+    await again.waitFor(); // the app is done with the files
     writeFileSync(join(copy, 'decks/dot.html'), text('dot').replace('By the chat', 'By the chat, then by me'));
-    await undo.click();
+    await again.click();
     await undo.filter({ hasText: 'Keep them' }).click();
     assert.ok(text('dot').includes('then by me'), 'a later change stays');
     await page.context().close();
