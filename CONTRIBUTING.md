@@ -34,7 +34,7 @@ The editor saves into deck files as you test. Run `git status` before you commit
 
 ## Checks
 
-Run `python3 tests/test_serve.py` if you changed `serve.py`, and `node tests/editor.mjs` if you changed `engine/kit.js` (it needs `npm install --no-save playwright`; GitHub also runs it on every pull request). Everything else is checked by hand:
+Run `python3 tests/test_serve.py` if you changed `serve.py`, `node tests/editor.mjs` if you changed `engine/kit.js`, and `node tests/app.mjs` if you changed the chat or the menu in `app/ui` (both need `npm install --no-save playwright`; GitHub also runs them on every pull request). Everything else is checked by hand:
 
 - [ ] The [slide check](AGENTS.md#check-your-work) reports `ok,0` for every slide in every deck you touched. If you changed a shared file, that means every deck.
 - [ ] It looks right in both light and dark (`D`).
