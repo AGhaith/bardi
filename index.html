@@ -73,6 +73,29 @@
   .many .thumb, .many i { border-radius: 7px; box-shadow: none; }
   .many i { aspect-ratio: 16 / 9; border: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--line)); }
   .deck:hover .many .thumb { transform: none; border-color: var(--line); box-shadow: none; }
+  /* a mirage dragged onto another one makes a dune, onto a dune goes in. The card in the hand moves with the script below */
+  .can-drag .deck { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
+  .can-drag .meta, .can-drag .deck p { transition: opacity .2s ease; }
+  .dragging, .dragging * { cursor: grabbing !important; }
+  .grid li.lifted { z-index: 5; }
+  .grid li.lifted::before { content: ""; position: absolute; inset: 0 0 auto; aspect-ratio: 16 / 9; border: 1.5px dashed color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 12px; animation: hollow .25s ease both; }
+  @keyframes hollow { from { opacity: 0; } }
+  .lifted .deck { position: relative; transform-origin: 0 0; will-change: transform; }
+  .lifted :is(.meta, p), .can-drag.dragging .grid li .more, .can-drag .grid li.lifted .more { opacity: 0; }
+  .lifted .deck .thumb { transform: none; border-color: var(--accent); box-shadow: 0 40px 70px -20px var(--shadow); }
+  .landed .deck .thumb { border-color: var(--line); border-radius: 15px; box-shadow: none; }
+  .landed.full .deck { opacity: 0; transition: opacity .25s ease .1s; }
+  .grid li.under { z-index: 1; }
+  .under .deck { position: relative; z-index: 1; }
+  .into .deck:not(.dune) :is(.meta, p) { opacity: .35; }
+  .under .deck:not(.dune) .thumb { transition: transform .34s var(--ease), border-radius .34s var(--ease), box-shadow .2s ease, border-color .2s ease; }
+  .into .deck:not(.dune) .thumb { transform: translate(var(--x), var(--y)) scale(var(--s)); border-radius: 15px; border-color: var(--line); box-shadow: none; }
+  .grid .nest { position: absolute; inset: 0 0 auto; width: 100%; opacity: 0; transform: scale(.94); transition: opacity .22s ease, transform .34s var(--ease), border-color .2s ease; }
+  .grid .into .nest { opacity: 1; transform: none; }
+  .into .many { border-color: var(--accent); }
+  .into .dune .many { transform: scale(1.03); }
+  .many i { transition: border-color .2s ease, background-color .2s ease; }
+  .into .many i.slot { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
   .head { display: none; }
   main.in > :is(h1, .keys, .theme) { display: none; }
   main.in .head { display: grid; justify-items: start; gap: 18px; margin-bottom: 8px; }
@@ -176,9 +199,9 @@
   const grid = document.getElementById('grid');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // agents write list.js, so an entry may lack something, and a mistake in it must not leave an empty page
-  const decks = (window.DECKS || []).filter(d => d?.file);
+  const decks = (window.DECKS || []).filter(d => d?.file), app = window.parent !== window && !window.frameElement;
   document.getElementById('count').textContent = !window.DECKS ? 'Your mirages are safe, but decks/list.js has a mistake, so they cannot be shown here. Undo the last change to it, or ask your agent to repair it.'
-    : !decks.length ? 'No mirages yet. Make one, or ask your agent to.' : decks.length === 1 ? '1 mirage. Click it to open.' : `${decks.length} mirages. Pick one to open it.`;
+    : !decks.length ? 'No mirages yet. Make one, or ask your agent to.' : decks.length === 1 ? '1 mirage. Click it to open.' : `${decks.length} mirages. Pick one to open it${app && !decks.some(d => d.dune) ? ', or drag one onto another to make a dune' : ''}.`;
   const slides = n => n && `${esc(n)} slide${n === 1 ? '' : 's'}`, some = n => `${n} mirage${n === 1 ? '' : 's'}`;
   // the dunes come first. A dune is a name in the entries of its mirages
   const dunes = [...new Set(decks.map(d => d.dune).filter(n => n && typeof n === 'string'))].map(name => ({ name, own: decks.filter(d => d.dune === name) }));
@@ -214,9 +237,10 @@
     if (e.key === 'Enter' && find.value.trim()) (items.find(li => !li.hidden) || hills.find(li => !li.hidden))?.firstElementChild.click();
   };
   // the app loads this page again after a change (theme.js): the search stays
-  window.settle = () => { sessionStorage.setItem('bardi-find', find.value); if (dune) sessionStorage.setItem('bardi-dune', JSON.stringify([dune, ...dunes.find(d => d.name === dune).own.map(d => d.file)])); };
+  window.settle = async () => { await free; places(); sessionStorage.setItem('bardi-find', find.value); if (dune) sessionStorage.setItem('bardi-dune', JSON.stringify([dune, ...dunes.find(d => d.name === dune).own.map(d => d.file)])); };
   try { find.value ||= sessionStorage.getItem('bardi-find') || ''; sessionStorage.removeItem('bardi-find'); } catch {}
   // back from a mirage, or loaded again: the dune is still open. It may have another name now
+  if (sessionStorage.getItem('bardi-cards')) document.documentElement.classList.add('returned'); // the cards glide to their new places (below)
   let left = document.referrer; // in the app that is the app's own page, so the deck leaves its address (kit.js)
   try { left = sessionStorage.getItem('bardi-left') || left; sessionStorage.removeItem('bardi-left'); } catch {}
   const inside = name => {
@@ -264,8 +288,155 @@
   document.getElementById('up').onclick = up;
   addEventListener('popstate', e => { const to = e.state?.dune || ''; if (to !== dune) travel(to); });
 
+  // ---------- a mirage dragged onto another one, or onto a dune ----------
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let held = null, free = Promise.resolve(); // `free`: nothing is in the hand, so the page may be loaded again
+  function draggable(tell) {
+    document.documentElement.classList.add('can-drag');
+    grid.addEventListener('dragstart', e => e.preventDefault()); // the browser would drag the link
+    const box = li => { const q = li.getBoundingClientRect(); return { x: q.x, y: q.y + scrollY, w: q.width, h: q.width * 9 / 16 }; }; // its picture, on the page
+    const cell = (li, many, k) => { const at = box(li), c = many.children[k]; return { x: at.x + many.offsetLeft + 1 + c.offsetLeft, y: at.y + many.offsetTop + 1 + c.offsetTop, w: c.offsetWidth }; };
+    items.forEach((li, i) => li.addEventListener('pointerdown', e => {
+      if (e.button || e.ctrlKey || e.metaKey || e.pointerType === 'touch' || held || dune || decks[i].dune || e.target.closest('.more')) return;
+      const wait = new AbortController(), { signal } = wait, stop = () => wait.abort();
+      addEventListener('pointermove', now => { if (Math.hypot(now.clientX - e.clientX, now.clientY - e.clientY) > 6) { stop(); lift(li, i, e, now); } }, { signal });
+      for (const end of ['pointerup', 'pointercancel', 'blur']) addEventListener(end, stop, { signal });
+    }));
+    function lift(li, i, from, now) {
+      const card = li.firstElementChild, home = box(li), grab = { x: from.clientX - home.x, y: from.clientY + scrollY - home.y }, hand = { x: now.clientX, y: now.clientY };
+      const spots = cards.filter(o => o !== li && !o.hidden && !(items.includes(o) && decks[items.indexOf(o)].dune)).map(o => ({ li: o, ...box(o) }));
+      const is = { x: home.x + grab.x, y: home.y + grab.y, s: 1, r: 0 }, to = { x: 0, y: 0, s: .56 };
+      const ends = new AbortController(), { signal } = ends, most = document.documentElement.scrollHeight - innerHeight; // the card in the hand makes the page longer
+      let over = null, state = 'hand', last = performance.now(), release, rest;
+      free = new Promise(done => { release = done; });
+      document.documentElement.classList.add('dragging', 'returned');
+      li.classList.add('lifted');
+      try { li.setPointerCapture(now.pointerId); } catch {}
+      const aim = next => { // the card under the hand folds into a dune, and the one before it opens again
+        if (over === next) return;
+        over?.li.classList.remove('into');
+        over?.slot?.classList.remove('slot');
+        over = next;
+        if (!over) return;
+        const hill = hills.indexOf(over.li);
+        over.li.classList.add('under');
+        if (hill < 0) {
+          over.many = over.li.querySelector('.nest') || over.li.appendChild(Object.assign(document.createElement('div'), { className: 'thumb many nest', innerHTML: '<i></i><i></i><i></i><i></i>' }));
+          const first = items.indexOf(over.li) < i ? 0 : 1, c = over.stays = cell(over.li, over.many, first); // in the order of the list, as the dune will have them
+          for (const [k, v] of [['--x', `${c.x + c.w / 2 - over.x - over.w / 2}px`], ['--y', `${c.y + c.w * 9 / 32 - over.y - over.h / 2}px`], ['--s', c.w / over.w]]) over.li.style.setProperty(k, v);
+          over.k = 1 - first;
+          over.many.offsetWidth; // so that it fades in
+        } else {
+          over.many = over.li.querySelector('.many');
+          over.full = dunes[hill].own.length > 3;
+          over.k = Math.min(3, dunes[hill].own.length);
+        }
+        over.slot = over.full ? null : over.many.children[over.k];
+        over.slot?.classList.add('slot');
+        over.li.classList.add('into');
+      };
+      const clear = () => { li.classList.remove('lifted', 'landed', 'full'); card.style.transform = ''; spots.forEach(({ li }) => { li.classList.remove('under'); li.querySelector('.nest')?.remove(); }); held = null; };
+      const draw = time => {
+        const step = Math.min(.05, (time - last) / 1000), near = k => calm.matches ? 1 : 1 - Math.exp(-step * k), x = is.x;
+        last = time;
+        if (state === 'hand') {
+          const room = 90, pull = hand.y < room ? hand.y - room : hand.y > innerHeight - room ? hand.y - innerHeight + room : 0;
+          if (pull) scrollTo(0, Math.min(most, scrollY + Math.max(-1, Math.min(1, pull / room)) * 900 * step));
+          const px = hand.x, py = hand.y + scrollY;
+          aim(spots.find(o => px > o.x && px < o.x + o.w && py > o.y && py < o.y + o.h) || null);
+          Object.assign(to, { x: px, y: py, s: over ? .46 : .56 });
+        }
+        const pace = state === 'hand' ? 26 : 13;
+        is.x += (to.x - is.x) * near(pace);
+        is.y += (to.y - is.y) * near(pace);
+        is.s += (to.s - is.s) * near(13);
+        const lean = state === 'hand' && step && !calm.matches ? Math.max(-7, Math.min(7, (is.x - x) / step / 190)) : 0;
+        is.r += (lean - is.r) * near(10);
+        card.style.transform = `translate(${is.x - home.x}px, ${is.y - home.y}px) rotate(${is.r}deg) scale(${is.s}) translate(${-grab.x}px, ${-grab.y}px)`;
+        if (state !== 'hand' && Math.hypot(to.x - is.x, to.y - is.y) < .5 && Math.abs(to.s - is.s) < .002 && Math.abs(is.r) < .05) return rest?.();
+        if (held === me) me.frame = requestAnimationFrame(draw);
+      };
+      const fly = target => new Promise(done => { Object.assign(to, target); rest = done; cancelAnimationFrame(me.frame); last = performance.now(); me.frame = requestAnimationFrame(draw); });
+      const back = async () => {
+        state = 'back';
+        li.classList.remove('landed', 'full');
+        aim(null);
+        await fly({ x: home.x + grab.x, y: home.y + grab.y, s: 1 });
+        clear();
+      };
+      const end = async drop => {
+        if (state !== 'hand') return;
+        ends.abort();
+        document.documentElement.classList.remove('dragging');
+        addEventListener('click', stopClick, { capture: true, once: true });
+        setTimeout(() => removeEventListener('click', stopClick, true)); // the click that ends the drag opens nothing
+        if (!drop || !over) { release(); return back(); }
+        state = 'landed';
+        li.classList.add('landed');
+        li.classList.toggle('full', !!over.full);
+        const c = cell(over.li, over.many, over.k), s = c.w / home.w;
+        me.landed = { file: decks[i].file, at: c, ...(over.stays && { onto: decks[items.indexOf(over.li)].file, stays: over.stays }) };
+        await fly({ x: c.x + grab.x * s, y: c.y + grab.y * s, s });
+        release();
+        const hill = hills.indexOf(over.li);
+        tell({ manage: 'drop', file: decks[i].file, ...(hill < 0 ? { onto: me.landed.onto } : { dune: dunes[hill].name }) });
+      };
+      const stopClick = e => { e.preventDefault(); e.stopPropagation(); };
+      const me = held = { back, landed: null, frame: requestAnimationFrame(draw) };
+      addEventListener('pointermove', e => { hand.x = e.clientX; hand.y = e.clientY; }, { signal });
+      addEventListener('pointerup', e => { hand.x = e.clientX; hand.y = e.clientY; end(true); }, { signal });
+      for (const name of ['pointercancel', 'blur']) addEventListener(name, () => end(false), { signal });
+      addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); end(false); } }, { signal, capture: true });
+    }
+    addEventListener('message', e => { if (e.source === window.parent && e.data?.undrop) held?.back(); }); // no dune after all
+  }
+
+  // ---------- after a change the app loads this page again behind itself; then every card glides from its old place to the new one ----------
+  const key = i => i < dunes.length ? `dune ${dunes[i].name}` : decks[i - dunes.length].file;
+  const spot = el => { const q = el.getBoundingClientRect(); return [q.x, q.y, q.width]; };
+  function places() {
+    const at = {}, small = {}, landed = held?.landed, seen = c => [c.x, c.y - scrollY, c.w];
+    cards.forEach((li, i) => { if (!li.hidden) at[key(i)] = spot(li); });
+    hills.forEach(li => { if (!li.hidden) li.querySelectorAll('[data-deck]').forEach(b => { small[decks[b.dataset.deck].file] = spot(b); }); });
+    if (landed) { small[landed.file] = seen(landed.at); if (landed.onto) small[landed.onto] = seen(landed.stays); }
+    try { sessionStorage.setItem('bardi-cards', JSON.stringify({ y: scrollY, at, small, landed: landed && [landed.file, landed.onto] })); } catch {}
+  }
+  let moves = [];
+  const glide = () => { moves.forEach(m => m.play()); moves = []; };
+  async function arrive() {
+    let was = null;
+    try { was = JSON.parse(sessionStorage.getItem('bardi-cards')); for (const k of ['bardi-cards', 'bardi-find', 'bardi-dune']) sessionStorage.removeItem(k); } catch {}
+    if (!was || !innerWidth) return [];
+    scrollTo(0, was.y);
+    const [file, onto] = was.landed || [], made = file && !dune ? hills.find((li, i) => dunes[i].own.some(d => d.file === file)) : null;
+    if (made) { const q = made.getBoundingClientRect(); if (q.top < 24 || q.bottom > innerHeight) scrollBy(0, q.top < 24 ? q.top - 24 : q.bottom - innerHeight + 24); } // where it went has to be seen
+    const move = (el, x, y, more) => { const m = el.animate([{ transform: `translate(${x}px, ${y}px)`, ...more }, { transform: 'none', ...more }], { duration: 520, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'backwards' }); m.pause(); moves.push(m); };
+    if (!calm.matches) cards.forEach((li, i) => {
+      if (li.hidden) return;
+      const now = spot(li), old = was.at[key(i)] || li === made && was.at[onto];
+      if (!old) { const m = li.animate([{ opacity: 0, transform: 'scale(.96)' }, {}], { duration: 360, delay: 120, easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' }); m.pause(); return moves.push(m); }
+      if (Math.hypot(old[0] - now[0], old[1] - now[1]) > 1) move(li, old[0] - now[0], old[1] - now[1], li === made ? { zIndex: 2 } : {});
+      if (i < dunes.length) li.querySelectorAll('[data-deck]').forEach(b => {
+        const from = was.small[decks[b.dataset.deck].file], q = b.offsetLeft + b.offsetParent.offsetLeft + 1, r = b.offsetTop + b.offsetParent.offsetTop + 1;
+        if (from && Math.hypot(from[0] - old[0] - q, from[1] - old[1] - r) > 1.5) move(b, from[0] - old[0] - q, from[1] - old[1] - r);
+      });
+    });
+    setTimeout(glide, 2500); // nobody said so
+    const near = boxes.filter(b => { const q = b.getBoundingClientRect(); return q.width && q.bottom > 0 && q.top < innerHeight; });
+    near.forEach(b => { b.near = true; });
+    await Promise.race([Promise.all(near.map(async b => {
+      if (!b.firstChild) await show(b, +b.dataset.deck);
+      const live = b.querySelector('iframe:not(.loaded)'); // no pictures of it yet
+      if (live) { live.style.transition = 'none'; await new Promise(done => live.addEventListener('load', done, { once: true })); }
+      await Promise.all([...b.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+    })), new Promise(r => setTimeout(r, 900))]);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const here = new Set(cards.map((li, i) => li.hidden ? '' : key(i)));
+    return Object.keys(was.at).filter(k => !here.has(k) && !was.landed?.includes(k));
+  }
+
   // the desktop app asks the questions and changes the files; this page only says which deck (app/ui/manage.js)
-  if (window.parent !== window && !window.frameElement) {
+  if (app) {
     const tell = data => window.parent.postMessage(data, '*');
     const make = document.getElementById('new');
     make.hidden = false;
@@ -280,6 +451,13 @@
       const more = Object.assign(document.createElement('button'), { className: 'more', title: 'More', ariaLabel: d ? `Rename, duplicate, move or delete ${name}` : `Rename or change the dune ${name}`, innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' });
       more.onclick = () => tell({ ...(d ? { manage: 'deck', file: d.file } : { manage: 'dune', dune: name }), ...below(more) });
       li.append(more);
+    });
+    if (window.DECKS) draggable(tell);
+    addEventListener('message', e => {
+      if (e.source !== window.parent) return;
+      if (e.data === 'shown') arrive().then(gone => tell({ here: true, gone }));
+      if (e.data === 'glide') glide();
+      if (e.data?.leave) cards.forEach((li, i) => { if (e.data.leave.includes(key(i))) li.animate({ opacity: 0, transform: 'scale(.94)' }, { duration: 180, easing: 'ease-out', fill: 'forwards' }); });
     });
   }
   // which picture becomes the slide: the one that was clicked, or the one of the deck you come back from

@@ -17,7 +17,7 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
 
   // ---------- a small window with a question ----------
   // choices: things to press instead, each { words, act }. picks: things to tick, each { value, words, more, on }; `act` gets the ticked ones
-  function ask({ title, words, field, yes, danger, other, choices, picks, act }) {
+  function ask({ title, words, field, yes, danger, other, choices, picks, act, closed }) {
     const box = make('dialog', { className: 'photo asking' }), wrong = make('p', { className: 'error' }), input = field && make('input', { value: field.value, required: true, maxLength: field.most || 120, autocomplete: 'off' });
     let busy = false;
     wrong.setAttribute('role', 'alert');
@@ -42,7 +42,7 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
     box.setAttribute('aria-labelledby', 'asking-title');
     box.oncancel = e => { if (busy) e.preventDefault(); };
     box.onpointerdown = e => { if (e.target !== box || busy) return; const b = box.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) box.close(); };
-    box.onclose = () => { box.remove(); frame().focus(); };
+    box.onclose = () => { box.remove(); frame().focus(); closed?.(); };
     document.body.append(box);
     box.showModal();
     if (choices?.length) box.querySelector('.choices button').focus(); else if (input) input.select(); else (danger ? no : ok).focus();
@@ -105,6 +105,27 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
         await list(now => decks.reduce((text, d) => picked.includes(d.file) ? putIn(text, d.file, dune || name) : d.dune === dune && dune ? putIn(text, d.file, '') : text, now));
         refresh();
       } });
+  };
+  // a mirage was dropped on another one, or on a dune. Without an answer the cards go back
+  const drop = async ({ file, onto, dune }) => {
+    const back = () => frame().contentWindow.postMessage({ undrop: true }, '*'), decks = await all(), known = dunesOf(decks), [one, other] = [file, onto].map(f => decks.find(d => d.file === f));
+    if (!one || !(dune ? known.includes(dune) : other && other !== one) || document.querySelector('dialog[open], #welcome')) return back();
+    const undo = files => ['Undo', async () => { await put(files, ''); refresh(); }];
+    if (dune) {
+      try { await put([file], dune); } catch (why) { back(); throw why; }
+      play('done');
+      refresh();
+      return toast(`“${one.title}” is in the dune “${dune}”.`, undo([file]));
+    }
+    let name = 'New dune', made = false;
+    for (let k = 2; known.includes(name); k++) name = `New dune ${k}`;
+    ask({ title: 'Name the dune', words: `“${other.title}” and “${one.title}” go in together.`, field: { ...NAME, label: 'Name', value: name }, yes: 'Make the dune', act: async name => {
+      await nameFree(name);
+      await put([file, onto], name);
+      made = true;
+      refresh();
+      toast(`The dune “${name}” is there.`, undo([file, onto]));
+    }, closed: () => made || back() });
   };
   const members = async dune => (await all()).filter(d => d.dune === dune).map(d => d.file);
   const renameDune = dune => ask({ title: 'Rename dune', field: { ...NAME, value: dune }, yes: 'Rename', act: async name => {
@@ -205,8 +226,9 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
 
   return {
     /** A message from the page with the decks. It can open a window or have a broken list repaired; what it says is checked against the list. */
-    async heard({ manage, file, dune, x, y }) {
+    async heard({ manage, file, onto, dune, x, y }) {
       if (manage === 'good') return good();
+      if (manage === 'drop') return drop({ file, onto, dune }).catch(why => { play('fail'); toast(why?.message || String(why)); });
       if (document.querySelector('dialog[open], #welcome')) return;
       if (manage === 'repair') return repair().catch(why => { play('fail'); toast(why?.message || String(why)); });
       if (dune !== undefined && (typeof dune !== 'string' || !dunesOf(await all()).includes(dune))) return;
