@@ -62,7 +62,7 @@ addEventListener('message', e => {
   title = inDeck ? e.data.title : 'Your mirages';
   $('about').hidden = !inDeck;
   if (was !== inDeck && log.querySelector('.hello')) hello();
-  if (inDeck && at.path !== before) follow(at.path);
+  if (at.path !== before) { const stays = along === at.path; if (inDeck) follow(at.path); settle(stays); }
   offer();
   head();
   if (showing === 'share') { if (inDeck) share.show(at.path.slice(1)); else show('share'); }
@@ -705,7 +705,30 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
 const grow = () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; document.body.classList.toggle('typed', !!text.value.trim() || !!adding.length); };
 // ---------- files for the next message ----------
 let adding = []; // { given, busy }: what `prepare` gives, once it is done
-const tidy = () => invoke('keep_attached', { ids: [...kept.flatMap(c => c.turns).flatMap(t => t.given || []), ...adding.map(a => a.given), ...line.flatMap(m => m.given)].filter(g => !g.away).map(g => g.id).concat(glances || []) }).catch(() => {});
+// What is typed in a deck waits there while another one is open, or it would be sent about the wrong one. What is typed in the menu,
+// or put in the box by the app, comes along
+const drafts = new Map(); // path: { words, adding }
+let typed = null; // { path, chat }: where the message in the box was begun
+const begin = () => { if (!text.value.trim() && !adding.length) typed = null; else typed ||= { path: at.path, chat }; };
+const settle = stays => { // `stays`: the chat on screen opened this deck itself
+  if (sending) return;
+  const full = text.value.trim() || adding.length;
+  if (!full) typed = null;
+  if (full && !typed?.path.startsWith('/decks/')) return;
+  if (full && stays && typed.chat === chat) return void (typed.path = at.path);
+  if (full) drafts.set(typed.path, { words: text.value, adding });
+  const { words = '', adding: files = [] } = drafts.get(at.path) || {};
+  if (!full && !words && !files.length) return;
+  drafts.delete(at.path);
+  text.value = words;
+  adding = files;
+  typed = null;
+  begin();
+  drawAdding();
+  hint();
+  grow();
+};
+const tidy = () => invoke('keep_attached', { ids: [...kept.flatMap(c => c.turns).flatMap(t => t.given || []), ...[adding, ...[...drafts.values()].map(d => d.adding)].flat().map(a => a.given), ...line.flatMap(m => m.given)].filter(g => !g.away).map(g => g.id).concat(glances || []) }).catch(() => {});
 const drawAdding = (problem = '') => {
   $('given').hidden = !adding.length;
   $('given').replaceChildren(...adding.map(a => {
@@ -730,8 +753,9 @@ const attach = files => {
     if (file.size > LARGEST) { problem = `“${file.name}” is larger than 100 MB. Use a smaller file.`; continue; }
     const id = crypto.randomUUID().slice(0, 8), a = { given: { id, name: file.name, kind: '' } };
     adding.push(a);
+    begin();
     a.busy = prepare(file, id, (name, body) => invoke('attach_file', body, { headers: { path: encodeURIComponent(`${id}/${name}`) } }))
-      .then(given => { a.given = given; a.busy = null; drawAdding(); }, () => { adding = adding.filter(b => b !== a); drawAdding(`“${file.name}” could not be read. Try again, or use another file.`); });
+      .then(given => { a.given = given; a.busy = null; drawAdding(); }, () => { for (const d of [...drafts.values()]) d.adding = d.adding.filter(b => b !== a); adding = adding.filter(b => b !== a); drawAdding(`“${file.name}” could not be read. Try again, or use another file.`); });
   }
   if (files.length) { play('tap'); drawAdding(problem); text.focus({ preventScroll: true }); }
 };
@@ -871,7 +895,7 @@ const submit = async (message, picked = false) => { // `picked`: from a card, so
   mark();
   return true;
 };
-text.addEventListener('input', () => { grow(); hint(); });
+text.addEventListener('input', () => { begin(); grow(); hint(); });
 text.addEventListener('keydown', e => {
   const all = $('command').hidden || e.isComposing ? [] : [...$('command').children], now = all.findIndex(b => b.className);
   if (all.length && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); all[now].className = ''; return void (all[(now + 1) % all.length].className = 'on'); }
@@ -925,6 +949,7 @@ const copyUnseen = async path => {
 const suggest = (words, from, to) => {
   if (showing !== 'chat') show('chat');
   text.value = words;
+  typed = null;
   grow();
   text.focus();
   text.setSelectionRange(from, to);
