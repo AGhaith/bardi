@@ -18,10 +18,12 @@ export function freeName(title, taken, folder = 'decks/', end = '.html') {
   }
 }
 
-/** Without the speaker notes, like a shared deck. */
-export function withoutNotes(html) {
+/** Without the speaker notes and the hidden slides, like a shared deck (portableHTML in engine/kit.js). */
+export function forOthers(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('aside.notes').forEach(n => n.remove());
+  if (doc.querySelector('.stage > .slide:not([data-skip])')) doc.querySelectorAll('.stage > .slide[data-skip]').forEach(n => n.remove());
+  doc.querySelectorAll('.stage > .slide[aria-label]').forEach((s, k) => s.setAttribute('aria-label', s.getAttribute('aria-label').replace(/^Slide \d+/, `Slide ${k + 1}`)));
   return { html: '<!doctype html>\n' + doc.documentElement.outerHTML + '\n', slides: doc.querySelectorAll('.stage > .slide').length };
 }
 

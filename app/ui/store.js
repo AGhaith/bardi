@@ -1,5 +1,5 @@
 // The deck store: look through decks and dunes other people made, add them to your own, or offer yours.
-import { arrange, heaps, pictures, scripts, toText, withoutNotes } from './bundle.js';
+import { arrange, heaps, pictures, scripts, toText, forOthers } from './bundle.js';
 import { pack, unpack } from './pack.js';
 import { aboutIn, duneIn, titleIn } from './list.js';
 import { sand } from './sand.js';
@@ -236,7 +236,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
 
   // ---------- what goes to the store: the page people watch and, behind it, the deck they download ----------
   const wrap = async (path, html) => {
-    const source = withoutNotes(text.decode(await read(path))), images = {}, here = new Set((await invoke('list_files')).map(f => f.path));
+    const source = forOthers(text.decode(await read(path))), images = {}, here = new Set((await invoke('list_files')).map(f => f.path));
     for (const picture of pictures(source.html)) if (here.has(picture)) images[picture] = toText(await read(picture));
     const zip = value => pack('deck.html', new TextEncoder().encode(value));
     const view = await zip(html.replace('<head>', '<head>' + COVER)), whole = await zip(JSON.stringify({ html: source.html, images })), body = new Uint8Array(view.length + whole.length);
