@@ -1,5 +1,11 @@
 ### New since 1.1.5
 
+- **New names.** A deck is now called a mirage. A dune keeps mirages together, for example those of one course. Your files stay as they are.
+- **Dunes.** Make one from the menu, move or duplicate the mirages in it, rename it or take it apart. In the store you can share a whole dune, and take all of it or only one mirage.
+- **Hide a slide.** The eye under a thumbnail leaves a slide out when you present. It stays in your mirage, and one click brings it back.
+- **Slide counter.** It has a new look, and a switch in the side panel turns it off.
+- **The chat works more calmly.** You stay on your slide while it writes. A new slide gets its place in the strip first, and changed words flow in instead of jumping.
+- **New logo**, also on the last slide when you present.
 - **Chats on every computer.** If you sign in, you can turn on chat sync under Account and go on with a chat on another computer. It is off until you do. Attached files stay where you added them.
 - **The chat on Windows** starts again when Claude was installed with npm, and with older versions of Codex. By @ahmeddshaban.
 
