@@ -2,7 +2,7 @@
 
 - **New names.** A deck is now called a mirage. A dune keeps mirages together, for example those of one course. Your files stay as they are.
 - **Dunes.** Make one from the menu, move or duplicate the mirages in it, rename it or take it apart. In the store you can share a whole dune, and take all of it or only one mirage.
-- **Hide a slide.** The eye under a thumbnail leaves a slide out when you present. It stays in your mirage, and one click brings it back. Links, exports and the store leave it out too.
+- **Hide a slide.** The eye under a thumbnail leaves a slide out when you present. It stays in your mirage, and one click brings it back. Links and exports leave it out too. In the store it goes along, still hidden, so whoever takes your mirage can show it again.
 - **Slide counter.** It has a new look, and a switch in the side panel turns it off.
 - **The chat works more calmly.** You stay on your slide while it writes. A new slide gets its place in the strip first, and changed words flow in instead of jumping.
 - **The chat keeps things apart.** A half-typed message stays with its mirage while you look at another one. "Try again" repeats its own message, also after a change that stopped halfway.
