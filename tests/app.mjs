@@ -233,9 +233,9 @@ try {
     const again = page.getByRole('button', { name: 'Try again' });
     await again.waitFor();
     await send('Another question');
-    await page.locator('#log .answer', { hasText: 'Done.' }).waitFor();
+    await page.locator('#log .answer', { hasText: /Done\./ }).waitFor();
     await again.click();
-    await until('both messages are answered', async () => await answers.filter({ hasText: 'Done.' }).count() === 2);
+    await until('both messages are answered', async () => await answers.filter({ hasText: /Done\./ }).count() === 2);
     assert.deepEqual(await own.allInnerTexts(), ['Another question', 'Fail once'], 'only the failed message moves to the end');
 
     await go('index.html');
@@ -293,7 +293,7 @@ try {
     await page.locator('#queue', { hasText: 'And then this' }).waitFor();
     assert.equal(await page.evaluate(() => prompts.length), 0, 'nothing is sent by itself');
     await page.getByRole('button', { name: 'Send now' }).click();
-    await page.locator('#log .answer', { hasText: 'Done.' }).waitFor();
+    await page.locator('#log .answer', { hasText: /Done\./ }).waitFor();
     assert.equal(await page.evaluate(() => prompts.length), 1);
     assert.equal(await page.evaluate(() => localStorage.getItem('line')), '[]', 'and only once');
     await page.context().close();
