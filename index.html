@@ -146,6 +146,7 @@
   .deck:active .thumb { transform: scale(.985); transition-duration: .15s; }
   .theme svg { transition: transform .5s var(--ease); }
   [data-theme="light"] .theme svg { transform: rotate(180deg); }
+  #dune:focus { outline: none; } /* it takes the focus for screen readers only; nothing to press */
   /* into a dune and back: its small pictures become cards */
   html:active-view-transition-type(dune)::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
   html:active-view-transition-type(dune)::view-transition-old(root), html:active-view-transition-type(dune)::view-transition-new(root) { animation-duration: .24s; }
@@ -227,7 +228,8 @@
     search();
   };
   // the app, or a link, asks for a dune: index.html#dune=<name>
-  const asked = decodeURIComponent(/^#dune=(.*)/.exec(location.hash)?.[1] || '');
+  let asked = /^#dune=(.*)/.exec(location.hash)?.[1] || '';
+  try { asked = decodeURIComponent(asked); } catch {} // a % typed by hand
   if (asked) history.replaceState(null, '', location.pathname);
   addEventListener('hashchange', () => { if (location.hash.startsWith('#dune=')) location.reload(); });
   let stay = [];
