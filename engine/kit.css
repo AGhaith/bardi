@@ -349,6 +349,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 @media (max-height: 745px) {
   .kit-side:not(.kit-in-app) h4 { height: 0; margin: 4px 0 0; overflow: hidden; }
 }
+@media (max-height: 580px) { .kit-status { padding-top: 0; } } /* the app's smallest window */
 @media (max-height: 660px) {
   .kit-side:not(.kit-in-app) .kit-status[data-state="saved"] small { display: none; }
 }
