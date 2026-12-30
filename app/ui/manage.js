@@ -209,7 +209,11 @@ export function startManage({ make, invoke, play, openDeck, refresh, askChat, ne
       if (document.querySelector('dialog[open], #welcome')) return;
       if (manage === 'repair') return repair().catch(why => { play('fail'); toast(why?.message || String(why)); });
       if (dune !== undefined && (typeof dune !== 'string' || !dunesOf(await all()).includes(dune))) return;
-      if (manage === 'new') return create(dune);
+      if (manage === 'new') { // its page opens out of the button that was pressed
+        const q = frame().getBoundingClientRect(), known = Number.isFinite(x) && Number.isFinite(y);
+        document.documentElement.style.setProperty('--from', known ? `${q.x + x}px ${q.y + y}px` : '50% 50%');
+        return create(dune);
+      }
       if (manage === 'gather') return gather();
       if (manage === 'dune' && dune) return open(dune, [['Rename', () => renameDune(dune)], ['Choose mirages', () => gather(dune)], ['Put it in the store', () => offerDune(dune)], ['Take apart', () => flatten(dune)]], x, y);
       if (manage !== 'deck' || typeof file !== 'string' || !DECK.test(file)) return;

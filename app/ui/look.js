@@ -14,7 +14,7 @@ export const touched = (old, now, open = 0) => {
 };
 
 const some = list => list.length < 2 ? `slide ${list}` : `slides ${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
-export const looking = list => list.length > 3 ? `Checking how ${list.length} slides look` : `Checking how ${some(list)} ${list.length > 1 ? 'look' : 'looks'}`;
+export const looking = list => list.length > 3 ? `Checking ${list.length} slides` : `Checking ${some(list)}`;
 
 /** What the assistant is told with the pictures: [{ file, slide, path }]. */
 export const show = shots => `[This is from Bardi, not from the person, who does not see it. These are pictures of the slides you just changed:

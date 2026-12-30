@@ -313,6 +313,7 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 
 #welcome { --ink: #1f1710; --fg: #fbf3e6; --muted: #d6c8b4; --line: rgb(255 232 200 / .2); --raised: #2a221b; --surface: rgb(255 236 208 / .12); --warn: #ffb5a0; --accent: #ebbe70; --wide: max(100vw, 160vh); --far: calc(100% - var(--wide) * .268); position: fixed; inset: 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); align-items: center; gap: clamp(28px, 4.5vw, 76px); padding: 52px clamp(36px, 5.5vw, 92px) 11vh; background: #f3dfc6; color: var(--ink); overflow: hidden auto; scrollbar-width: none; clip-path: circle(150vmax at 50% 50%); }
 #welcome.calm { color: var(--fg); padding-bottom: 40px; background: #1b1612; }
+#welcome.new-deck:not(.leaving) { animation: opens .75s cubic-bezier(.5, 0, .1, 1); } @keyframes opens { from { clip-path: circle(0 at var(--from)); } to { clip-path: circle(150vmax at var(--from)); } } /* out of the button that was pressed */
 #welcome.leaving { clip-path: circle(0 at 50% 50%); pointer-events: none; transition: clip-path .7s cubic-bezier(.6, 0, .2, 1); }
 #welcome > * { position: relative; }
 #welcome .view { position: fixed; inset: 0; overflow: hidden; pointer-events: none; animation: arrive-in .9s; }

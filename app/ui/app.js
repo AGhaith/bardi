@@ -190,6 +190,9 @@ if (old.turns?.length) { // up to 1.0.1 there was one chat, kept with the choice
   keepChat(chat).then(() => remember(), () => {});
 }
 const pinned = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+let atEnd = true; // the log gets shorter when a message waits or the box grows: the newest words stay in sight
+log.addEventListener('scroll', () => { atEnd = pinned(); }, { passive: true });
+new ResizeObserver(() => { if (atEnd) log.scrollTop = log.scrollHeight; }).observe(log);
 const add = el => { const stay = pinned(); log.querySelector('.hello')?.remove(); log.append(el); if (stay) log.scrollTop = log.scrollHeight; return el; };
 
 // built as elements, so nothing an agent writes can become markup
@@ -272,7 +275,7 @@ const card = asks => {
     if (!calm.matches && focus) el.animate([{ opacity: .2, transform: 'translateX(10px)' }, {}], { duration: 200, easing: EASE });
     if (focus) el.focusFirst();
   };
-  el.focusFirst = () => (el.querySelector('.choice') || el.querySelector('input')).focus({ preventScroll: true });
+  el.focusFirst = () => (el.querySelector('[aria-pressed="true"]') || el.querySelectorAll('.choice')[asks[k].best] || el.querySelector('.choice, input')).focus({ preventScroll: true }); // Enter takes what was chosen before, or what is recommended
   el.onkeydown = e => {
     if (e.target.tagName === 'INPUT' && !['ArrowUp', 'ArrowDown'].includes(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
     const all = [...el.querySelectorAll('.choice, input')], n = 'abcd'.indexOf(e.key.toLowerCase()), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
@@ -508,24 +511,27 @@ async function ready() {
 }
 
 // ---------- where the assistant works, shown in the deck ----------
-// `sea` is there while a message is answered: { file, mode, edit, slides, free }. `edit` is the slide being changed. `slides` are changed or checked now: they are under water and marked in the strip until others are, or the answer is there.
+// `sea` is there while a message is answered: { file, mode, edit, slides, free, told }. `edit` is the slide being changed, `next` the place of one that is being written and not there yet. `slides` are changed or checked now: they are under water and marked in the strip until others are, or the answer is there.
 // The deck stays where the person is; `see` in the progress takes them to the slide being changed. `free`: they went to a slide themself
 var sea = null; // `var`: the deck may speak before this line is reached
 function stir(loaded = false, go = false) {
   if (!sea?.file || at.path !== '/' + sea.file) return;
-  const { mode, edit, slides } = sea;
+  const { mode, edit, slides, next = 0 } = sea;
   sea.see?.(edit !== at.slide ? edit : 0);
-  say({ work: { slide: edit, slides, word: mode === 'check' ? 'Checking' : 'Editing', wet: !!slides.length, from: loaded && !!sea.fresh, go } });
+  const work = { slide: edit, slides, next, word: mode === 'check' ? 'Checking' : 'Editing', wet: !!slides.length, from: loaded && !!sea.fresh, go }, told = JSON.stringify(work);
+  if (told === sea.told && !loaded && !go) return; // an answer comes in many small parts, and most change nothing here
+  sea.told = told;
+  say({ work });
   if (loaded) sea.fresh = false;
 }
-const works = ({ file, slide = 0, slides = slide ? [slide] : [], mode }) => {
+const works = ({ file, slide = 0, born = false, slides = slide && !born ? [slide] : [], mode }) => {
   if (!sea) return;
-  if (file !== sea.file || mode === 'end') Object.assign(sea, { edit: 0, slides: [] });
+  if (file !== sea.file || mode === 'end') Object.assign(sea, { edit: 0, slides: [], next: 0 });
   if (['think', 'say'].includes(mode) && sea.mode === 'check') mode = 'check'; // it thinks about what it sees
   Object.assign(sea, { file, mode });
   if (mode === 'check' && slides.length) sea.slides = slides;
-  if (mode === 'change') Object.assign(sea, { edit: slide, slides: slides.length ? slides : sea.slides }); // 0 if the assistant does not say which
-  if (mode === 'saved') { sea.edit = slide || sea.edit; if (slides.length) sea.slides = slides; sea.fresh = true; } else stir();
+  if (mode === 'change') Object.assign(sea, { edit: born ? 0 : slide, next: born ? slide : 0, slides: slides.length || born ? slides : sea.slides }); // 0 if the assistant does not say which
+  if (mode === 'saved') { sea.next = 0; sea.edit = slide || sea.edit; if (slides.length) sea.slides = slides; sea.fresh = true; } else stir();
 };
 localStorage.removeItem('took'); // earlier versions guessed the time left from it
 
