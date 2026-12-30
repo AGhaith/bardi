@@ -8,7 +8,7 @@ import { listMissing } from './sync.js';
 const LIST = 'decks/list.js', text = new TextDecoder(), COVER = `<script>if(location.hash==='#cover')document.documentElement.classList.add('kit-embed')</script>`;
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export function startStore({ account, make, root, dot, copy, invoke, play, opened, reference, own, home, signIn }) {
+export function startStore({ edited, account, make, root, dot, copy, invoke, play, opened, reference, own, home, signIn }) {
   const desert = sand(root.previousElementSibling, root);
   let decks = null, mine = null, owner = null, failed = '', chosen = null, find = '', busy = '';
   const p = (textContent, className = '') => make('p', { textContent, className });
@@ -131,6 +131,7 @@ export function startStore({ account, make, root, dot, copy, invoke, play, opene
       entries.push({ path: made.path, title: one.title, about: one.about, slides: one.slides, date: new Date().toISOString().slice(0, 10), ...(dune && { dune }) });
     }
     for (const file of files) await write(file.path, file.bytes);
+    edited(now => listMissing(now, entries));
     await write(LIST, new TextEncoder().encode(listMissing(text.decode(await read(LIST)), entries)));
     play('done');
     chosen = null;

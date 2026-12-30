@@ -6,11 +6,11 @@ import { starter, STARTER_SLIDES } from './starter.js';
 
 const LIST = 'decks/list.js', EMPTY = '// Every deck in this folder. The menu (../index.html) reads this list; add an entry per new deck.\nwindow.DECKS = [\n];\n', DECK = /^decks\/[^/\\]+\.html$/;
 
-export function startManage({ make, invoke, play, openDeck, refresh, askChat, newPage, offerDune, frame, online, working, halt }) {
+export function startManage({ edited, make, invoke, play, openDeck, refresh, askChat, newPage, offerDune, frame, online, working, halt }) {
   const text = new TextDecoder(), bytes = s => new TextEncoder().encode(s);
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, body) => invoke('write_file', body, { headers: { path: encodeURIComponent(path) } });
-  const list = async change => { const now = text.decode(await read(LIST)), next = change(now); if (next !== now) await write(LIST, bytes(next)); };
+  const list = async change => { edited(change); const now = text.decode(await read(LIST)), next = change(now); if (next !== now) await write(LIST, bytes(next)); };
   const taken = async () => new Set(await invoke('taken_names'));
   const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
   const button = (textContent, onclick, className = '') => make('button', { type: 'button', textContent, onclick, className });
