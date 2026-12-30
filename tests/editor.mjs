@@ -326,6 +326,23 @@ try {
   await dots.first().click();
   assert.equal(await ground(), own);
 
+  // the slide counter can be hidden: the deck's file keeps that, undo brings it back, and it stays with the look
+  const counting = page.getByRole('switch', { name: 'Slide counter' }), rootTag = () => /<html[^>]*>/.exec(readFileSync(join(copy, 'decks/own.html'), 'utf8'))[0];
+  await dots.nth(2).click();
+  await counting.click();
+  await page.evaluate(() => window.settle());
+  assert.match(rootTag(), /data-look="blueprint[\w-]*" data-uncounted>/);
+  await page.reload();
+  assert.equal(await counting.getAttribute('aria-checked'), 'false');
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.counter')).clipPath), 'none');
+  await counting.click();
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.equal(await counting.getAttribute('aria-checked'), 'false', 'undo');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await dots.first().click();
+  await page.evaluate(() => window.settle());
+  assert.doesNotMatch(rootTag(), /data-(uncounted|look="blueprint)/);
+
   // a changed slide gets a new thumbnail; the ones behind it stay where they are
   await page.goto(`http://127.0.0.1:${port}/decks/own.html#1`);
   await page.waitForSelector('.kit-strip .kit-tile:nth-child(3)');

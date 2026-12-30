@@ -249,9 +249,10 @@ export async function presenterView() {
     const w = f.contentWindow, old = slidesIn(f);
     if (!html || !old.length || w.applied === html) return;
     const tpl = w.document.createElement('template');
-    const look = html.match(/^<!--look:([\w-]*)-->/);
-    if (look) w.document.documentElement.dataset.look = look[1];
+    const look = html.match(/^<!--look:([\w-]*)(,uncounted)?-->/);
+    if (look?.[1]) w.document.documentElement.dataset.look = look[1];
     else w.document.documentElement.removeAttribute('data-look');
+    w.document.documentElement.toggleAttribute('data-uncounted', !!look?.[2]);
     tpl.innerHTML = html.slice(look ? look[0].length : 0);
     old[0].before(tpl.content);
     old.forEach(s => s.remove());

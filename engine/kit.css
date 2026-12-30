@@ -144,6 +144,8 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 .kit-looks { display: flex; justify-content: space-between; padding: 4px 10px; }
 .kit-side .kit-looks button { flex: none; width: 30px; min-height: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid var(--kit-line); background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
 .kit-side .kit-looks [aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kit-solid), 0 0 0 4px var(--kit-accent); }
+.kit-switch::after { content: ""; flex: none; width: 28px; height: 16px; margin-left: auto; border-radius: 8px; background: radial-gradient(circle at 50%, var(--kit-solid) 5.5px, transparent 6px) -6px 0 / 28px 16px no-repeat, var(--kit-muted); transition: background-position .18s var(--kit-ease), background-color .18s; }
+.kit-switch[aria-checked="true"]::after { background-position: 6px 0; background-color: var(--kit-accent); }
 .kit-looks button { --a: #151513; --b: #ebbe70; }
 .kit-looks [data-look-name^="broadsheet"] { --a: #f8f7f3; --b: #a81d14; }
 .kit-looks [data-look-name^="blueprint"] { --a: #0b2a5b; --b: #ffd95e; }
@@ -324,23 +326,23 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-bar button:disabled { opacity: .5; cursor: wait; }
 
 /* low windows: every button stays in sight without scrolling. In a browser the panel has two rows more, so it starts earlier there */
-@media (max-height: 760px) {
+@media (max-height: 795px) {
   .kit-side a, .kit-side button { min-height: 28px; }
   .kit-side h4 { margin-top: 9px; }
   .kit-sel-info { display: none; }
 }
-@media (max-height: 840px) {
+@media (max-height: 875px) {
   .kit-side:not(.kit-in-app) :is(a, button):not(.kit-save, .kit-looks *, .kit-style *) { min-height: 28px; }
   .kit-side:not(.kit-in-app) h4 { margin-top: 9px; }
   .kit-side:not(.kit-in-app) .kit-sel-info { display: none; }
 }
-@media (max-height: 645px) {
+@media (max-height: 680px) {
   .kit-side h4 { height: 0; margin: 4px 0 0; overflow: hidden; }
 }
-@media (max-height: 710px) {
+@media (max-height: 745px) {
   .kit-side:not(.kit-in-app) h4 { height: 0; margin: 4px 0 0; overflow: hidden; }
 }
-@media (max-height: 625px) {
+@media (max-height: 660px) {
   .kit-side:not(.kit-in-app) .kit-status[data-state="saved"] small { display: none; }
 }
 
