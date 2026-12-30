@@ -2,7 +2,7 @@ import { AGENTS, GRILL, STILL, blocks, models, picked, plain, questions, reader,
 import { startBackup } from './backup.js';
 import { LARGEST, MOST, prepare, tell, used, fromPaths } from './attach.js';
 import { PEN, dropChat, keepChat, nameFor, newest, readChats, startList } from './chats.js';
-import { entryOf, listAll, swap, titleIn } from './list.js';
+import { entryOf, listAll, swap, titled, titleIn } from './list.js';
 import { startOpened } from './opened.js';
 import { startShare } from './share.js';
 import { startManage } from './manage.js';
@@ -227,7 +227,7 @@ const answer = turn => {
   write(body, questions(turn.text).text);
   return make('div', { className: 'answer' }, make('div', { className: 'by', textContent: 'Bardi', title: `With ${AGENTS[turn.who]?.name || turn.who}` }), body);
 };
-const LIST = 'decks/list.js', readList = async () => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path: LIST })));
+const LIST = 'decks/list.js', source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path }))), readList = () => source(LIST);
 const undoRow = turn => {
   const row = make('div', { className: 'undo' });
   // a whole version goes back, so what was changed after this answer goes with it: that takes a second click
@@ -247,9 +247,12 @@ const undoRow = turn => {
       // the menu may have changed since: then only the entries this answer changed go back. Answers saved by 1.0.1 have no `menu`
       const list = await readList(), whole = turn.listed && (!turn.menu || turn.list === (await stamps()).get(LIST)), paths = Object.keys(turn.menu || {});
       const next = whole ? list : paths.reduce((text, path) => swap(text, path, turn.menu[path]), list);
+      const pages = new Map(await Promise.all(turn.files.filter(f => f !== LIST).map(async f => [f, await source(f).catch(() => '')])));
       turn.version = await invoke('restore_version', { version: turn.version, files: [...turn.files, ...(whole ? [LIST] : [])] });
       if (next !== list) await invoke('write_file', new TextEncoder().encode(next), { headers: { path: encodeURIComponent(LIST) } });
       await listAll(invoke);
+      names = await readList();
+      for (const [f, page] of pages) { const name = titleIn(names, f); if (page && name && titled(page, name) === page) await retitle(f, name).catch(() => {}); } // renamed since: the page keeps the name the menu has
       if (turn.menu) { turn.menu = Object.fromEntries(paths.map(path => [path, entryOf(list, path)])); if (whole) turn.list = (await stamps()).get(LIST); }
       turn.undone = !turn.undone;
       if (turn.stamps) { const now = await stamps(); turn.stamps = Object.fromEntries(Object.keys(turn.stamps).map(f => [f, now.get(f)])); }
@@ -561,6 +564,9 @@ const sight = path => new Promise(done => {
 let glances = ''; // where the pictures are that the assistant looks at
 let stopped = false;
 let listed = '', moved = false; // the menu before the answer at work. What the person changes meanwhile goes in too, so undoing the answer leaves it alone
+const renames = new Map(); // decks the person renamed during the answer at work, which may write its older copy over them
+const renamed = (file, name) => { if (busy) renames.set(file, name); };
+const retitle = async (file, name) => { const page = await source(file), next = titled(page, name); if (next !== page) await invoke('write_file', new TextEncoder().encode(next), { headers: { path: encodeURIComponent(file) } }); };
 const edited = change => { if (!busy) return; moved = true; try { listed = change(listed); } catch {} };
 async function ask({ own, message, given, aside, spot }) { // `spot`: what was on screen when it was sent
   const here = () => own === chat; // another chat may be opened meanwhile
@@ -577,7 +583,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   mark();
   play('send');
   if (here()) { log.querySelectorAll('.card').forEach(c => { if (message.startsWith(c.asks[0].ask)) c.remove(); else c.replaceWith(asked(c.asks)); }); add(you({ text: message, given })); log.scrollTop = log.scrollHeight; }
-  const el = answer(turn), body = el.querySelector('.body'), open = spot.deck, source = async path => new TextDecoder().decode(new Uint8Array(await invoke('read_file', { path })));
+  const el = answer(turn), body = el.querySelector('.body'), open = spot.deck;
   sea = { edit: 0, slides: [] };
   const wait = waiting({ make, load: source, name: called, path: open, asked: message, tell: works, go: () => stir(false, true) });
   sea.see = wait.see;
@@ -591,6 +597,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   const version = await invoke('keep_version').catch(() => null), first = await stamps();
   listed = names = await readList().catch(() => '');
   moved = false;
+  renames.clear();
   let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
   const paint = () => { queued = false; const stay = here() && pinned(); write(body, questions(turn.text = [...answered.values()].join('\n\n')).text); if (stay) log.scrollTop = log.scrollHeight; };
   // an agent names a deck when it reads one too, so only a changed file counts
@@ -675,6 +682,8 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
     if (!fine(said)) { answered.set(`look ${round}`, said); paint(); }
   }
   if (mended?.length) { turn.mended = true; say('reload'); }
+  await compare();
+  for (const [file, name] of renames) if (turn.files.includes(file)) await retitle(file, name).catch(() => {});
   const found = await listAll(invoke).catch(() => false); // it may have stopped before the new deck was in the menu
   await compare();
   if (turn.files.length) {
@@ -984,7 +993,7 @@ const halt = async file => {
   for (let k = 0; busy === own && k < 80; k++) await new Promise(done => setTimeout(done, 100));
   if (busy === own) throw new Error('The chat is still changing this mirage. Wait for it, then delete the mirage.');
 };
-const manage = startManage({ edited, make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => { suggest(words, words.length, words.length); begin(); } });
+const manage = startManage({ edited, renamed, make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: words => { suggest(words, words.length, words.length); begin(); } });
 store = startStore({ edited, account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, home: copyUnseen, signIn: () => { if (showing !== 'backup') show('backup'); },
   own: dune => { shop(false); visit(home + (dune ? `#dune=${encodeURIComponent(dune)}` : '')); deck.focus(); },
   reference: path => {
