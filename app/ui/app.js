@@ -270,7 +270,7 @@ const card = asks => {
     const go = make('button', { type: 'submit', title: 'Answer', ariaLabel: 'Answer' });
     go.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
     el.replaceChildren(make('p', { className: 'ask' }, ...(asks.length > 1 ? [make('small', { textContent: `${k + 1} of ${asks.length}` })] : []), make('b', { textContent: ask })),
-      ...options.map((words, n) => make('button', { type: 'button', className: 'choice', onclick: () => pick(words) }, make('kbd', { textContent: 'ABCD'[n] }), make('span', { textContent: words }), ...(n === best ? [make('small', { textContent: 'Recommended' })] : []))),
+      ...options.map((words, n) => make('button', { type: 'button', className: 'choice', onclick: () => pick(words) }, make('kbd', { textContent: 'ABCD'[n] }), make('span', {}, words, ...(n === best ? [' ', make('small', { textContent: 'Recommended' })] : [])))),
       make('form', { onsubmit: e => { e.preventDefault(); if (own.value.trim()) pick(own.value.trim()); } }, own, go),
       make('div', { className: 'foot' }, ...(k ? [make('button', { type: 'button', textContent: 'Back', onclick: () => { k--; play('tap'); fill(true); } })] : []), make('button', { type: 'button', textContent: 'You decide', onclick: () => pick('You decide') })));
     [...el.querySelectorAll('.choice')].forEach((b, n) => b.setAttribute('aria-pressed', given[k] === options[n]));

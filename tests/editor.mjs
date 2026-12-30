@@ -396,6 +396,7 @@ try {
   await page.evaluate(() => markSlide([], 'Editing'));
 
   // Next pressed again before a slow slide is up: every press counts, and the talk never goes back
+  await page.goto('about:blank'); // from another slide of the same mirage, #1 alone would not load it again
   await page.goto(`http://127.0.0.1:${port}/decks/own.html#1`);
   await page.waitForSelector('.kit-strip .kit-tile:nth-child(3)');
   await page.evaluate(() => { const was = show; window.show = k => { const t = performance.now(); while (performance.now() - t < 150); was(k); }; });
