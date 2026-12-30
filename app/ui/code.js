@@ -2,7 +2,7 @@
 import qrcode from './qrcode.js';
 
 const INK = ['#3b0764', '#a3125c', '#ad3410'], EYE = '#c4105f', PAPER = '#ffeaec', RINGS = ['#ff6fae', '#c9a2ff', '#f7c65b'], HOLE = 4.6; // the logo covers this many modules from the middle; level Q can lose far more, and has larger modules than H
-const MARK = 'M316 272H580A104 104 0 0 1 681.6 353.6H316ZM316 371.6H424V453.2H316ZM582 371.6H683.9A104 104 0 0 1 649.7 453.2H582ZM316 471.2H630.8A145 145 0 0 1 714.5 552.8H316ZM316 570.8H424V652.4H316ZM616 570.8H720.4A145 145 0 0 1 717.7 652.4H616ZM316 670.4H710.4A145 145 0 0 1 580 752H316Z';
+const MARK = 'M326 212H554A146 146 0 0 1 635.7 479H604C492 479 500 622 300 622V238A26 26 0 0 1 326 212ZM651.2 513A160 160 0 0 1 572 812H326A26 26 0 0 1 300 786V658C500 658 492 513 604 513Z';
 const f = v => +v.toFixed(3);
 
 /** An SVG of the code. `text` may only hold what a QR code can store compactly: capitals, digits and $%*+-./: */
@@ -40,5 +40,5 @@ export function code(text) {
     rings += `<path d="${line}" stroke="${RINGS[ring++ % RINGS.length]}"/>`;
   }
   const eyes = [[3.5, 3.5], [n - 3.5, 3.5], [3.5, n - 3.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="none" stroke="url(#ink)" stroke-width="1"/><circle cx="${x}" cy="${y}" r="1.6" fill="${EYE}"/>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(c - edge)} ${f(c - edge)} ${f(2 * edge)} ${f(2 * edge)}"><circle cx="${c}" cy="${c}" r="${f(edge)}" fill="${PAPER}"/><linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${n}" y2="${n}">${INK.map((color, k) => `<stop offset="${k / 2}" stop-color="${color}"/>`).join('')}</linearGradient><g fill="none" stroke-width=".7" stroke-linecap="round">${rings}</g><g fill="url(#ink)" stroke="none">${bars}${eyes}<path fill="${EYE}" transform="translate(${c} ${c}) scale(${f(HOLE * 1.25 / 480)}) translate(-520 -512)" d="${MARK}"/></g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(c - edge)} ${f(c - edge)} ${f(2 * edge)} ${f(2 * edge)}"><circle cx="${c}" cy="${c}" r="${f(edge)}" fill="${PAPER}"/><linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${n}" y2="${n}">${INK.map((color, k) => `<stop offset="${k / 2}" stop-color="${color}"/>`).join('')}</linearGradient><g fill="none" stroke-width=".7" stroke-linecap="round">${rings}</g><g fill="url(#ink)" stroke="none">${bars}${eyes}<path fill="${EYE}" transform="translate(${c} ${c}) scale(${f(HOLE * 1.25 / 600)}) translate(-514 -512)" d="${MARK}"/></g></svg>`;
 }

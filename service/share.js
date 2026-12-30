@@ -1,7 +1,7 @@
 // Shows shared decks. A deck can run any script, so this Worker has no keys, no accounts and its own address,
 // and the deck sits in a frame that has no origin, cannot reach the network and cannot leave the page.
 const HOME = 'https://aghaith.github.io/bardi/', REPORT = 'https://github.com/AGhaith/bardi/issues/new';
-const MARK = 'M316 272H580A104 104 0 0 1 681.6 353.6H316ZM316 371.6H424V453.2H316ZM582 371.6H683.9A104 104 0 0 1 649.7 453.2H582ZM316 471.2H630.8A145 145 0 0 1 714.5 552.8H316ZM316 570.8H424V652.4H316ZM616 570.8H720.4A145 145 0 0 1 717.7 652.4H616ZM316 670.4H710.4A145 145 0 0 1 580 752H316Z';
+const MARK = 'M326 212H554A146 146 0 0 1 635.7 479H604C492 479 500 622 300 622V238A26 26 0 0 1 326 212ZM651.2 513A160 160 0 0 1 572 812H326A26 26 0 0 1 300 786V658C500 658 492 513 604 513Z';
 const safe = text => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`).replaceAll('&#60;', '&lt;').replaceAll('&#62;', '&gt;');
 const COMMON = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' };
 const DECK = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src data: blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self' tauri://localhost http://tauri.localhost https://tauri.localhost"; // the app shows store decks itself
@@ -15,7 +15,7 @@ a{color:inherit;display:inline-flex;align-items:center;gap:7px;min-height:44px;w
 svg{width:15px;height:18px;fill:#ebbe70}.touch{display:none}@media(pointer:coarse){.keys{display:none}.touch{display:inline}}@media(max-width:560px){footer .keys,footer .touch{display:none}}@media(max-height:460px){footer{display:none}}
 main{place-self:center;padding:32px;max-width:480px}h1{font-size:34px;line-height:1.1;letter-spacing:-.02em;margin-bottom:12px}p{color:#b0afa5;font-size:17px}
 </style>${body}</html>`, { status, headers: { ...COMMON, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'${more}` } });
-const made = `<a href="${HOME}"><svg viewBox="316 272 405 480" aria-hidden="true"><path d="${MARK}"/></svg>Made with Bardi</a>`;
+const made = `<a href="${HOME}"><svg viewBox="300 212 432 600" aria-hidden="true"><path d="${MARK}"/></svg>Made with Bardi</a>`;
 
 export default {
   async fetch(request, env) {
