@@ -267,7 +267,7 @@
     const tell = data => window.parent.postMessage(data, '*');
     const make = document.getElementById('new');
     make.hidden = false;
-    make.onclick = () => tell({ manage: window.DECKS ? 'new' : 'repair', ...(dune && { dune }) });
+    make.onclick = () => { const q = make.getBoundingClientRect(); tell({ manage: window.DECKS ? 'new' : 'repair', x: q.x + q.width / 2, y: q.y + q.height / 2, ...(dune && { dune }) }); };
     const second = document.getElementById('gather'), below = el => { const q = el.getBoundingClientRect(); return { x: q.right, y: q.bottom }; };
     second.hidden = !decks.length;
     second.onclick = () => tell(dune ? { manage: 'dune', dune, ...below(second) } : { manage: 'gather' });
