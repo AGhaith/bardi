@@ -343,6 +343,32 @@ try {
   await page.evaluate(() => window.settle());
   assert.doesNotMatch(rootTag(), /data-(uncounted|look="blueprint)/);
 
+  // a hidden slide stays in the file and the editor; the talk, its counter and the presenter window go past it
+  await page.goto(`http://127.0.0.1:${port}/decks/own.html#1`);
+  await page.waitForSelector('.kit-strip .kit-tile:nth-child(3)');
+  const total = await page.locator('.kit-strip .kit-tile').count(), hide = n => page.locator(`.kit-strip .kit-tile:nth-child(${n}) [data-ov="skip"]`), corner = () => page.evaluate(() => document.querySelector('.counter').textContent.replace(/\s/g, ''));
+  await hide(2).click();
+  await hide(total).click();
+  await page.evaluate(() => window.settle());
+  assert.equal(readFileSync(join(copy, 'decks/own.html'), 'utf8').match(/<section[^>]* data-skip=?/g).length, 2);
+  assert.equal(await corner(), `01/${String(total).padStart(2, '0')}`, 'the editor counts them all');
+  const [hall] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('s')]);
+  await hall.waitForFunction(n => document.querySelector('.pv-count span')?.textContent === String(n), total - 2);
+  await hall.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => location.hash === '#3');
+  assert.equal(await hall.evaluate(() => document.querySelector('.pv-count b').textContent), '2');
+  await hall.keyboard.press('End');
+  await page.waitForFunction(n => location.hash === '#' + n, total - 1);
+  assert.equal(await hall.evaluate(() => document.querySelector('.pv-end').hidden), false);
+  await hall.close();
+  await page.evaluate(() => { document.body.classList.remove('kit-edit'); countSlides(); });
+  assert.equal(await corner(), `${String(total - 2).padStart(2, '0')}/${String(total - 2).padStart(2, '0')}`, 'the talk counts what is shown');
+  await page.evaluate(() => { document.body.classList.add('kit-edit'); show(0); });
+  await hide(2).click();
+  await hide(total).click();
+  await page.evaluate(() => window.settle());
+  assert.doesNotMatch(readFileSync(join(copy, 'decks/own.html'), 'utf8'), /data-skip/, 'and back again');
+
   // a changed slide gets a new thumbnail; the ones behind it stay where they are
   await page.goto(`http://127.0.0.1:${port}/decks/own.html#1`);
   await page.waitForSelector('.kit-strip .kit-tile:nth-child(3)');

@@ -22,6 +22,23 @@ const aurora = document.getElementById('aurora');
 const pad = n => String(n).padStart(2, '0');
 let i = 0;
 
+// A slide with data-skip stays in the deck and in the editor, and is left out while presenting.
+const shown = () => { const slides = all(), left = slides.filter(s => !s.hasAttribute('data-skip')); return left.length && !document.body.classList.contains('kit-edit') ? left : slides; };
+// the slide at n, or the nearest one behind it (d = 1) or before it (d = -1) that is not left out
+const near = (n, d) => {
+  const slides = all(), left = shown();
+  while (slides[n] && !left.includes(slides[n])) n += d;
+  return slides[n] ? n : i;
+};
+window.nearSlide = near;
+function count() {
+  const left = shown(), at = left.filter(s => s === all()[i] || s.classList.contains('is-past')).length;
+  cur.textContent = pad(Math.max(1, at));
+  document.getElementById('tot').textContent = pad(left.length);
+  bar.style.width = at / left.length * 100 + '%';
+}
+window.countSlides = count;
+
 // Two things with the same data-morph name on the old and the new slide become one that moves, grows and recolours.
 // Only Web Animations are used, so nothing is left in the page for the editor to save.
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -100,9 +117,7 @@ function show(n) {
   slides[i].scrollTop = 0;
   playMedia();
   morph?.();
-  cur.textContent = pad(i + 1);
-  document.getElementById('tot').textContent = pad(slides.length);
-  bar.style.width = ((i + 1) / slides.length * 100) + '%';
+  count();
   aurora.style.transform = `translate(${-i * 3}vw, ${i % 2 ? 4 : -4}vh) rotate(${i * 6}deg)`;
   address();
 }
@@ -117,10 +132,10 @@ function address() {
 
 document.addEventListener('keydown', e => {
   if ([' ', 'Enter'].includes(e.key) && e.target.closest?.('button, a[href], summary')) return; // these press what has the focus
-  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) show(i + 1);
-  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) show(i - 1);
-  else if (e.key === 'Home') show(0);
-  else if (e.key === 'End') show(all().length - 1);
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) show(near(i + 1, 1));
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) show(near(i - 1, -1));
+  else if (e.key === 'Home') show(near(0, 1));
+  else if (e.key === 'End') show(near(all().length - 1, -1));
   else return;
   e.preventDefault();
 });
@@ -131,9 +146,9 @@ addEventListener('pointerdown', e => { down = e; });
 addEventListener('pointerup', e => {
   if (e.pointerType !== 'touch' || !down || document.body.classList.contains('kit-edit')) return;
   const x = e.clientX - down.clientX, y = e.clientY - down.clientY;
-  if (Math.abs(x) > 40 && Math.abs(x) > 2 * Math.abs(y)) return show(i + (x < 0 ? 1 : -1));
+  if (Math.abs(x) > 40 && Math.abs(x) > 2 * Math.abs(y)) return x < 0 ? show(near(i + 1, 1)) : show(near(i - 1, -1));
   if (Math.hypot(x, y) > 12 || e.target.closest?.('a, button, .kit-bar, .kit-overview')) return;
-  show(i + (e.clientX < innerWidth / 4 ? -1 : 1));
+  if (e.clientX < innerWidth / 4) show(near(i - 1, -1)); else show(near(i + 1, 1));
 });
 
 show((parseInt(location.hash.slice(1), 10) || 1) - 1);

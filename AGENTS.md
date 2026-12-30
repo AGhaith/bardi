@@ -57,6 +57,7 @@ Keep this structure and these ids; the scripts depend on them. For a small label
 ## Edit a deck
 
 - After any edit by hand, raise `<meta name="deck-version">` by 1. Otherwise the browser may restore an older copy.
+- `data-skip` on a slide's `<section>` leaves it out while presenting; it stays in the file. `data-uncounted` on `<html>` hides the slide counter. The editor sets both, so keep them when you change a slide.
 - After adding, removing or reordering slides, update the `Slide N:` numbers in `aria-label`, the `#tot` number, and `slides` in `decks/list.js`.
 - Slides changed in the editor look slightly different (`data-a=""`). That is normal; do not reformat them.
 

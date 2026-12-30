@@ -196,6 +196,8 @@
     redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
     text: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
     bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    unseen: '<path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.7C3.7 8.6 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5.3-1.6M10 10a3 3 0 0 0 4.1 4.2M3 3l18 18"/>',
     count: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
@@ -408,6 +410,8 @@
     document.querySelectorAll('.kit-bar [data-mode], .kit-side [data-mode]').forEach(b => b.classList.toggle('is-on', b.dataset.mode === m));
     if (m === 'present') { stopTyping(); select([]); field.blur(); }
     else extra?.leave();
+    if (m === 'present' && slidesNow()[cur()]?.hasAttribute('data-skip')) { const at = cur(), on = window.nearSlide(at, 1); go(on === at ? window.nearSlide(at, -1) : on); }
+    window.countSlides?.();
     window.playMedia?.();
     extra?.send(); // the presenter window shows whether the deck is presenting
     syncNote();
@@ -851,12 +855,13 @@
   // ---------- slide thumbnails: overview (O) and the strip along the bottom in edit mode ----------
   const tileFor = (s, edit) => {
     const tile = document.createElement('div');
-    tile.className = 'kit-tile';
+    const skip = s.hasAttribute('data-skip');
+    tile.className = skip ? 'kit-tile is-skipped' : 'kit-tile';
     tile.tabIndex = 0;
     tile.draggable = edit;
     tile.innerHTML = `<div class="kit-thumb stage"><div class="kit-stage"></div></div>
       <div class="kit-tile-foot"><span></span>
-      ${edit ? `<button data-ov="dup" title="Duplicate slide" aria-label="Duplicate slide">${icon(I.copy)}</button><button data-ov="del" title="Delete slide" aria-label="Delete slide">${icon(I.trash)}</button>` : ''}</div>`;
+      ${edit ? `<button data-ov="skip" title="${skip ? 'Show this slide again' : 'Hide while presenting'}" aria-label="Hide while presenting" aria-pressed="${skip}">${icon(skip ? I.unseen : I.eye)}</button><button data-ov="dup" title="Duplicate slide" aria-label="Duplicate slide">${icon(I.copy)}</button><button data-ov="del" title="Delete slide" aria-label="Delete slide">${icon(I.trash)}</button>` : ''}</div>`;
     const stage = tile.querySelector('.kit-stage');
     Object.assign(stage.style, { width: '1920px', height: '1080px', background: 'var(--bg)' });
     const cs = getComputedStyle(s);
@@ -892,7 +897,7 @@
   let worked = [], doing = 'Editing';
   const label = (tile, k) => {
     const on = worked.includes(k + 1), sign = tile.querySelector('.kit-work');
-    tile.setAttribute('aria-label', `Slide ${k + 1}${on ? `, ${doing.toLowerCase()}` : ''}`);
+    tile.setAttribute('aria-label', `Slide ${k + 1}${tile.classList.contains('is-skipped') ? ', hidden while presenting' : ''}${on ? `, ${doing.toLowerCase()}` : ''}`);
     if (on && !sign) tile.firstElementChild.insertAdjacentHTML('beforeend', '<div class="kit-work" aria-hidden="true"><i></i><i></i><b>Editing</b></div>');
     if (!on) return sign?.remove();
     tile.querySelector('.kit-work b').textContent = doing;
@@ -1052,6 +1057,13 @@
     focusTile(k, root);
     toast(keys('Slide deleted. Ctrl+Z brings it back.'));
   };
+  const skipSlide = (k, root) => {
+    const s = slidesNow()[k], off = !s.hasAttribute('data-skip');
+    if (off && slidesNow().filter(n => !n.hasAttribute('data-skip')).length === 1) return toast('One slide has to stay visible');
+    keepActive(() => s.toggleAttribute('data-skip', off));
+    tiles(root)[k]?.querySelector('[data-ov="skip"]').focus();
+    toast(off ? 'Hidden while presenting. The slide stays in your deck.' : 'The slide is back in your talk.');
+  };
   const resetAll = () => {
     if (last === orig) return toast('No edits to reset');
     past.push(last);
@@ -1071,6 +1083,7 @@
       if (b?.dataset.ov === 'reset') return resetAll();
       if (!tile) return;
       const k = Number(tile.dataset.i);
+      if (b?.dataset.ov === 'skip') return skipSlide(k, root);
       if (b?.dataset.ov === 'dup') return dupSlide(k, root);
       if (b?.dataset.ov === 'del') return delSlide(k, root);
       stopTyping();
@@ -1442,6 +1455,8 @@
     const assets = Object.assign(new Map(), { lost });
     await document.fonts.ready;
     doc.querySelectorAll('aside.notes').forEach(n => n.remove()); // the file goes to the audience
+    if (doc.querySelector('.stage > .slide:not([data-skip])')) doc.querySelectorAll('.stage > .slide[data-skip]').forEach(n => n.remove());
+    doc.querySelectorAll('.stage > .slide[aria-label]').forEach((s, k) => s.setAttribute('aria-label', s.getAttribute('aria-label').replace(/^Slide \d+/, `Slide ${k + 1}`)));
     await inlineStyles(doc, assets);
     await inlineScripts(doc);
     for (const [tag, name] of [['img, video, audio, source', 'src'], ['video', 'poster'], ['image', 'href']]) {
