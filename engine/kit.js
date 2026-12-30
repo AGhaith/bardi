@@ -90,15 +90,20 @@
     const was = s.getAttribute('aria-label'), now = was?.replace(/^Slide \d+/, `Slide ${k + 1}`);
     if (now !== was) s.setAttribute('aria-label', now);
   });
-  // the look belongs to the deck, so it is part of every snapshot: undo, saving and the presenter view all get it
-  const LOOK = /^<!--look:([\w-]*)-->/;
+  // the look and the hidden slide counter belong to the deck, so they are part of every snapshot: undo, saving and the presenter view all get them
+  const LOOK = /^<!--look:([\w-]*)(,uncounted)?-->/;
+  const lookText = (look, uncounted) => look || uncounted ? `<!--look:${look || ''}${uncounted ? ',uncounted' : ''}-->` : '';
   const slidesText = () => slidesNow().map(htmlOf).join('\n');
-  const snapshot = () => (document.documentElement.dataset.look ? `<!--look:${document.documentElement.dataset.look}-->` : '') + slidesText();
-  const wear = look => { if (look) document.documentElement.dataset.look = look; else document.documentElement.removeAttribute('data-look'); };
+  const snapshot = () => lookText(document.documentElement.dataset.look, 'uncounted' in document.documentElement.dataset) + slidesText();
+  const wear = (look, uncounted = 'uncounted' in document.documentElement.dataset) => {
+    if (look) document.documentElement.dataset.look = look; else document.documentElement.removeAttribute('data-look');
+    document.documentElement.toggleAttribute('data-uncounted', uncounted);
+  };
   // a slide that is the same stays as it is, with its 3D scene. Gives the slides before and after
   const load = (html, at) => {
     const old = slidesNow(), had = old.map(s => unnumbered(htmlOf(s))), tpl = document.createElement('template');
-    wear(html.match(LOOK)?.[1]);
+    const [, look, uncounted] = html.match(LOOK) || [];
+    wear(look, !!uncounted);
     tpl.innerHTML = html.replace(LOOK, '');
     const now = [...tpl.content.children].map(s => {
       const k = had.indexOf(unnumbered(s.outerHTML));
@@ -191,6 +196,7 @@
     redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
     text: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
     bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
+    count: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
     dot: '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
@@ -235,6 +241,7 @@
     <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
     <h4>Look</h4>
     <div class="kit-looks" role="group" aria-label="Look">${LOOKS.map(l => `<button data-look-name="${l}" aria-pressed="false" title="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}" aria-label="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}"></button>`).join('')}</div>
+    <button class="kit-row kit-switch" role="switch" data-act="counter" title="The number in the corner of every slide">${icon(I.count)}<span>Slide counter</span></button>
     <h4>History</h4>
     <div class="kit-pair">
       <button class="kit-row" data-act="undo">${icon(I.undo)}<span>Undo</span></button>
@@ -256,7 +263,10 @@
     <button class="kit-save" data-act="save">${icon(I.save)}<span>Save to file</span> ${key('Ctrl S')}</button>`;
   const steps = () => [['undo', past], ['redo', future]].forEach(([act, list]) => side.querySelector(`[data-act="${act}"]`).setAttribute('aria-disabled', !list.length));
   steps();
-  const drawLooks = () => side.querySelectorAll('[data-look-name]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lookName === (document.documentElement.dataset.look || '')));
+  const drawLooks = () => {
+    side.querySelectorAll('[data-look-name]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lookName === (document.documentElement.dataset.look || '')));
+    side.querySelector('[data-act="counter"]').setAttribute('aria-checked', !('uncounted' in document.documentElement.dataset));
+  };
   drawLooks();
   // the first dot stands for the colours a deck brings along itself, if it has any
   const ownRule = [...document.styleSheets].filter(s => !s.href).flatMap(s => [...s.cssRules]).find(r => /^(:root|\[data-look="[\w-]+"\])$/.test(r.selectorText) && r.style.getPropertyValue('--bg'));
@@ -935,6 +945,7 @@
   };
   // rebuild whatever slide lists are showing
   function build() {
+    drawLooks();
     if (!ov.hidden) buildOverview();
     buildStrip();
   }
@@ -1198,6 +1209,7 @@
     else if (a === 'slides') ov.hidden ? openOverview() : closeOverview();
     else if (a === 'edit') editDeck();
     else if (a === 'full') toggleFullscreen();
+    else if (a === 'counter') { stopTyping(); document.documentElement.toggleAttribute('data-uncounted'); drawLooks(); commit(); }
     else if (a === 'theme') toggleTheme();
     else if (a === 'presenter') openPresenter();
     else if (a === 'play') play();
@@ -1257,8 +1269,8 @@
       tpl.innerHTML = w;
       return tpl.content.firstElementChild && clean(tpl.content.firstElementChild).outerHTML;
     });
-    const look = /<html\b[^>]*\sdata-look="([\w-]*)"/.exec(text)?.[1];
-    return { at, written, html, snapshot: (look ? `<!--look:${look}-->` : '') + html.join('\n') };
+    const root = /<html\b[^>]*>/.exec(text)?.[0] ?? '', look = /\sdata-look="([\w-]*)"/.exec(root)?.[1];
+    return { at, written, html, snapshot: lookText(look, /\sdata-uncounted\b/.test(root)) + html.join('\n') };
   };
   const readSource = (text, newer = false) => {
     const { at, written, html, snapshot } = slidesIn(text);
@@ -1314,7 +1326,7 @@
   };
   // The app says that the assistant saved this deck. Its slides, words and styles come into this page as it is: nothing loads, nothing
   // flashes, and the person stays on their slide. false if only a new page can show it, because a script is part of what changed
-  const PARTS = /(<meta name="deck-version" content=")[^"]*|(<title>)[^<]*|(id="tot">)\d+|(<html\b[^>]*?)\s+data-look="[^"]*"/g, STYLE = /<style\b[^>]*>([\s\S]*?)<\/style>/g;
+  const PARTS = /(<meta name="deck-version" content=")[^"]*|(<title>)[^<]*|(id="tot">)\d+|(<html\b[^>]*?)(?:\s+data-(?:look="[^"]*"|uncounted(?:="")?))+/g, STYLE = /<style\b[^>]*>([\s\S]*?)<\/style>/g;
   const take = async () => {
     const res = await fetch(location.pathname, { cache: 'no-store' }), tag = res.headers.get('ETag'), text = await res.text();
     if (!res.ok || !source || conflict) return known;
@@ -1350,7 +1362,7 @@
     const now = slidesNow().map(htmlOf);
     const tail = now.length === source.count ? source.tail : source.tail.replace(/(id="tot">)\d+/, (_, id) => id + String(now.length).padStart(2, '0'));
     const look = document.documentElement.dataset.look;
-    const head = source.head.replace(/<html\b[^>]*>/, tag => tag.replace(/\s+data-look="[^"]*"/, '').replace(/>$/, look ? ` data-look="${look}">` : '>'));
+    const head = source.head.replace(/<html\b[^>]*>/, tag => tag.replace(/\s+data-(look|uncounted)(="[^"]*")?/g, '').replace(/>$/, `${look ? ` data-look="${look}"` : ''}${'uncounted' in document.documentElement.dataset ? ' data-uncounted' : ''}>`));
     return head + now.map((h, k) => (k ? source.gaps[k - 1] ?? '\n\n' : '') + (source.slides.get(unnumbered(h)) ?? withNote(h)).replace(LABEL, (_, words) => words + h.match(LABEL)[2])).join('') + tail;
   };
   const fileName = decodeURIComponent(location.pathname.split('/').pop()) || 'deck.html';
