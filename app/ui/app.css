@@ -109,10 +109,8 @@ input, textarea { transition: border-color .15s, box-shadow .15s; }
 .body:not(:empty) + .busy-w { margin-top: 12px; }
 .doing { font-weight: 600; } .busy-w .past { font-size: 13px; }
 .sea { position: absolute; inset: 0; z-index: -1; } .sea > div { position: absolute; inset: 0; transform: translateX(calc((var(--p, 0) - 1) * 100%)); transition: transform 1.2s cubic-bezier(.3, 0, .3, 1); }
-.sea svg { position: absolute; left: 0; top: 0; width: 103%; height: 200%; fill: var(--accent); fill-opacity: .15; stroke: none; animation: roll 4.4s linear infinite; } .sea svg + svg { animation: roll 6.8s linear infinite reverse; } @keyframes roll { to { transform: translateY(-50%); } }
-.sea .crest { fill: none; stroke: var(--accent); stroke-width: 1.25px; stroke-opacity: .7; vector-effect: non-scaling-stroke; } .sea svg + svg .crest { stroke-opacity: .25; }
-.drop, .drop::after { position: absolute; border-radius: 50%; border: 1.5px solid var(--accent); } .drop::after { content: ''; inset: 34px; opacity: .5; }
-.drop { left: 50%; top: 50%; width: 420px; height: 420px; margin: -210px; opacity: 0; animation: ripple 1.4s cubic-bezier(.2, .6, .3, 1); } @keyframes ripple { from { transform: scale(.04); opacity: .8; } to { transform: none; opacity: 0; } }
+.sea svg { position: absolute; left: 0; top: 0; width: 103%; height: 200%; fill: var(--accent); fill-opacity: .2; stroke: none; will-change: transform; animation: roll 7s linear infinite; } @keyframes roll { to { transform: translateY(-50%); } }
+.see { flex: none; margin: -3px 0 -3px auto; padding: 3px 9px; min-height: 0; height: auto; border-radius: 7px; background: var(--raised); color: var(--fg); font-size: 12.5px; line-height: 1.4; } .see[hidden] { display: none; }
 .float i { display: inline-block; font-style: normal; animation: bob 1.8s ease-in-out infinite; animation-delay: calc(var(--n) * 110ms - 1.8s); } @keyframes bob { 50% { transform: translateY(-3px); } }
 .heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .files { display: grid; gap: 6px; }

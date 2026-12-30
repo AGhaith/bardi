@@ -1,6 +1,6 @@
 // Water over the slide the assistant is working on, in the desktop app. A picture of the slide is bent by waves in a small
 // WebGL canvas above the stage, so the slide itself, and what is saved, is never touched. theme.js loads this on first use.
-import { copy, image } from './picture.js';
+import { copy, image, settled } from './picture.js';
 
 const VERT = 'attribute vec2 a; varying vec2 v; void main() { v = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }';
 const FRAG = `precision highp float;
@@ -104,14 +104,19 @@ const start = (stage, slide, full) => {
 const stop = () => { if (!pool) return; cancelAnimationFrame(pool.frame); pool.canvas.remove(); pool.gl.getExtension('WEBGL_lose_context')?.loseContext(); pool = null; };
 
 // the slide without the editor around it
-const look = async p => {
-  const page = copy(document, c => {
+const plain = () => image(copy(document, c => {
     c.classList.add('kit-embed');
     c.querySelector('body').className = '';
     [...c.querySelector('body').children].forEach(e => { if (/^kit-/.test(e.className?.baseVal ?? e.className)) e.remove(); });
     c.querySelectorAll('.kit-sel').forEach(e => e.classList.remove('kit-sel'));
-  });
-  const img = await image(page, document), flat = Object.assign(document.createElement('canvas'), { width: 2048, height: 1024 }), g = flat.getContext('2d'); // sizes the graphics card can blur by itself
+  }), document);
+/** The slide on screen as a JPEG, for the assistant: what the person sees while they write their message. */
+export const sight = async () => {
+  const img = await plain(), sheet = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }), ground = getComputedStyle(document.body).backgroundColor;
+  return (await settled(sheet, g => { g.fillStyle = ground; g.fillRect(0, 0, 1280, 720); g.drawImage(img, 0, 0, 1280, 720); }, 'image/jpeg')).arrayBuffer();
+};
+const look = async p => {
+  const img = await plain(), flat = Object.assign(document.createElement('canvas'), { width: 2048, height: 1024 }), g = flat.getContext('2d'); // sizes the graphics card can blur by itself
   for (let k = 0; k < 4 && p === pool; k++) { // WebKit draws it before its fonts and pictures are there
     await new Promise(r => setTimeout(r, k ? 150 : 40));
     g.fillStyle = `rgb(${p.ground.map(v => v * 255)})`;
@@ -133,6 +138,8 @@ const begin = full => {
   if (pool) look(pool).catch(err => { console.info(`No water on this slide: ${err.message}`); stop(); });
 };
 const check = () => {
+  const same = pool && !pool.slide.isConnected && work.slides.includes(number()); // the new version of the slide under water took its place
+  if (same) { pool.slide = active(); look(pool).catch(stop); }
   if (pool && pool.slide !== active()) stop(); // another slide is there to be read
   const wet = work.wet && !document.fullscreenElement && work.slides.includes(number()) && active() !== hands;
   if (wet) begin();

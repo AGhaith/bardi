@@ -35,19 +35,19 @@ export const filled = (s, done = 0) => done ? Math.min(.94, done) : .9 * (1 - Ma
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const about = s => s === null ? '' : s < 15 ? 'A few seconds left to write' : s < 55 ? 'Under a minute left to write' : `About ${Math.round(s / 60)} min left to write`;
 
-const wave = (size, turn) => { // a sheet of water whose right edge is a wave; twice as high as its box, so it can roll by half of itself
+const wave = size => { // a sheet of water whose right edge is a wave; twice as high as its box, so it can roll by half of itself
   let edge = '';
-  for (let y = 0; y <= 160; y += 4) edge += ` L${(388 + size * Math.sin(y / 80 * Math.PI * 2 + turn)).toFixed(1)} ${y}`;
-  return `<svg viewBox="0 0 400 160" preserveAspectRatio="none"><path d="M0 0${edge} L0 160 Z"/><path class="crest" d="M${edge.slice(2)}"/></svg>`;
+  for (let y = 0; y <= 160; y += 4) edge += ` L${(388 + size * Math.sin(y / 80 * Math.PI * 2)).toFixed(1)} ${y}`;
+  return `<svg viewBox="0 0 400 160" preserveAspectRatio="none"><path d="M0 0${edge} L0 160 Z"/></svg>`;
 };
 
-/** `load(path)` gives a deck's file, `name(path)` its title, `path` is the deck that is open, `asked` the person's message. `tell({ file, slide, mode })` hears where the work is. Gives { el, step, saved, say, heard, end }. */
-export function waiting({ make, load, name, path = '', asked = '', tell = () => {} }) {
-  const sea = make('div', { className: 'sea' }), now = make('p', { className: 'doing' }), past = make('span'), time = make('span', { textContent: '0:00' }), rest = make('span');
-  sea.innerHTML = `<div>${wave(7, 0)}${wave(5, 2)}</div>`;
+/** `load(path)` gives a deck's file, `name(path)` its title, `path` is the deck that is open, `asked` the person's message. `tell({ file, slide, mode })` hears where the work is, `go()` takes the person there. Gives { el, step, saved, say, heard, see, end }. */
+export function waiting({ make, load, name, path = '', asked = '', tell = () => {}, go }) {
+  const sea = make('div', { className: 'sea' }), now = make('p', { className: 'doing' }), past = make('span'), time = make('span', { textContent: '0:00' }), rest = make('span'), there = make('button', { type: 'button', className: 'see', hidden: true, onclick: () => go?.() });
+  sea.innerHTML = `<div>${wave(6)}</div>`;
   time.setAttribute('role', 'timer'); // not read out every second
   rest.setAttribute('aria-live', 'off');
-  const el = make('div', { className: 'busy-w' }, sea, make('div', {}, now, time), make('div', { className: 'past' }, past, rest));
+  const el = make('div', { className: 'busy-w' }, sea, make('div', {}, now, there, time), make('div', { className: 'past' }, past, rest));
   const start = Date.now();
   let html = '', slides = [], open = '', over = false, queue = Promise.resolve(), full = 0, total = planned(asked), begun = [], making = false, writes = false;
   const swap = (node, text) => {
@@ -98,15 +98,14 @@ export function waiting({ make, load, name, path = '', asked = '', tell = () => 
       await show(file);
       const news = old.length ? touched(was, html).map(n => n - 1) : []; // a changed style counts for the slides that use it
       tell({ file, slide: news.length ? news[0] + 1 : 0, slides: news.map(k => k + 1), mode: 'saved' });
-      const drop = make('i', { className: 'drop' });
-      sea.append(drop);
-      drop.onanimationend = () => drop.remove();
       swap(past, !old.length ? `The deck has ${count(slides.length)} now` : !news.length ? `${called(file)} saved` : news.length > 3 ? `${count(news.length)} saved` : `${news.length > 1 ? 'Slides' : 'Slide'} ${news.map(k => k + 1).join(', ').replace(/, (\d+)$/, ' and $1')} saved`);
     }),
     /** What the assistant has written to the person so far: it may say how many slides it plans. */
     heard: words => later(() => { if (!begun.length) total = planned(words) || total; }),
     /** It looks at these slides now. */
     check: (file, slides, words) => later(() => { tell({ file, slides, mode: 'check' }); swap(now, words); }),
+    /** The slide being changed, when another one is on screen. 0 if there is none. */
+    see: slide => { there.hidden = !slide; if (slide) there.textContent = `Show slide ${slide}`; },
     say: words => later(() => { tell({ file: open, mode: 'say' }); swap(now, words); }),
     end() {
       over = true;

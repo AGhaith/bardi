@@ -20,6 +20,9 @@
   apply();
   // inside the desktop app: say what is on screen, and reload when Claude has changed it
   if (window.parent !== window && !window.frameElement) {
+    // the app loads the new version behind this page and swaps when it is drawn: a plain reload flashes empty. First what was just typed is saved
+    const renew = () => Promise.resolve(window.settle?.()).catch(() => {}).then(version => { try { sessionStorage.setItem('bardi-scroll', scrollY); } catch {} window.parent.postMessage({ renew: true, version }, '*'); });
+    let kept = false; // slides came into this page since it loaded
     const tell = () => window.parent.postMessage({ bardi: location.pathname + location.hash, title: document.title, theme: root.dataset.theme }, '*');
     new MutationObserver(tell).observe(root, { attributeFilter: ['data-theme'] });
     addEventListener('DOMContentLoaded', tell);
@@ -27,12 +30,15 @@
       if (e.source !== window.parent) return;
       if (e.data === 'where') tell();
       if (e.data === 'theme' || e.data === 'theme-hidden') window.toggleTheme(e.data === 'theme'); // a hidden page never gets to fade
-      // the app loads the new version behind this page and swaps when it is drawn: a plain reload flashes empty.
-      // First what was just typed is saved, and nobody is thrown out of full screen
+      // nobody is thrown out of full screen
       if (e.data === 'reload') {
         if (document.fullscreenElement) return void document.addEventListener('fullscreenchange', () => window.parent.postMessage({ again: true }, '*'), { once: true });
-        Promise.resolve(window.settle?.()).catch(() => {}).then(version => { try { sessionStorage.setItem('bardi-scroll', scrollY); } catch {} window.parent.postMessage({ renew: true, version }, '*'); });
+        // most changes come into this page as it is (kit.js). The scripts a deck brings still know the slides from before: see `fresh`
+        Promise.resolve(window.takeNew?.()).catch(() => false).then(done => { if (!done) return renew(); kept = true; tell(); });
       }
+      if (e.data === 'fresh' && kept && !document.fullscreenElement && [...document.scripts].some(s => !s.src && s.textContent.trim())) { kept = false; renew(); }
+      // a picture of the slide is for the app only: any page could put a deck in a frame and ask
+      if (e.data === 'sight' && ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'].includes(e.origin)) import('./water.js').then(m => m.sight()).catch(() => null).then(sight => window.parent.postMessage({ sight, slide: Number(location.hash.slice(1)) || 1 }, e.origin));
       // that version is drawn: is this page still what it was made from?
       if (e.data === 'still') Promise.resolve(window.settle?.()).catch(() => {}).then(still => window.parent.postMessage({ still }, '*'));
       if (e.data?.work) { // the assistant works on this deck
