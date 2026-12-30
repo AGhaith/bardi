@@ -26,7 +26,7 @@ export function copyName(path, taken) {
   }
 }
 
-export const entry = d => `  {\n    file: ${JSON.stringify(d.path)},\n    title: ${JSON.stringify(d.title)},\n    session: '',\n    about: ${d.about ? JSON.stringify(d.about) : "''"},\n    slides: ${d.slides},\n    date: '${d.date}',\n  },\n`;
+export const entry = d => `  {\n    file: ${JSON.stringify(d.path)},\n    title: ${JSON.stringify(d.title)},\n${d.dune ? `    dune: ${JSON.stringify(d.dune)},\n` : ''}    session: '',\n    about: ${d.about ? JSON.stringify(d.about) : "''"},\n    slides: ${d.slides},\n    date: '${d.date}',\n  },\n`;
 
 // the menu only shows decks named in list.js, so give every deck an entry
 export function listMissing(list, decks) {

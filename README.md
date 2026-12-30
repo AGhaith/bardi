@@ -114,6 +114,7 @@ Bardi is not registered with Apple or Microsoft yet, so your computer warns you 
 - **The mirage store** in the desktop app has mirages other people made. Add one to yours, or use it as a reference. To offer your own, open it and press **Share**.
 - **Open mirages only from people you trust.** A mirage is a web page and can run code. The desktop app stops mirages from sending anything to the internet, and a `.bardi` file can reach nothing until you add it. Once added, a mirage could still change your other mirages.
 - To put your mirages online, host the repo on any static site, such as GitHub Pages. Visitors get them ready to watch, and their edits stay in their own browser.
+- **Keep mirages together in a dune**, for example those of one course. **New dune** on the first page of the desktop app makes one. A mirage is in one dune at a time; duplicate it to have it in another too.
 - Your mirages live in `decks/`. If they are private, keep them in a private copy of this repo.
 
 ## Contributing
