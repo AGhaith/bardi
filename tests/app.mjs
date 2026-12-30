@@ -187,6 +187,46 @@ try {
     assert.equal(await page.evaluate(() => prompts.length), 1, 'nothing is sent about a deleted deck');
     await page.context().close();
   }
+  { // a mirage dragged onto another one makes a dune, and one dragged onto a dune goes in
+    const { page, menu, go } = await open();
+    await go('index.html');
+    const middle = async title => { const b = await menu.locator('.grid li:visible', { hasText: title }).first().locator('.thumb').first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const drag = async (from, to, end = () => page.mouse.up()) => {
+      await menu.locator('.grid').evaluate(grid => grid.scrollIntoView());
+      await page.waitForTimeout(1000); // the cards have arrived
+      const target = await middle(to);
+      await page.mouse.move(...await middle(from));
+      await page.mouse.down();
+      await page.mouse.move(...target, { steps: 8 });
+      await menu.locator('.into', { hasText: to }).waitFor();
+      await end();
+    };
+    const still = () => menu.locator('.lifted, .into, .nest').first().waitFor({ state: 'detached' }), before = readFileSync(join(copy, 'decks/list.js'), 'utf8'), same = () => readFileSync(join(copy, 'decks/list.js'), 'utf8') === before;
+    const [first, second, third] = await menu.locator('.grid li:visible .deck:not(.dune) h2').allInnerTexts();
+    await drag(second, first, () => page.keyboard.press('Escape'));
+    await page.mouse.up();
+    await still();
+    await drag(second, first);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await still();
+    assert.ok(same(), 'Escape and Cancel change nothing');
+    assert.equal(await page.evaluate(() => document.querySelector('dialog')), null);
+    await drag(second, first);
+    await page.locator('dialog input').fill('By hand');
+    await page.locator('dialog input').press('Enter');
+    const own = () => list().filter(d => d.dune === 'By hand').map(d => d.title);
+    await until('both are in the new dune', () => own().length === 2);
+    assert.deepEqual(own().sort(), [first, second].sort());
+    await menu.locator('.dune', { hasText: 'By hand' }).waitFor();
+    if (third) {
+      await drag(third, 'By hand');
+      await until('the third one goes in', () => own().length === 3);
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await until('and out again', () => own().length === 2);
+    }
+    writeFileSync(join(copy, 'decks/list.js'), before);
+    await page.context().close();
+  }
   { // "Try again" repeats its own message and leaves the later ones; the words for a new deck stay with that deck
     const { page, menu, words, go, send } = await open(), answers = page.locator('#log .answer'), own = page.locator('#log .you');
     await send('Fail once');

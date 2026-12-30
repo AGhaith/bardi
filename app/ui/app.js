@@ -51,6 +51,7 @@ addEventListener('message', e => {
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
   if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; if (sea) sea.see?.(at.path === '/' + sea.file && sea.edit !== at.slide ? sea.edit : 0); return about(); }
   if (typeof e.data?.saved === 'string') return void (busy && byHand.add(decodeURIComponent(e.data.saved).slice(1)));
+  if (e.data?.here) return void leave(leaving, e.data.gone);
   if (e.data?.again) return say('reload');
   if (e.data?.renew) return renew(e.data.version);
   if (e.data && 'still' in Object(e.data)) return still?.(e.data.still);
@@ -80,6 +81,14 @@ await listAll(invoke).catch(() => {}); // the menu itself says when the list can
 let names = await readList().catch(() => ''); // decks/list.js as it was last read
 // goes to another page
 const visit = url => { coming?.remove(); coming = null; deck.src = url; };
+let leaving = null; // the menu before a change, on top until the new one looks the same
+const leave = async (old, gone = []) => {
+  if (!old || leaving !== old) return;
+  leaving = null;
+  if (gone.length) { old.contentWindow.postMessage({ leave: gone }, origin); await new Promise(done => setTimeout(done, 180)); }
+  old.remove();
+  say('glide');
+};
 // shows the new version of the page on screen: it loads behind this one, which leaves when the new one is drawn
 let still = null; // hears from the page on screen, just before it leaves
 const renew = (version, again = 0) => {
@@ -100,6 +109,7 @@ const renew = (version, again = 0) => {
     deck.addEventListener('load', rest);
     if (focused) deck.focus({ preventScroll: true });
     say('where');
+    if (path === '/') { leaving = old; say('shown'); return void setTimeout(() => leave(old), 1500); } // its cards glide (index.html)
     setTimeout(() => { old.classList.add('gone'); setTimeout(() => old.remove(), 260); }, 450); // the water needs a moment to be there too
   };
   // what was changed on the old page meanwhile is saved first, and is not in the new one yet: then it loads once more
