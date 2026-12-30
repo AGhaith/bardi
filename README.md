@@ -82,7 +82,7 @@ A mirage opens in edit mode. Click to select, drag to move, double-click to chan
 
 **Notes and presenter view.** Type what you want to say in the **Notes** field under each slide. Press `S` to open the presenter view: the current and next slide, your notes, a timer and the clock. Put it on your laptop screen, the mirage on the projector, and move through the slides from either window. If nothing opens, allow pop-ups for the page. The presenter view and the pointing tools need the mirage opened through `serve.py` or a website, not as a file.
 
-**Export HTML** in the sidebar gives you one file to send. It opens in any browser, offline, without Bardi. Your notes are left out of it. They are still in the mirage file, so anyone who has that file, or your website, can read them.
+**Export web page** in the sidebar gives you one file to send. It opens in any browser, offline, without Bardi. Your notes are left out of it. They are still in the mirage file, so anyone who has that file, or your website, can read them.
 
 > [!IMPORTANT]
 > If your agent changes a mirage you have open, reload the tab to see it. Until you do, the editor refuses to save, so your tab cannot overwrite the agent's work.

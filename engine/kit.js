@@ -228,7 +228,7 @@
     <button data-act="presenter" title="Presenter view (S)" aria-label="Open presenter view">${icon(I.screens)}</button>
     <button data-act="theme" title="Light or dark (D)" aria-label="Switch between light and dark">${icon(I.theme)}</button>
     <button data-act="edit" title="Edit (E)" aria-label="Edit">${icon(I.edit)}</button>
-    <button data-act="export" title="Export HTML · one file, works offline" aria-label="Export HTML">${icon(I.export)}</button>
+    <button data-act="export" title="Export a web page · one file, works offline" aria-label="Export a web page">${icon(I.export)}</button>
     <button data-act="full" title="Full screen (F)" aria-label="Full screen">${icon(I.present)}</button>`;
   const key = k => `<kbd>${keys(k)}</kbd>`;
   const side = document.createElement('aside');
@@ -243,7 +243,7 @@
     <button class="kit-row" data-act="presenter" title="A second window with your notes, the next slide and a timer">${icon(I.screens)}<span>Presenter view</span>${key('S')}</button>
     <button class="kit-row" data-act="play">${icon(I.play)}<span>Play animations</span>${key('A')}</button>
     <button class="kit-row" data-act="theme">${icon(I.theme)}<span>Light or dark</span>${key('D')}</button>
-    <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export HTML</span></button>
+    <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export web page</span></button>
     <h4>Look</h4>
     <div class="kit-looks" role="group" aria-label="Look">${LOOKS.map(l => `<button data-look-name="${l}" aria-pressed="false" title="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}" aria-label="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}"></button>`).join('')}</div>
     <button class="kit-row kit-switch" role="switch" data-act="counter" title="The number in the corner of every slide">${icon(I.count)}<span>Slide counter</span></button>
@@ -1522,7 +1522,7 @@
       toast(window.parent === window ? 'Export failed. Open the mirage through serve.py and try again.' : 'Export failed. Try again in a moment.');
     } finally {
       buttons.forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); });
-      label.textContent = 'Export HTML';
+      label.textContent = 'Export web page';
     }
   }
 

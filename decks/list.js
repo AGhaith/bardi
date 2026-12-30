@@ -12,7 +12,7 @@ window.DECKS = [
     file: 'decks/dot.html',
     title: 'It’s only a dot',
     session: '2D demo',
-    about: 'How far flat shapes go: one dot bounces, draws a coast, becomes a flock, opens a landscape and sets off a machine. HTML and CSS only.',
+    about: 'How far flat shapes go: one dot bounces, draws a coast, becomes a flock, opens a landscape and sets off a machine.',
     slides: 8,
     date: '2026-12-26',
   },
