@@ -16,7 +16,7 @@ export function find(list, path) {
     else if (c === '"' || c === "'" || c === '`') {
       const from = k;
       for (k++; k < list.length && list[k] !== c; k++) if (list[k] === '\\') k++;
-      const own = open.at(-1), name = list.slice(0, from).match(/(\w+)['"]?\s*:\s*$/)?.[1];
+      const own = open.at(-1), name = list.slice(Math.max(0, from - 99), from).match(/(\w+)['"]?\s*:\s*$/)?.[1];
       if (own && name === 'file' && list.slice(from + 1, k).replace(/\\(.)/g, '$1') === path) own.hit = true;
       if (own && ['title', 'dune', 'about'].includes(name)) own[name] = [from, k + 1];
     }
@@ -24,7 +24,7 @@ export function find(list, path) {
   return null;
 }
 
-const said = (list, at) => at ? list.slice(at[0] + 1, at[1] - 1).replace(/\\u([\da-f]{4})|\\(.)/gi, (_, hex, c) => hex ? String.fromCharCode(parseInt(hex, 16)) : c === 'n' ? ' ' : c) : '';
+const said = (list, at) => at ? list.slice(at[0] + 1, at[1] - 1).replace(/\\u([\da-f]{4})|\\(.)/gi, (_, hex, c) => hex ? String.fromCharCode(parseInt(hex, 16)) : 'nrt'.includes(c) ? ' ' : c) : '';
 /** A deck's title as the menu shows it, or ''. */
 export const titleIn = (list, path) => said(list, find(list, path)?.title);
 /** The dune a deck is in, or ''. A dune is a name that decks share; without decks there is none. */
