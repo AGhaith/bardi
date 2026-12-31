@@ -36,6 +36,15 @@ jobs:
         working-directory: service
       - run: cargo test --release --locked
       - run: npx --yes @tauri-apps/cli@2.13.1 build --bundles ${{ matrix.bundle }}
+      - name: .bardi files have their own icon after installing
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          Start-Process (Get-ChildItem target/release/bundle/nsis/*-setup.exe).FullName -ArgumentList '/S' -Wait
+          $kind = (Get-ItemProperty 'HKCU:\Software\Classes\.bardi').'(default)'
+          $icon = (Get-ItemProperty "HKCU:\Software\Classes\$kind\DefaultIcon").'(default)'
+          "$kind -> $icon"
+          if ($icon -notlike '*\deck.ico' -or -not (Test-Path $icon)) { throw '.bardi files do not have their own icon' }
       - uses: actions/upload-artifact@v4
         with:
           name: bardi-${{ matrix.name }}
