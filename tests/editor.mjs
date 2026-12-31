@@ -686,9 +686,10 @@ try {
     await page.reload();
     await page.evaluate(() => scrollTo(0, 0));
     await first.locator('img').first().waitFor({ state: 'attached' });
-    await first.locator('iframe').waitFor({ state: 'attached' });
-    assert.ok(await first.locator('img').count() >= 2, 'the old picture stays over the deck that runs for a new one');
-    await page.waitForFunction(() => !document.querySelector('[data-deck="0"] iframe'));
+    await page.locator('iframe.studio').waitFor({ state: 'attached' });
+    assert.ok(await first.locator('img').count() >= 2, 'the old picture stays while a new one is taken');
+    await first.evaluate(e => { window.kept = e.firstChild; });
+    await page.waitForFunction(() => document.querySelector('[data-deck="0"]').firstChild !== window.kept);
     writeFileSync(lots, few);
   }
 
