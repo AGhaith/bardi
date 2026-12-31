@@ -344,7 +344,11 @@ pub fn save_deck(app: tauri::AppHandle, request: tauri::ipc::Request) -> Result<
     let name = request.headers().get("name").and_then(|p| server::decode(p.to_str().ok()?)).ok_or("No name")?;
     let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err("No deck".into()) };
     if !body.starts_with(b"\x1f\x8b") { return Err("Not a deck".into()) }
-    new_file(&app.path().download_dir().map_err(text)?, &name, "", "bardi", body).map_err(text)
+    let dir = app.path().download_dir().map_err(text)?;
+    let file = new_file(&dir, &name, "", "bardi", body).map_err(text)?;
+    #[cfg(target_os = "macos")]
+    crate::icon::dress(&app, &dir.join(&file), body);
+    Ok(file)
 }
 
 fn new_file(dir: &Path, name: &str, after: &str, end: &str, body: &[u8]) -> io::Result<String> {

@@ -396,6 +396,17 @@ try {
   await page.waitForFunction(() => put > 0);
   assert.equal(await page.evaluate(() => put), 1, 'only the changed thumbnail is put in');
 
+  // measured while nothing is on screen, as in a window that is being opened: the pictures get their size when there is one
+  await page.evaluate(() => {
+    put = 0;
+    document.querySelector('.kit-strip').style.display = 'none';
+    document.querySelector('.stage > .slide :is(h1, h2)').style.color = 'green';
+    document.querySelector('.kit-notes textarea').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  });
+  await page.waitForFunction(() => put > 0);
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => { document.querySelector('.kit-strip').style.display = ''; done(); }))));
+  await page.waitForFunction(() => [...document.querySelectorAll('.kit-strip .kit-stage')].every(s => Number(s.style.zoom || s.firstElementChild?.style.zoom) > .05), null, { timeout: 5000 });
+
   // the place of a slide the assistant is writing: free in the strip, never in the file, and gone when nothing is written
   const place = () => page.evaluate(() => [...document.querySelectorAll('.kit-strip > *')].findIndex(e => e.className === 'kit-next') + 1);
   await page.evaluate(() => markSlide([], 'Editing', 3));

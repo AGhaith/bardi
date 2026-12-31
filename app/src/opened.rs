@@ -20,9 +20,12 @@ pub fn open(app: &AppHandle, path: PathBuf) {
 
 /// The content of the file, once. Empty if none was opened.
 #[tauri::command(async)]
-pub fn opened_file(opened: State<Opened>) -> Result<tauri::ipc::Response, String> {
-    let path = opened.0.lock().unwrap_or_else(|e| e.into_inner()).take();
-    path.map_or(Ok(Vec::new()), |p| read(&p)).map(tauri::ipc::Response::new)
+pub fn opened_file(#[allow(unused)] app: AppHandle, opened: State<Opened>) -> Result<tauri::ipc::Response, String> {
+    let Some(path) = opened.0.lock().unwrap_or_else(|e| e.into_inner()).take() else { return Ok(tauri::ipc::Response::new(Vec::new())) };
+    let body = read(&path)?;
+    #[cfg(target_os = "macos")]
+    if !crate::icon::dressed(&path) { crate::icon::dress(&app, &path, &body) }
+    Ok(tauri::ipc::Response::new(body))
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {

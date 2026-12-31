@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agents;
+#[cfg(target_os = "macos")]
+mod icon;
 mod library;
 mod opened;
 mod server;
