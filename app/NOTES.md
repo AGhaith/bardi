@@ -1,9 +1,10 @@
 ### New in 1.1.10
 
 - **Icons in the colours of the mirage.** A `.bardi` file now shows the colours of its first slide, in Finder on the Mac and in File Explorer on Windows. Save an older file again to colour it too. On Windows, `.bardi` files also have their own icon again instead of the app's.
-- **Made by @you.** A shared mirage shows your username. Bardi no longer asks for a name. On a link you shared before, press "Update shared mirage" once.
-- **Report a mirage** in the store or on the page of a shared link, right where you are. You need no account, and nobody but the Bardi team sees it.
+- **Your name on it.** A shared mirage shows your username. Bardi no longer asks for a name. On a link you shared before, press "Update shared mirage" once.
+- **Report a mirage** in the store or on the page of a shared link. Point at what is wrong on the slide, then say why. You need no account, and nobody but the Bardi team sees it.
 - **Slide pictures** in the strip no longer stay blank after a change. Found by @ahmeddshaban.
+- **Dunes** show their mirages neatly again: the pictures on the card no longer cover each other.
 - **On Windows with 1.1.8 or older,** download the setup file below once and run it. Updates inside Bardi work from 1.1.9 on.
 
 ### New in 1.1.9
