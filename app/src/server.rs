@@ -174,6 +174,8 @@ fn answer(mut request: Request, root: &Path, port: u16, signed_in: &dyn Fn(&str)
         Method::Put if is_deck(root, &file) => {
             let mut body = Vec::new();
             request.as_reader().read_to_end(&mut body)?;
+            // the page was closed while it sent this: half a deck must not replace a whole one
+            if request.body_length().is_some_and(|all| body.len() < all) { return fail(request, 400, "Only a part of the deck arrived") }
             let saved = patiently(|| {
                 let _guard = SAVING.lock().unwrap_or_else(|e| e.into_inner());
                 // looked at before every try: whoever had the deck open may have changed it
@@ -268,6 +270,15 @@ mod tests {
         assert!(send("PUT", "/decks/kit.js", &me, "", "x").starts_with("HTTP/1.1 403"));
         assert!(send("PUT", "/decks/a%20b.html", &me, &format!("If-Match: {version}\r\n"), "two").starts_with("HTTP/1.1 204"));
         assert_eq!(fs::read_to_string(root.join("decks/a b.html")).unwrap(), "two");
+
+        // a page that is closed while it saves sends only a part: the deck stays as it is
+        let version = etag(&root.join("decks/a b.html")).unwrap();
+        let mut cut = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        cut.write_all(format!("PUT /decks/a%20b.html HTTP/1.1\r\nHost: {me}\r\nIf-Match: {version}\r\nContent-Length: 9000\r\n\r\nhalf").as_bytes()).unwrap();
+        cut.shutdown(std::net::Shutdown::Write).unwrap();
+        let mut answer = String::new();
+        let _ = cut.read_to_string(&mut answer);
+        assert_eq!(fs::read_to_string(root.join("decks/a b.html")).unwrap(), "two", "{answer}");
 
         fs::create_dir_all(root.join("engine")).unwrap();
         fs::write(root.join("engine/kit.css"), "css").unwrap();

@@ -48,6 +48,14 @@ class SaveTest(unittest.TestCase):
         self.assertEqual(self.ask("PUT", body="third", If_Match=version)[0], 204)
         self.assertEqual(self.deck.read_text(), "third")
 
+    def test_half_a_save_changes_nothing(self):
+        _, version = self.ask("GET")
+        with socket.create_connection(self.host.split(":"), timeout=5) as cut:
+            cut.sendall(f"PUT /decks/a.html HTTP/1.1\r\nHost: {self.host}\r\nIf-Match: {version}\r\nContent-Length: 9000\r\n\r\nhalf".encode())
+            cut.shutdown(socket.SHUT_WR)
+            self.assertIn(b" 400 ", cut.recv(200))
+        self.assertEqual(self.deck.read_text(), "first")
+
     def test_out_of_date_tab_cannot_overwrite(self):
         _, version = self.ask("GET")
         self.deck.write_text("agent's work")
