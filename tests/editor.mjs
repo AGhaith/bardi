@@ -436,6 +436,15 @@ try {
   assert.equal(await place(), 0);
   await page.evaluate(() => markSlide([], 'Editing'));
 
+  // every slide that the keyboard reaches in the strip is fully in sight
+  await page.evaluate(() => { const strip = document.querySelector('.kit-strip'); strip.scrollLeft = 0; strip.style.maxWidth = strip.querySelector('.kit-tile').offsetWidth * 2.6 + 'px'; }); // the third is cut
+  await page.locator('.kit-strip .kit-tile').first().focus();
+  for (const _ of Array(12)) {
+    await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate(() => { const strip = document.querySelector('.kit-strip').getBoundingClientRect(), tile = document.activeElement.closest('.kit-strip .kit-tile')?.getBoundingClientRect(); return !tile || tile.left >= strip.left && tile.right <= strip.right; }), 'the slide with the keyboard is in sight');
+  }
+  await page.evaluate(() => { document.querySelector('.kit-strip').style.maxWidth = ''; });
+
   // Next pressed again before a slow slide is up: every press counts, and the talk never goes back
   await page.goto('about:blank'); // from another slide of the same mirage, #1 alone would not load it again
   await page.goto(`http://127.0.0.1:${port}/decks/own.html#1`);

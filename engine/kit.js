@@ -1034,6 +1034,8 @@
     document.querySelectorAll('.kit-strip .kit-tile, .kit-overview .kit-tile').forEach(t => t.classList.toggle('is-current', Number(t.dataset.i) === at));
     if (at !== from) strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); // the same slide again: the strip may be where the work is
   };
+  // a browser leaves a slide that is half in sight where it is
+  strip.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) e.target.closest('.kit-tile')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   strip.addEventListener('wheel', e => {
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { strip.scrollLeft += e.deltaY; e.preventDefault(); }
   }, { passive: false });
