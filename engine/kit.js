@@ -1440,7 +1440,9 @@
   // a file that cannot be loaded keeps its address and is named at the end, so one lost picture does not stop the export
   const embeddedURL = (ref, base, assets) => packedURL(ref, base, assets).catch(err => {
     console.warn('Left out of the export:', ref, err);
-    assets.lost.add(decodeURI(ref.split(/[?#]/)[0].split('/').pop() || ref));
+    let name = ref.split(/[?#]/)[0].split('/').pop() || ref;
+    try { name = decodeURI(name); } catch {} // 100%.png
+    assets.lost.add(name);
     return ref;
   });
   const packedURL = async (ref, base, assets) => {
@@ -1460,8 +1462,10 @@
     const used = new Set([...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/['"]/g, '')));
     css = css.replace(/@font-face\s*{[^}]*?font-family:\s*['"]?([^'";]+)['"]?;[^}]*}/g, (face, family) => used.has(family) ? face : '');
     const pattern = /url\(\s*(['"]?)(.*?)\1\s*\)/gi;
-    const urls = await Promise.all([...css.matchAll(pattern)].map(async match =>
-      `url("${await embeddedURL(match[2].trim(), base, assets)}")`));
+    const urls = await Promise.all([...css.matchAll(pattern)].map(async match => {
+      const ref = match[2].trim(), url = await embeddedURL(ref, base, assets);
+      return url === ref ? match[0] : `url("${url}")`; // one that stays keeps its quotes: a drawing inside it has its own
+    }));
     let index = 0;
     return css.replace(pattern, () => urls[index++]);
   };
@@ -1472,10 +1476,12 @@
     for (const node of doc.querySelectorAll('[style]')) {
       node.setAttribute('style', await inlineCSS(node.getAttribute('style'), document.baseURI, assets));
     }
-    for (const link of doc.querySelectorAll('link[rel="stylesheet"]')) {
-      const url = new URL(link.getAttribute('href'), document.baseURI).href;
+    const links = [...doc.querySelectorAll('link[rel="stylesheet"]')], urlOf = link => new URL(link.getAttribute('href'), document.baseURI).href, linked = new Set(links.map(urlOf));
+    for (const link of links) {
+      const url = urlOf(link), css = await (await fetchAsset(url)).text();
       const style = doc.createElement('style');
-      style.textContent = await inlineCSS(await (await fetchAsset(url)).text(), url, assets);
+      // the fonts are linked and imported: once is enough
+      style.textContent = await inlineCSS(css.replace(/@import url\((['"])(.*?)\1\);/g, (all, _, ref) => linked.has(new URL(ref, url).href) ? '' : all), url, assets);
       link.replaceWith(style);
     }
   };

@@ -657,6 +657,16 @@ try {
   });
   assert.ok(spread[0] > 120 && spread[1] < 60, `the picture is cropped: ${spread}. The file: ${(await (await fetch(`http://127.0.0.1:${port}/decks/blocks.html`)).text()).slice(0, 200)}`);
 
+  // an exported page is whole: a drawing in single quotes stays, a lost picture with a % in its name is named, the fonts are in it once
+  const drawing = `url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/%3E')`;
+  writeFileSync(join(copy, 'decks/out.html'), readFileSync(join(copy, 'decks/dot.html'), 'utf8').replace('</head>', `<style>.drawn { background: ${drawing}; }</style></head>`).replace('</section>', '<i class="drawn"></i><img src="100%.png" alt=""></section>'));
+  await page.goto(`http://127.0.0.1:${port}/decks/out.html#1`);
+  const [exported] = await Promise.all([page.waitForEvent('download'), page.getByText('Export web page').click()]);
+  const whole = readFileSync(await exported.path(), 'utf8');
+  assert.ok(whole.includes(drawing), 'the drawing is in the exported page');
+  assert.doesNotMatch(whole, /@import/, 'the fonts are in it once');
+  await page.locator('.kit-toast', { hasText: 'missing: 100%.png' }).waitFor();
+
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');
 } finally {
