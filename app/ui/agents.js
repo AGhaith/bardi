@@ -155,7 +155,7 @@ See it as a tree: every decision opens the ones that hang on it. Ask in rounds, 
 Look up yourself what the decks or attached files can tell you. The decisions are theirs.
 When nothing is open any more, say the whole plan in a few lines, and ask in a last ask block if you should make it. Start only after a yes.]\n\n`;
 
-/** Splits an answer into blocks: { tag: 'p' | 'h' | 'ul' | 'ol' | 'pre', text or items }. */
+/** Splits an answer into blocks: { tag: 'p' | 'h' | 'ul' | 'ol' | 'pre' | 'quote' | 'table', text, items or rows }. `start` is the number of the first item, where it is not 1. */
 export const blocks = raw => {
   const out = [];
   let code = null, fresh = true;
@@ -163,11 +163,18 @@ export const blocks = raw => {
     if (/^\s*```/.test(line)) { if (code) code = null; else out.push(code = { tag: 'pre', text: '' }); fresh = true; continue; }
     if (code) { code.text += (code.text && '\n') + line; continue; }
     if (!line.trim()) { fresh = true; continue; }
-    const item = /^\s*(?:([-*•])|\d+[.)])\s+(.*)/.exec(line), head = /^#{1,6}\s+(.*)/.exec(line), last = out[out.length - 1];
+    const item = /^\s*(?:([-*•])|(\d+)[.)])\s+(.*)/.exec(line), head = /^#{1,6}\s+(.*)/.exec(line), last = out[out.length - 1];
     if (head) { out.push({ tag: 'h', text: head[1] }); fresh = true; continue; }
-    if (item) {
+    const quote = /^\s*>\s?(.*)/.exec(line);
+    if (quote) {
+      if (!fresh && last?.tag === 'quote') last.text += '\n' + quote[1]; else out.push({ tag: 'quote', text: quote[1] });
+    } else if (/^\s*\|.*\|\s*$/.test(line) || !fresh && last?.tag === 'table' && /^\s*\|/.test(line)) { // the last row may still be growing
+      if (fresh || last?.tag !== 'table') out.push({ tag: 'table', rows: [] });
+      const row = line.trim().replaceAll('\\|', '\0').replace(/^\||\|$/g, '').split('|').map(cell => cell.trim().replaceAll('\0', '|'));
+      if (!row.every(cell => /^:?-+:?$/.test(cell))) out[out.length - 1].rows.push(row);
+    } else if (item) {
       const tag = item[1] ? 'ul' : 'ol';
-      if (last?.tag === tag) last.items.push(item[2]); else out.push({ tag, items: [item[2]] });
+      if (last?.tag === tag) last.items.push(item[3]); else out.push({ tag, items: [item[3]], ...(item[2] > 1 && { start: +item[2] }) }); // it goes on after points in between
     } else if (!fresh && last?.items) last.items[last.items.length - 1] += ' ' + line.trim();
     else if (!fresh && last?.tag === 'p') last.text += '\n' + line;
     else out.push({ tag: 'p', text: line });

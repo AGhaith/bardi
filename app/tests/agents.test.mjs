@@ -41,6 +41,8 @@ assert.deepEqual(models('agy', 'Fetching available models...\ngemini-3.8-flash-h
 
 assert.deepEqual(blocks('# Done\nI did:\n- one\n  more\n- two\n\n1. a\n```css\nb {}\n\nc\n```\nend\nline'),
   [{ tag: 'h', text: 'Done' }, { tag: 'p', text: 'I did:' }, { tag: 'ul', items: ['one more', 'two'] }, { tag: 'ol', items: ['a'] }, { tag: 'pre', text: 'b {}\n\nc' }, { tag: 'p', text: 'end\nline' }]);
+assert.deepEqual(blocks('| A | B |\n|---|:-:|\n| a \\| b |  |\n| grow\n\n> one\n> two\n\n1. a\n   - in\n2. b\n\n|x| is a size'),
+  [{ tag: 'table', rows: [['A', 'B'], ['a | b', ''], ['grow']] }, { tag: 'quote', text: 'one\ntwo' }, { tag: 'ol', items: ['a'] }, { tag: 'ul', items: ['in'] }, { tag: 'ol', items: ['b'], start: 2 }, { tag: 'p', text: '|x| is a size' }]);
 // deck names in any script, and never more than the name
 for (const [input, used] of [['/x/decks/قهوة-اليوم.html', ['decks/قهوة-اليوم.html']], ["cp decks/é.html 'decks/日本 2.html'", ['decks/é.html', 'decks/日本 2.html']], ['ls decks/ "a.html"', []]])
   assert.deepEqual(play('codex', { type: 'item.completed', item: { id: '1', type: 'command_execution', command: input } })[0], { used });

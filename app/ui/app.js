@@ -220,7 +220,9 @@ const inline = raw => raw.split(/(\*\*[^*\n]+\*\*|\*[^\s*][^*\n]*\*|`[^`\n]+`|\[
 const write = (el, raw) => blocks(raw).forEach((block, k) => {
   const now = JSON.stringify(block), old = el.children[k];
   if (old?.source === now) return; // only the end of a growing answer changes
-  const fresh = block.tag === 'pre' ? make('pre', {}, make('code', { textContent: block.text })) : block.items ? make(block.tag, {}, ...block.items.map(i => make('li', {}, ...inline(i)))) : make(block.tag === 'h' ? 'h3' : 'p', {}, ...inline(block.text));
+  const fresh = block.tag === 'pre' ? make('pre', {}, make('code', { textContent: block.text }))
+    : block.rows ? make('div', { className: 'rows', tabIndex: 0 }, make('table', {}, ...block.rows.map((row, n) => make('tr', {}, ...row.map(cell => make(n ? 'td' : 'th', { dir: 'auto' }, ...inline(cell)))))))
+    : block.items ? make(block.tag, block.start ? { start: block.start } : {}, ...block.items.map(i => make('li', {}, ...inline(i)))) : make({ h: 'h3', quote: 'blockquote' }[block.tag] || 'p', {}, ...inline(block.text));
   fresh.source = now;
   if (old) old.replaceWith(fresh); else el.append(fresh);
 });
