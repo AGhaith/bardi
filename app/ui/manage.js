@@ -84,7 +84,8 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
     const now = text.decode(await read(LIST));
     return (await invoke('list_files')).filter(f => DECK.test(f.path) && find(now, f.path)).map(f => ({ file: f.path, title: titleIn(now, f.path) || f.path.slice(6, -5), dune: duneIn(now, f.path) }));
   };
-  const dunesOf = decks => [...new Set(decks.map(d => d.dune).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const { compare } = new Intl.Collator(undefined, { numeric: true }); // Lesson 2 before Lesson 10
+  const dunesOf = decks => [...new Set(decks.map(d => d.dune).filter(Boolean))].sort(compare);
   const put = (files, dune) => list(now => files.reduce((text, file) => putIn(text, file, dune), now));
   const nameFree = async name => { if (dunesOf(await all()).includes(name)) throw new Error('You have a dune with this name already.'); };
   const NAME = { label: 'Name of the dune', most: 60 };
@@ -96,7 +97,7 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
       field: { ...NAME, label: others.length || now ? 'Or into a new dune' : NAME.label, value: '' }, yes: 'Make the dune', act: async name => { await nameFree(name); await to(name)(); } });
   };
   const gather = async dune => {
-    const decks = await all();
+    const decks = (await all()).sort((a, b) => (dune && (b.dune === dune) - (a.dune === dune)) || compare(a.title, b.title)); // its own first
     ask({ title: dune ? `Mirages in “${dune}”` : 'New dune', words: dune ? '' : 'A dune keeps mirages together, for example those of one course or one client.', field: dune ? null : { ...NAME, value: '' }, yes: dune ? 'Save' : 'Make the dune',
       picks: decks.map(d => ({ value: d.file, words: d.title, more: d.dune && d.dune !== dune ? `in ${d.dune}` : '', on: dune && d.dune === dune })),
       act: async (name, picked) => {
