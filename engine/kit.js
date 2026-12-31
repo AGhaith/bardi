@@ -1610,7 +1610,7 @@
   }).catch(() => null) : null;
   const put = async version => {
     if (conflict) return version;
-    setSave('saving');
+    if (status.dataset.state !== 'error') setSave('saving'); // no blinking while it tries again
     const sent = last, body = deckText(), slides = slidesNow().map(htmlOf);
     sending = sent;
     try {
@@ -1639,7 +1639,8 @@
       if (restyled && last === sent && !typing && window.parent === window) location.reload();
       return known;
     } catch (err) {
-      setSave('error', err instanceof TypeError && window.parent !== window ? 'Press Save now to try again. Your changes are kept here until then.' : `${err.message}.${err instanceof TypeError ? ' Is serve.py still running?' : ''}`); // no answer at all is a TypeError
+      setSave('error', err instanceof TypeError && window.parent !== window ? 'Trying again in a moment. Your changes are kept here until then.' : `${err.message}.${err instanceof TypeError ? ' Is serve.py still running?' : ''}`); // no answer at all is a TypeError
+      if (!leaving && !saveTimer) saveTimer = setTimeout(write, 4000); // the file has to get it, also when nothing more is changed
       return version;
     }
   };

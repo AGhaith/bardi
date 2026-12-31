@@ -5,6 +5,7 @@
 - **Report a mirage** in the store or on the page of a shared link. Point at what is wrong on the slide, then say why. You need no account, and nobody but the Bardi team sees it.
 - **Slide pictures** in the strip no longer stay blank after a change. Found by @ahmeddshaban.
 - **Dunes** show their mirages neatly again: the pictures on the card no longer cover each other.
+- **Saving is safer.** Closing a mirage in the middle of a save no longer leaves half of it in the file.
 - **On Windows with 1.1.8 or older,** download the setup file below once and run it. Updates inside Bardi work from 1.1.9 on.
 
 ### New in 1.1.9
