@@ -169,8 +169,7 @@ try {
   await page.keyboard.type('Next year');
   assert.equal(await page.locator('.stage > .slide').count(), count + 1, 'N adds one slide, and is a letter while typing');
   assert.equal(await page.locator('.stage > .slide').last().locator('h2').innerText(), 'Next year', 'typing replaces its heading');
-  await page.waitForTimeout(1200);
-  assert.ok(await page.evaluate(() => { const t = document.querySelector('.kit-strip .is-current').getBoundingClientRect(), s = document.querySelector('.kit-strip').getBoundingClientRect(); return t.left >= s.left && t.right <= s.right + 1; }), 'its thumbnail is in view');
+  await page.waitForFunction(n => { const now = document.querySelector('.kit-strip .is-current'), t = now?.getBoundingClientRect(), s = document.querySelector('.kit-strip').getBoundingClientRect(); return document.querySelectorAll('.kit-strip .kit-tile').length === n && t.width && t.left >= s.left && t.right <= s.right + 1; }, count + 1).catch(() => assert.fail('its thumbnail is in view'));
   await page.locator('.kit-strip .kit-tile').nth(1).getByRole('button', { name: 'Duplicate slide' }).click();
   const labels = await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.getAttribute('aria-label')));
   assert.ok(labels.every((l, k) => l.startsWith(`Slide ${k + 1}: `)), 'the slide numbers a screen reader says follow the order');
