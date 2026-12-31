@@ -6,12 +6,12 @@ const run = (words, look = '') => `<a:r><a:rPr lang="en-US"${look}/><a:t>${words
 const box = (type, ...paras) => `<p:sp><p:nvSpPr><p:cNvPr id="2" name="x"/><p:cNvSpPr/><p:nvPr>${type === null ? '' : `<p:ph${type && ` type="${type}"`}/>`}</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/>${paras.join('')}</p:txBody></p:sp>`;
 const pic = (id, more = '', cut = '') => `<p:pic><p:nvPicPr><p:cNvPr id="4" name="Picture 1" descr="A &quot;red&quot; cat"/><p:cNvPicPr/><p:nvPr>${more}</p:nvPr></p:nvPicPr><p:blipFill><a:blip r:embed="${id}"/>${cut}</p:blipFill><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="6096000" cy="3048000"/></a:xfrm></p:spPr></p:pic>`;
 const frame = (kind, inner = '') => `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="x"/></p:nvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/${kind}">${inner}</a:graphicData></a:graphic></p:graphicFrame>`;
-/** A file with these slides: each is its shapes, or { shapes, set, links }. */
+/** A file with these slides: each is its shapes, or { shapes, bg, set, links }. */
 const file = (list, more = {}) => {
   const files = { 'ppt/presentation.xml': `<p:presentation><p:sldIdLst>${list.map((_, k) => `<p:sldId id="${k + 256}" r:id="r${k}"/>`).join('')}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>`, 'ppt/_rels/presentation.xml.rels': rels(Object.fromEntries(list.map((_, k) => [`r${k}`, `slides/slide${k + 1}.xml`]))), ...more };
   list.forEach((s, k) => {
-    const { shapes, set = '', links = {} } = typeof s === 'string' ? { shapes: s } : s;
-    files[`ppt/slides/slide${k + 1}.xml`] = `<p:sld xmlns:a="x"${set}><p:cSld><p:spTree>${shapes}</p:spTree></p:cSld></p:sld>`;
+    const { shapes, bg = '', set = '', links = {} } = typeof s === 'string' ? { shapes: s } : s;
+    files[`ppt/slides/slide${k + 1}.xml`] = `<p:sld xmlns:a="x"${set}><p:cSld>${bg}<p:spTree>${shapes}</p:spTree></p:cSld></p:sld>`;
     files[`ppt/slides/_rels/slide${k + 1}.xml.rels`] = rels(links);
   });
   return zip(files);
@@ -60,6 +60,27 @@ assert.deepEqual([few.full, more.full, most.full], [[], [], [1]]);
 
 // Arabic runs from right to left
 assert.ok((await convert(box('title', para('قهوة الصباح')))).html.includes('<html lang="ar" dir="rtl">'));
+
+// the background of the slide, of its layout or of the theme, with what the template draws on it, and words that can be read there
+const flat = c => `<a:solidFill><a:srgbClr val="${c}"/></a:solidFill>`, set = inner => `<p:bg><p:bgPr>${inner}<a:effectLst/></p:bgPr></p:bg>`, spot = (x, y, w, h) => `<a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm>`;
+const themed = (slides, layout = '', master = '<p:bg><p:bgRef idx="1002"><a:schemeClr val="bg1"/></p:bgRef></p:bg>', shapes = '') => fromPowerPoint(file(slides.map(s => ({ ...s, links: { l: '../slideLayouts/slideLayout1.xml', p: '../media/image1.png' } })), {
+  'ppt/media/image1.png': 'png', 'ppt/slideLayouts/slideLayout1.xml': `<p:sldLayout><p:cSld>${layout}<p:spTree/></p:cSld></p:sldLayout>`, 'ppt/slideLayouts/_rels/slideLayout1.xml.rels': rels({ m: '../slideMasters/slideMaster1.xml' }),
+  'ppt/slideMasters/slideMaster1.xml': `<?xml version="1.0"?><p:sldMaster><p:cSld>${master}<p:spTree>${shapes}</p:spTree></p:cSld><p:clrMap bg1="dk1" tx1="lt1"/><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:defRPr></a:lvl1pPr></p:titleStyle></p:txStyles></p:sldMaster>`,
+  'ppt/slideMasters/_rels/slideMaster1.xml.rels': rels({ t: '../theme/theme1.xml' }),
+  'ppt/theme/theme1.xml': `<a:theme><a:themeElements><a:clrScheme><a:dk1><a:srgbClr val="102030"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:accent1><a:srgbClr val="FFCC00"/></a:accent1></a:clrScheme><a:fmtScheme><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:gradFill><a:gsLst><a:gs pos="0"><a:schemeClr val="phClr"/></a:gs><a:gs pos="100000"><a:srgbClr val="000000"/></a:gs></a:gsLst><a:lin ang="5400000"/></a:gradFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>` }));
+const words = { shapes: box('title', para('Night')) + box('', para('One'), para('Two')) };
+deck = await themed([words, words, { ...words, bg: set(flat('FFFFFF')) }]);
+assert.ok(deck.html.includes('{ background: linear-gradient(180deg, #102030 0%, #000000 100%) #ffffff; }'), deck.html);
+assert.deepEqual([...deck.html.matchAll(/class="slide brought back (back-\d)/g)].map(m => m[1]), ['back-1', 'back-1', 'back-2'], 'slides with the same background share it');
+assert.ok(/\.back-1, [^}]*--fg: #ffffff;[^}]*--accent: #ffcc00;/.test(deck.html) && /\.back-2, [^}]*--bg: #ffffff; --fg: #12120f;/.test(deck.html), 'white words would be lost on white');
+assert.ok((await themed([words], set(flat('AA0000')))).html.includes('{ background: #aa0000; }'), 'the layout comes before the master');
+const whole = spot(0, 0, 12192000, 6858000), photo = pic('p').replace(/<a:xfrm>.*<\/a:xfrm>/, whole), wave = `<p:sp><p:nvSpPr><p:cNvPr id="9" name="Wave"/></p:nvSpPr><p:spPr>${spot(0, 6000000, 12192000, 858000)}<a:custGeom><a:pathLst><a:path w="10" h="10"><a:moveTo><a:pt x="0" y="5"/></a:moveTo><a:lnTo><a:pt x="10" y="0"/></a:lnTo><a:lnTo><a:pt x="10" y="10"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>${flat('00FF00')}</p:spPr></p:sp>`;
+deck = await themed([{ shapes: photo + words.shapes }, { shapes: photo }], '', undefined, wave);
+const drawing = Object.keys(deck.images).find(n => n.endsWith('.svg'));
+assert.ok(atob(deck.images[drawing]).includes('d="M0 429000L12192000 0L12192000 858000Z" fill="#00ff00"'), atob(deck.images[drawing]));
+[one, two] = parts(deck.html);
+assert.ok(!one.includes('<img') && two.includes('<img') && deck.html.includes(`url("${Object.keys(deck.images).find(n => n.endsWith('.png')).slice(6)}") 0px 0px / 1920px 1080px no-repeat, url("${drawing.slice(6)}") 0 0 / 100% 100%`), 'a photo behind words is a background, alone it is a picture');
+assert.deepEqual(deck.missing, []);
 
 // files that do not open say why
 const fails = (bytes, why) => assert.rejects(fromPowerPoint(bytes), why);
