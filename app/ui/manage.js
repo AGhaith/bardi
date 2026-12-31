@@ -6,7 +6,7 @@ import { starter, STARTER_SLIDES } from './starter.js';
 
 const LIST = 'decks/list.js', EMPTY = '// Every deck in this folder. The menu (../index.html) reads this list; add an entry per new deck.\nwindow.DECKS = [\n];\n', DECK = /^decks\/[^/\\]+\.html$/;
 
-export function startManage({ edited, renamed, make, invoke, play, openDeck, refresh, askChat, newPage, offerDune, frame, online, working, halt }) {
+export function startManage({ edited, renamed, make, invoke, play, openDeck, refresh, askChat, newPage, offerDune, pickFile, openFile, frame, online, working, halt }) {
   const text = new TextDecoder(), bytes = s => new TextEncoder().encode(s);
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, body) => invoke('write_file', body, { headers: { path: encodeURIComponent(path) } });
@@ -60,6 +60,9 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
       return { there };
     },
     chat: words => askChat(words, made) });
+
+  // a window of the app's own, because only a press in this page may open the file picker everywhere
+  const fromPowerPoint = () => ask({ title: 'Open a PowerPoint file', words: 'Bardi makes a mirage of it, with your words, pictures, tables and notes in the look of Bardi. You see it first, with a list of what could not come along, such as charts and animations.', yes: 'Choose a file', act: pickFile });
 
   const rename = ({ file, title }) => ask({ title: 'Rename mirage', field: { label: 'Title', value: title }, yes: 'Rename', act: async name => {
     if (name === title) return;
@@ -227,7 +230,7 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
 
   return {
     /** A message from the page with the decks. It can open a window or have a broken list repaired; what it says is checked against the list. */
-    async heard({ manage, file, onto, dune, out, x, y }) {
+    async heard({ manage, file, onto, dune, out, given, x, y }) {
       if (manage === 'good') return good();
       if (manage === 'drop') return drop({ file, onto, dune, out }).catch(why => { play('fail'); toast(why?.message || String(why)); });
       if (document.querySelector('dialog[open], #welcome')) return;
@@ -238,6 +241,8 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
         document.documentElement.style.setProperty('--from', known ? `${q.x + x}px ${q.y + y}px` : '50% 50%');
         return create(dune);
       }
+      if (manage === 'powerpoint') return fromPowerPoint();
+      if (manage === 'file') return given instanceof File ? openFile(given) : undefined;
       if (manage === 'gather') return gather();
       if (manage === 'dune' && dune) return open(dune, [['Rename', () => renameDune(dune)], ['Choose mirages', () => gather(dune)], ['Put it in the store', () => offerDune(dune)], ['Take apart', () => flatten(dune)]], x, y);
       if (manage !== 'deck' || typeof file !== 'string' || !DECK.test(file)) return;

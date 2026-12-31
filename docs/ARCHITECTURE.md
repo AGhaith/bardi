@@ -127,7 +127,9 @@ A `.bardi` file is gzipped JSON: `{ "bardi": 1, "html": …, "images": { "decks/
 
 A file can come from anyone, so it is shown before it is added. The server gives that page (`/opened/deck`) a sandbox policy: no address of its own, nothing but its own content and `engine/`. Adding uses `arrange()` in `bundle.js`, the same as the store, so no file here is replaced. From then on it runs next to the other decks, which is why the page warns about code and shows it.
 
-The file type is declared twice: `fileAssociations` in `app/tauri.conf.json`, and `app/Info.plist`, which adds the Mac icon. `app/hooks.nsh` sets the Windows icon. The drawings are `app/icons/source/deck*.svg`, packed like the app icon into `deck.icns` and `deck.ico`.
+`app/ui/pptx.js` makes such a deck from a PowerPoint file, and `opened.js` then treats it the same way. It reads the XML with regular expressions, like `attach.js`, so its tests run in plain Node. It keeps words, bullet levels, bold and italic text, pictures, tables, notes and hidden slides, and leaves PowerPoint's fonts, colours and positions behind. All text is escaped, and the deck holds no code. Whatever it leaves out goes into `missing`, which the preview lists by slide; a new kind of content belongs there until it can be brought over. Nothing is on screen while it works, so it estimates which text size fits.
+
+The file type is declared twice: `fileAssociations` in `app/tauri.conf.json`, and `app/Info.plist`, which adds the Mac icon. `app/hooks.nsh` sets the Windows icon. PowerPoint files are only in `Info.plist` and `hooks.nsh`, as a choice under Open with, because `fileAssociations` would make Bardi their standard app on Windows. The drawings are `app/icons/source/deck*.svg`, packed like the app icon into `deck.icns` and `deck.ico`.
 
 ## Sharing
 
