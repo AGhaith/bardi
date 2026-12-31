@@ -19,6 +19,11 @@ assert.equal(path, 'decks/my-deck-2.html');
 assert.deepEqual(files.map(f => f.path), ['decks/img/my-deck-b.png', 'decks/img/c.png', path], 'nothing that is here is written over');
 assert.equal(new TextDecoder().decode(files.at(-1).bytes), '<img src="img/a.png"><img src="img/my-deck-b.png"><img src="img/c.png"><i style="background:url(img/my-deck-b.png)">');
 await assert.rejects(arrange({ html: 1 }, 'x', new Set()), /damaged/);
+
+// Photo.png and photo.png are one file on Mac and Windows: nothing of their own is written over
+assert.equal(freeName('Coffee', new Set(['decks/Coffee.html'])), 'decks/coffee-2.html');
+const other = await arrange({ html: '<img src="img/photo.png"><img src="img/PHOTO.png"><img src="img/e\u0301.png">', images: { 'decks/img/photo.png': toText(new Uint8Array([1])), 'decks/img/PHOTO.png': toText(new Uint8Array([2])), 'decks/img/e\u0301.png': toText(new Uint8Array([3])) } }, 'Coffee', new Set(['decks/img/Photo.png', 'decks/img/\u00e9.png']), async () => new Uint8Array([1]));
+assert.deepEqual(other.files.slice(0, 3).map(f => f.path), ['decks/img/coffee-photo.png', 'decks/img/coffee-photo-2.png', 'decks/img/coffee-e.png']);
 console.log('bundle ok');
 
 // decks of one dune are one card, in their own order; one that is alone in its dune stays a deck
