@@ -177,30 +177,49 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
   };
   const settle = (deck, down, why) => act(down ? 'Taking it down' : 'Dismissing', async () => { await post('/store/settle', { id: deck.id, down, why: why.value }); await onwards(); });
   /** What the keeper reads about a mirage that was reported. */
-  const reportPage = deck => {
+  const reportPage = (deck, view) => {
+    const point = (r, row) => { // on the slide itself
+      view.contentWindow.postMessage({ marks: r.marks, go: r.marks[0]?.slide, locked: true }, '*');
+      row.parentNode.querySelectorAll('li').forEach(li => li.classList.toggle('on', li === row));
+    };
+    const rows = deck.reports.map(r => {
+      const row = make('li', {}, make('p', { textContent: r.why, dir: 'auto' }), ...(r.marks?.length ? [make('button', { className: 'link', textContent: `Show on slide ${[...new Set(r.marks.map(m => m.slide))].join(', ')}`, onclick: () => point(r, row) })] : []), make('time', { dateTime: r.at, textContent: new Date(r.at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) }));
+      return row;
+    }), k = Math.max(0, deck.reports.findIndex(r => r.marks?.length));
+    const ready = e => { if (!view.isConnected) return removeEventListener('message', ready); if (e.source === view.contentWindow) { removeEventListener('message', ready); point(deck.reports[k], rows[k]); } };
+    addEventListener('message', ready);
     const why = make('input', { placeholder: 'Reason. The author reads this.', ariaLabel: 'Reason', maxLength: 300, hidden: deck.link }); // a link has no place to show one
     return [make('div', { className: 'keeper' }, make('h3', { textContent: count(deck.reports.length, 'report') }),
-      make('ul', { className: 'said' }, ...deck.reports.map(r => make('li', {}, make('p', { textContent: r.why, dir: 'auto' }), make('time', { dateTime: r.at, textContent: new Date(r.at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) })))),
+      make('ul', { className: 'said' }, ...rows),
       ...(busy ? [p(busy, 'wait')] : [why, make('div', { className: 'row' }, button('Take it down', () => settle(deck, true, why)(), 'main'), button('Dismiss', () => settle(deck, false, why)(), 'again'))]), ...(failed ? [problem(failed)] : []))];
   };
-  /** For everybody else: the keeper gets it, nobody has to sign in. */
+  /** For everybody else: the keeper gets it, nobody has to sign in. The screen comes from the address that shows the mirage (service/report.js). */
   const reporting = deck => {
-    const box = make('div', { className: 'leave' }), first = make('button', { className: 'link', textContent: 'Report this mirage', onclick: () => {
-      const why = make('textarea', { rows: 3, maxLength: 1000, required: true, placeholder: 'What is wrong with it?', ariaLabel: 'What is wrong with it?' }), wrong = make('div');
-      const send = make('button', { className: 'main', textContent: 'Send report' }), no = make('button', { type: 'button', className: 'again', textContent: 'Cancel', onclick: () => { box.replaceChildren(first); first.focus(); } });
-      box.replaceChildren(make('form', { onsubmit: async e => {
-        e.preventDefault();
-        send.disabled = true;
-        wrong.replaceChildren();
-        try {
-          await account.open('/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ object: deck.object, why: why.value }) });
-          const thanks = p('Thank you. Your report was sent.');
-          thanks.setAttribute('role', 'status');
-          box.replaceChildren(thanks);
-          play('done');
-        } catch (error) { send.disabled = false; wrong.replaceChildren(problem(plain(error))); }
-      } }, why, wrong, make('div', { className: 'row' }, send, no)));
-      why.focus();
+    const box = make('div', { className: 'leave' });
+    const first = make('button', { className: 'link', textContent: 'Report this mirage', onclick: () => {
+      const at = first.getBoundingClientRect(), screen = make('iframe', { src: `${deck.view}/report`, title: 'Report this mirage' }), pop = make('dialog', { className: 'report', ariaLabel: 'Report this mirage' });
+      let sent = false;
+      const hear = e => {
+        if (e.source !== screen.contentWindow) return;
+        if (e.data?.report === 'sent') { sent = true; play('done'); }
+        if (e.data?.report === 'close') pop.close();
+      };
+      addEventListener('message', hear);
+      screen.onload = () => screen.focus();
+      pop.onclose = () => {
+        removeEventListener('message', hear);
+        pop.remove();
+        if (!sent) return first.focus();
+        const thanks = p('Thank you. Your report was sent.');
+        thanks.setAttribute('role', 'status');
+        box.replaceChildren(thanks);
+      };
+      // under the screen, so that there is a way out when it does not load
+      pop.append(p('Opening', 'wait'), button('Close', () => pop.close(), 'again'), screen);
+      document.documentElement.style.setProperty('--from', `${at.x + at.width / 2}px ${at.y + at.height / 2}px`);
+      document.body.append(pop);
+      play('tap');
+      pop.showModal();
     } });
     box.append(first);
     return box;
@@ -224,7 +243,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
     if (deck.offer) return offerPage(deck.offer);
     if (deck.decks) return dunePage(deck);
     const wait = waits(deck), own = mine?.own.find(d => d.id === deck.id);
-    const stage = make('div', { className: 'stage' }, frame(`${deck.view}/deck`, deck.title));
+    const stage = make('div', { className: 'stage' }, frame(`${deck.view}/${deck.reports ? 'marks' : 'deck'}`, deck.title));
     stage.firstChild.onload = e => e.target.focus({ preventScroll: true });
     return [upward(), stage,
       make('div', { className: 'facts' },
@@ -232,7 +251,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
         ...(deck.reports ? [] : [make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : wait ? [] : [button('Add to my mirages', add(deck, opened), 'main'), button('Use as a reference', add(deck, reference), 'again'), p(FREE)]),
           ...(failed ? [problem(failed)] : []),
           ...(wait || busy ? [] : own ? [leaving(own.path)] : [reporting(deck)]))])),
-      ...(deck.reports ? reportPage(deck) : mine?.keeper && !busy ? [keeping(deck)] : [])];
+      ...(deck.reports ? reportPage(deck, stage.firstChild) : mine?.keeper && !busy ? [keeping(deck)] : [])];
   };
 
   // ---------- the keeper's two pages ----------
