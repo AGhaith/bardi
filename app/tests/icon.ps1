@@ -5,6 +5,36 @@ $icon = (Get-ItemProperty "HKCU:\Software\Classes\$kind\DefaultIcon").'(default)
 "$kind -> $icon"
 if ($icon -notlike '*\deck.ico' -or -not (Test-Path $icon)) { throw '.bardi files do not have their own icon' }
 
+# Windows ignores what is installed for one user in a program that runs as administrator, as this does on GitHub. Explorer does not, so ask again as it would.
+if (-not $args) {
+  Add-Type -TypeDefinition @'
+using System; using System.ComponentModel; using System.Runtime.InteropServices;
+public static class Level {
+  [StructLayout(LayoutKind.Sequential)] struct Label { public IntPtr Sid; public uint Attributes; }
+  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+  [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ConvertStringSidToSid(string text, out IntPtr sid);
+  [DllImport("advapi32.dll")] static extern int GetLengthSid(IntPtr sid);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetTokenInformation(IntPtr token, int kind, ref Label label, int size);
+  public static void Medium() {
+    IntPtr token, sid;
+    if (!OpenProcessToken(GetCurrentProcess(), 0x88, out token) || !ConvertStringSidToSid("S-1-16-8192", out sid)) throw new Win32Exception();
+    var label = new Label { Sid = sid, Attributes = 0x20 };
+    if (!SetTokenInformation(token, 25, ref label, Marshal.SizeOf(typeof(Label)) + GetLengthSid(sid))) throw new Win32Exception();
+  }
+}
+'@
+  $class = 'CLSID\{5B0C6A7E-3C1D-4F0E-9A52-7D1F0E8C4B21}\InprocServer32'
+  foreach ($view in 'Registry64', 'Registry32') {
+    $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', $view).OpenSubKey("Software\Classes\$class")
+    "$view -> $(if ($key) { $key.GetValue('') } else { 'nothing' })"
+  }
+  [Level]::Medium()
+  powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath as-explorer
+  exit $LASTEXITCODE
+}
+"level: $((whoami /groups | Select-String 'S-1-16-\d+').Matches.Value)"
+
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System; using System.Runtime.InteropServices;
 public static class Shell {
