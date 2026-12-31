@@ -44,7 +44,7 @@ try {
   await page.locator('#undo').click();
   await marks(1);
   await page.mouse.move(x(.5), y(.5));
-  await page.mouse.click(x(.3) + 28, y(.3) - 1); // the cross beside its number
+  await page.mouse.click(x(.3) + 39, y(.3) - 20); // the cross beside its number
   await marks(0);
   for (let k = 0; k < 9; k++) await drag(.05 + k % 5 * .19, k < 5 ? .1 : .6, .13 + k % 5 * .19, k < 5 ? .2 : .7);
   await marks(8);

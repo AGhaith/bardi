@@ -6,22 +6,22 @@ const LAYER = String.raw`(() => {
   const all = () => [...document.querySelectorAll('.stage > .slide')], at = () => Math.max(0, all().findIndex(s => s.classList.contains('is-active'))), area = () => document.querySelector('.stage').getBoundingClientRect();
   const host = document.createElement('div'), root = host.attachShadow({ mode: 'closed' }), MOST = 8, SVG = 'http://www.w3.org/2000/svg';
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair';
-  root.innerHTML = '<style>svg.dim{position:absolute;inset:0;width:100%;height:100%;transition:opacity .28s}svg.none{opacity:0}.dim g rect{transition:opacity .2s}@starting-style{.dim g rect{opacity:0}}section div,.near{position:absolute;box-sizing:border-box;border-radius:10px;pointer-events:none}'
-    + '.near{border:2px solid #ffd58a;box-shadow:0 0 0 1.5px #191917b3,inset 0 0 0 1.5px #191917b3;background:#ffd58a24;opacity:0;transition:left .14s cubic-bezier(.23,1,.32,1),top .14s cubic-bezier(.23,1,.32,1),width .14s cubic-bezier(.23,1,.32,1),height .14s cubic-bezier(.23,1,.32,1),opacity .14s}.near.on{opacity:1}.near.drag{transition:opacity .14s;background:none;border-width:3px}'
-    + '.mark{border:3px solid #ffcb70;box-shadow:0 0 0 2px #191917cc,0 0 34px #ffcb7059;transition:opacity .16s,transform .16s cubic-bezier(.23,1,.32,1),box-shadow .2s}.mark.sel{box-shadow:0 0 0 2px #191917cc,0 0 0 5px #ffcb7066,0 0 44px #ffcb7080}.mark.gone{opacity:0;transform:scale(.97)}.new{animation:in .26s cubic-bezier(.23,1,.32,1)}.seen{animation:seen .7s cubic-bezier(.23,1,.32,1)}'
-    + '.mark i{position:absolute;width:13px;height:13px;box-sizing:border-box;border-radius:50%;background:#fff6e4;border:3px solid #ffcb70;box-shadow:0 0 0 2px #191917cc;opacity:0;transform:scale(.6);transition:opacity .14s,transform .14s cubic-bezier(.23,1,.32,1)}.sel i{opacity:1;transform:none}.mark i:nth-of-type(1){right:-8px;top:-8px}.mark i:nth-of-type(2){right:-8px;bottom:-8px}.mark i:nth-of-type(3){left:-8px;bottom:-8px}'
-    + '.mark b{position:absolute;left:-13px;top:-14px;height:28px;display:flex;border-radius:14px;overflow:hidden;background:#ffcb70;color:#191917;font:700 14px/28px system-ui,sans-serif;box-shadow:0 0 0 2px #191917cc}b span{min-width:28px;text-align:center}b svg{width:0;height:28px;opacity:0;stroke:#191917;stroke-width:2;stroke-linecap:round;transition:width .18s cubic-bezier(.23,1,.32,1),opacity .14s}.sel b svg,.over b svg{width:28px;opacity:1}b.off svg{background:#ffe3b0}'
-    + '@keyframes in{from{opacity:0;transform:scale(1.05)}}@keyframes seen{35%{transform:scale(1.04);box-shadow:0 0 0 2px #191917cc,0 0 0 9px #ffcb7080,0 0 60px #ffcb70}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>'
+  root.innerHTML = '<style>svg.dim{position:absolute;inset:0;width:100%;height:100%;transition:opacity .28s}svg.none{opacity:0}.dim g rect{transition:opacity .2s}@starting-style{.dim g rect{opacity:0}}section div,.near{position:absolute;box-sizing:border-box;border-radius:8px;border:1.5px solid #ffeccb;box-shadow:0 0 0 1px #19191759,0 2px 14px #19191740;pointer-events:none}'
+    + '.near{opacity:0;transition:left .14s cubic-bezier(.23,1,.32,1),top .14s cubic-bezier(.23,1,.32,1),width .14s cubic-bezier(.23,1,.32,1),height .14s cubic-bezier(.23,1,.32,1),opacity .14s}.near.on{opacity:1}.near.drag{transition:opacity .14s}'
+    + '.mark{transition:opacity .16s,transform .16s cubic-bezier(.23,1,.32,1)}.mark.gone{opacity:0;transform:scale(.97)}.new{animation:in .26s cubic-bezier(.23,1,.32,1)}.seen{animation:seen .7s cubic-bezier(.23,1,.32,1)}'
+    + '.mark::after{--c:min(16px,40%);content:"";position:absolute;inset:-4px;border:3px solid #ffcb70;border-radius:10px;opacity:0;transition:opacity .14s;-webkit-mask:linear-gradient(#000 0 0) 0 0,linear-gradient(#000 0 0) 100% 0,linear-gradient(#000 0 0) 0 100%,linear-gradient(#000 0 0) 100% 100%;-webkit-mask-size:var(--c) var(--c);-webkit-mask-repeat:no-repeat;-webkit-mask-origin:border-box;-webkit-mask-clip:border-box}.sel::after,.seen::after{opacity:1}'
+    + '.mark b{position:absolute;height:26px;display:flex;border-radius:8px;overflow:hidden;background:#191917;color:#ffeccb;font:600 13px/26px system-ui,sans-serif;box-shadow:0 2px 10px #19191766}b span{min-width:26px;text-align:center}b svg{width:0;height:26px;opacity:0;stroke:#ffeccb;stroke-width:1.8;stroke-linecap:round;transition:width .18s cubic-bezier(.23,1,.32,1),opacity .14s}.sel b svg,.over b svg{width:26px;opacity:1}b.off svg{background:#ffcb70;stroke:#191917}'
+    + '@keyframes in{from{opacity:0;transform:scale(1.05)}}@keyframes seen{35%{transform:scale(1.04)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>'
     + '<svg class="dim none"><mask id="m"><rect width="100%" height="100%" fill="#fff"/><g></g></mask><rect width="100%" height="100%" fill="#0b0a08" opacity=".62" mask="url(#m)"/></svg><section></section><div class="near"></div>';
   const [dim, list, near] = ['.dim', 'section', '.near'].map(s => root.querySelector(s)), holes = dim.querySelector('g'), parts = new Map(); // mark -> what shows it
   let marks = [], locked = false, held = null, said = '', chosen = null, under = null, past = [], draft = null;
   const box = m => { const s = area(); return { left: s.left + m.x * s.width, top: s.top + m.y * s.height, width: m.w * s.width, height: m.h * s.height }; };
   const put = (el, r) => { for (const k in r) el.style[k] = r[k] + 'px'; return el; };
-  const cut = (hole, r) => { for (const [k, v] of [['x', r.left], ['y', r.top], ['width', r.width], ['height', r.height], ['rx', 10], ['fill', '#000']]) hole.setAttribute(k, v); return hole; };
+  const cut = (hole, r) => { for (const [k, v] of [['x', r.left], ['y', r.top], ['width', r.width], ['height', r.height], ['rx', 8], ['fill', '#000']]) hole.setAttribute(k, v); return hole; };
   const leave = (m, at) => { const p = parts.get(m); parts.delete(m); p.hole.style.opacity = 0; p.el.classList.add('gone'); setTimeout(() => { p.hole.remove(); p.el.remove(); }, at ? 0 : 200); };
   const make = m => {
     const el = document.createElement('div'), hole = document.createElementNS(SVG, 'rect');
-    el.className = 'mark new'; el.innerHTML = '<i></i><i></i><i></i><b><span></span><svg viewBox="0 0 28 28"><path d="M9 9.5l9 9M18 9.5l-9 9"/></svg></b>';
+    el.className = 'mark new'; el.innerHTML = '<b><span></span><svg viewBox="0 0 28 28"><path d="M9 9.5l9 9M18 9.5l-9 9"/></svg></b>';
     el.onanimationend = () => el.classList.remove('new', 'seen');
     list.append(el); holes.append(hole); parts.set(m, { el, hole, tag: el.querySelector('b') });
   };
@@ -34,7 +34,7 @@ const LAYER = String.raw`(() => {
       const { el, hole, tag } = parts.get(m), r = box(m);
       put(el, r); cut(hole, r);
       tag.firstChild.textContent = marks.indexOf(m) + 1;
-      tag.style.left = Math.max(-13, -r.left) + 'px'; tag.style.top = Math.max(-14, -r.top) + 'px';
+      tag.style.left = Math.max(-1.5, -r.left) + 'px'; tag.style.top = Math.max(-34, -r.top) + 'px';
       el.classList.toggle('sel', m === chosen); el.classList.toggle('over', m === under?.m); tag.classList.toggle('off', m === under?.m && under.kind === 'off');
     }
   };
@@ -66,7 +66,7 @@ const LAYER = String.raw`(() => {
   /** What is there of the marks: { m, kind } with 'off' for the cross, 'size' for an edge (dx and dy say which) and 'move' for the inside. */
   const hit = e => {
     const touch = e.pointerType === 'touch', x = e.clientX, y = e.clientY, near = touch ? 18 : 8, here = marks.filter(m => m.slide === at() + 1).sort((a, b) => (b === chosen) - (a === chosen) || a.w * a.h - b.w * b.h);
-    for (const m of here) if (m === chosen || m === under?.m) { const r = parts.get(m)?.tag.firstChild.getBoundingClientRect(), more = touch ? 9 : 2; if (r && x > r.right && x < r.right + 28 + more && y > r.top - more && y < r.bottom + more) return { m, kind: 'off' }; }
+    for (const m of here) if (m === chosen || m === under?.m) { const r = parts.get(m)?.tag.firstChild.getBoundingClientRect(), more = touch ? 9 : 2; if (r && x > r.right && x < r.right + 26 + more && y > r.top - more && y < r.bottom + more) return { m, kind: 'off' }; }
     for (const m of here) {
       const r = box(m), right = r.left + r.width, bottom = r.top + r.height, p = parts.get(m)?.tag.getBoundingClientRect();
       if (p && x > p.left && x < p.right && y > p.top && y < p.bottom) return { m, kind: 'move' };
