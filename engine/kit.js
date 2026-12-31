@@ -1739,7 +1739,11 @@
       toast('That needs the mirage to be opened through serve.py.', 5000);
     });
   function openPresenter() {
-    withExtra(x => x.open() || toast('Pop-up blocked. Allow pop-ups for this page, then press S again.', 7000));
+    withExtra(x => {
+      // a new window ends full screen, and with it presenting
+      if (document.fullscreenElement) document.addEventListener('fullscreenchange', () => setTimeout(toast, 0, 'The presenter view is open. Click Present to go on.', 7000), { once: true, signal: AbortSignal.timeout(3000) });
+      if (!x.open()) toast('Pop-up blocked. Allow pop-ups for this page, then press S again.', 7000);
+    });
   }
   function useTool(name, label) {
     withExtra(x => { if (mode === 'present' && x.toggle(name) && label) toast(`${label}. Esc to stop.`); });
