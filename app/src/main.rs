@@ -91,7 +91,6 @@ fn main() {
             library::keep_attached,
             library::taken_names,
             library::delete_deck,
-            library::save_picture,
             library::save_deck,
             opened::opened_file,
             opened::preview_deck,

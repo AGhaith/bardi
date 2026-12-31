@@ -35,13 +35,14 @@ export function startShare({ called, account, make, root, copy, invoke, play, of
   };
   const stop = path => act('Turning the link off', () => unshare(path));
   const savePicture = (svg, name) => act('Saving the code', async () => {
+    note = '';
     const image = new Image(), size = 2000, canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
     image.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', `<svg width="${size}" height="${size}" `));
     await image.decode();
     canvas.getContext('2d').drawImage(image, 0, 0, size, size);
     const blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
-    const saved = await invoke('save_picture', new Uint8Array(await blob.arrayBuffer()), { headers: { name: encodeURIComponent(name) } });
-    note = `Saved in Downloads as ${saved}.`;
+    const saved = await invoke('save_deck', new Uint8Array(await blob.arrayBuffer()), { headers: { name: encodeURIComponent(`${name} code`) } });
+    note = saved ? `Saved as ${saved}.` : ''; // nothing after the save window was closed
   });
   let note = '';
   // across the window, so phones read it from a few steps away
@@ -69,7 +70,7 @@ export function startShare({ called, account, make, root, copy, invoke, play, of
       no.focus();
     }, 'link'));
     ready();
-    return [h('Shared'), picture, field, make('div', { className: 'row' }, copied, button('Save code', savePicture(svg, link.path.slice(6, -5)), 'again')),
+    return [h('Shared'), picture, field, make('div', { className: 'row' }, copied, button('Save as a PNG', savePicture(svg, link.path.slice(6, -5)), 'again')),
       ...(note ? [p(note)] : []),
       p(`People see the mirage as it was on ${when(link.at)}. Later changes stay with you until you update it.`),
       make('div', { className: 'row' }, button('Update shared mirage', publish(link.path), 'again')), problem(), end];
