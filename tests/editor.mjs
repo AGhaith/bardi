@@ -661,11 +661,21 @@ try {
   const drawing = `url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/%3E')`;
   writeFileSync(join(copy, 'decks/out.html'), readFileSync(join(copy, 'decks/dot.html'), 'utf8').replace('</head>', `<style>.drawn { background: ${drawing}; }</style></head>`).replace('</section>', '<i class="drawn"></i><img src="100%.png" alt=""></section>'));
   await page.goto(`http://127.0.0.1:${port}/decks/out.html#1`);
+  await page.evaluate(() => { delete window.showSaveFilePicker; }); // as in Safari and Firefox
   const [exported] = await Promise.all([page.waitForEvent('download'), page.getByText('Export web page').click()]);
   const whole = readFileSync(await exported.path(), 'utf8');
   assert.ok(whole.includes(drawing), 'the drawing is in the exported page');
   assert.doesNotMatch(whole, /@import/, 'the fonts are in it once');
   await page.locator('.kit-toast', { hasText: 'missing: 100%.png' }).waitFor();
+  // a browser with a save window asks where the page goes; closing it saves nothing and says nothing
+  await page.evaluate(() => { window.showSaveFilePicker = async ask => { window.asked = ask.suggestedName; return { createWritable: async () => ({ write: async t => { window.wrote = t; }, close: async () => { window.ended = true; } }) }; }; });
+  await page.getByText('Export web page').click();
+  await page.waitForFunction(() => window.ended);
+  assert.deepEqual(await page.evaluate(() => [asked, wrote.startsWith('<!doctype html>')]), ['out-deck.html', true]);
+  await page.evaluate(() => { window.wrote = null; window.showSaveFilePicker = async () => { throw new DOMException('', 'AbortError'); }; });
+  await page.getByText('Export web page').click();
+  await page.waitForFunction(() => !document.querySelector('.kit-toast') && !document.querySelector('.kit-side [data-act="export"]').disabled);
+  assert.equal(await page.evaluate(() => wrote), null);
 
   assert.deepEqual(errors, []);
   console.log('The editor behaves.');

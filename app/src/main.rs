@@ -31,6 +31,7 @@ fn main() {
     }));
     builder
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init()) // for save_deck. No capability names it, so no page can call it
         .manage(agents::Both::default())
         .manage(update::Found::default())
         .manage(opened::Opened::default())

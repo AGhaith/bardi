@@ -60,6 +60,10 @@ addEventListener('message', e => {
   if (e.data?.going) { going = true; coming?.remove(); coming = still = null; return; } // a mirage was clicked: a newer menu must not come in its place
   if (e.data?.renew) return going || renew(e.data.version);
   if (e.data && 'still' in Object(e.data)) return still?.(e.data.still);
+  if (e.data?.page === true) return say('send');
+  if (typeof e.data?.page === 'string') { // Export web page: the app asks where it goes
+    return void invoke('save_deck', new TextEncoder().encode(e.data.page), { headers: { name: encodeURIComponent(e.data.name) } }).then(name => say({ filed: name || '' }), why => say({ filed: '', wrong: why?.message || String(why) }));
+  }
   if (e.data?.accents) { accents = e.data.accents; return tint(); }
   if (typeof e.data?.bardi !== 'string') return;
   going = false;

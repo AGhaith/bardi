@@ -2,6 +2,7 @@
 use crate::{server, Library};
 use std::{fs, io, path::{Path, PathBuf}, time::UNIX_EPOCH};
 use tauri::{Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
 /// Belongs to the user. The app only touches an example deck here, and only while it is still exactly as delivered.
 fn is_users(path: &Path) -> bool {
@@ -338,21 +339,33 @@ pub fn save_picture(app: tauri::AppHandle, request: tauri::ipc::Request) -> Resu
     new_file(&app.path().download_dir().map_err(text)?, &name, " code", "png", body).map_err(text)
 }
 
-/// The same for a deck in one .bardi file.
+/// Asks where a deck goes, as a .bardi file or as a web page, and returns the name it got there. Nothing if the person changes their mind.
 #[tauri::command(async)]
-pub fn save_deck(app: tauri::AppHandle, request: tauri::ipc::Request) -> Result<String, String> {
+pub fn save_deck(window: tauri::WebviewWindow, request: tauri::ipc::Request) -> Result<Option<String>, String> {
     let name = request.headers().get("name").and_then(|p| server::decode(p.to_str().ok()?)).ok_or("No name")?;
     let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err("No deck".into()) };
-    if !body.starts_with(b"\x1f\x8b") { return Err("Not a deck".into()) }
-    let dir = app.path().download_dir().map_err(text)?;
-    let file = new_file(&dir, &name, "", "bardi", body).map_err(text)?;
+    let (kind, end) = if body.starts_with(b"\x1f\x8b") { ("Bardi file", "bardi") } else if body.starts_with(b"<!doctype html>") { ("Web page", "html") } else { return Err("Not a deck".into()) };
+    let ask = window.dialog().file().set_parent(&window).set_file_name(format!("{}.{end}", plain(&name))).add_filter(kind, &[end]);
+    let Some(to) = ask.blocking_save_file() else { return Ok(None) };
+    let to = with_end(to.into_path().map_err(text)?, end).map_err(text)?;
+    server::save(&to, body).map_err(text)?;
     #[cfg(target_os = "macos")]
-    crate::icon::dress(&app, &dir.join(&file), body);
-    Ok(file)
+    if end == "bardi" { crate::icon::dress(window.app_handle(), &to, body); }
+    Ok(Some(to.file_name().unwrap_or_default().to_string_lossy().into_owned()))
 }
 
+/// The save window asked about replacing the name that was typed, not about the one with the ending added here.
+fn with_end(mut to: PathBuf, end: &str) -> io::Result<PathBuf> {
+    if to.extension().is_some_and(|e| e.eq_ignore_ascii_case(end)) { return Ok(to) }
+    to.as_mut_os_string().push(format!(".{end}"));
+    if to.exists() { return Err(io::Error::other(format!("There is already a file called {}. Choose another name.", to.file_name().unwrap_or_default().to_string_lossy()))) }
+    Ok(to)
+}
+
+fn plain(name: &str) -> String { name.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '-' }).take(80).collect() }
+
 fn new_file(dir: &Path, name: &str, after: &str, end: &str, body: &[u8]) -> io::Result<String> {
-    let plain: String = name.chars().map(|c| if c.is_alphanumeric() || " -_".contains(c) { c } else { '-' }).take(80).collect();
+    let plain = plain(name);
     for n in 1..1000 {
         let file = if n == 1 { format!("{plain}{after}.{end}") } else { format!("{plain}{after} {n}.{end}") };
         match fs::OpenOptions::new().write(true).create_new(true).open(dir.join(&file)) {
@@ -528,6 +541,17 @@ mod tests {
         #[cfg(unix)]
         assert_eq!(fs::read_to_string(base.join("outside")).unwrap(), "outside");
         fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn a_saved_deck_keeps_its_ending_and_replaces_only_what_was_asked() {
+        let dir = std::env::temp_dir().join(format!("bardi-ending-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("taken.bardi"), b"x").unwrap();
+        assert_eq!(with_end(dir.join("taken.bardi"), "bardi").unwrap(), dir.join("taken.bardi"), "the save window has asked");
+        assert_eq!(with_end(dir.join("v1.2"), "bardi").unwrap(), dir.join("v1.2.bardi"));
+        assert!(with_end(dir.join("taken"), "bardi").is_err(), "nobody was asked about this one");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
