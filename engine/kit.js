@@ -1631,6 +1631,7 @@
         return version;
       }
       if (res.status === 423) throw new Error('The mirage is open in another program or read-only');
+      if (res.status === 507) throw new Error('Your disk is full. Make some room, and it saves by itself');
       if (!res.ok && !now) throw new Error(`${res.status} ${res.statusText}`);
       known = now || res.headers.get('ETag');
       inFile = sent;

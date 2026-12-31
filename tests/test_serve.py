@@ -86,6 +86,13 @@ class SaveTest(unittest.TestCase):
         self.assertEqual(self.deck.read_text(), "first")
         self.assertEqual(list(serve.DECKS.iterdir()), [self.deck])
 
+    def test_full_disk_is_reported_and_the_deck_kept(self):
+        _, version = self.ask("GET")
+        with mock.patch.object(serve.os, "replace", side_effect=OSError(serve.errno.ENOSPC, "No space left on device")):
+            self.assertEqual(self.ask("PUT", body="second", If_Match=version)[0], 507)
+        self.assertEqual(self.deck.read_text(), "first")
+        self.assertEqual(list(serve.DECKS.iterdir()), [self.deck])
+
     def test_does_not_overwrite_what_the_other_program_wrote(self):
         _, version = self.ask("GET")
 

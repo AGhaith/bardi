@@ -329,6 +329,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 .kit-status[data-state="saving"] svg { color: var(--kit-accent); animation: kitSpin .8s linear infinite; }
 .kit-status[data-state="paused"] svg, .kit-status[data-state="local"] svg { color: var(--kit-warn); }
 .kit-status[data-state="error"] svg, .kit-status[data-state="conflict"] svg { color: var(--kit-error); }
+.kit-status:is([data-state="error"], [data-state="conflict"], [data-state="paused"]) { position: sticky; bottom: 40px; margin: auto 0 0; padding: 10px 10px 12px; background: var(--kit-solid); } /* above Save now, also in a small window where the list goes on under both */
 @keyframes kitSpin { to { transform: rotate(360deg); } }
 
 .kit-bar button:disabled { opacity: .5; cursor: wait; }
