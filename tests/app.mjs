@@ -222,7 +222,7 @@ try {
     if (third) {
       await drag(third, 'By hand');
       await until('the third one goes in', () => own().length === 3);
-      await page.getByRole('button', { name: 'Undo' }).click();
+      await page.locator('.told', { hasText: 'is in the dune' }).getByRole('button', { name: 'Undo' }).click();
       await until('and out again', () => own().length === 2);
     }
     // a flick: pressed, moved and let go between two frames. Then out of the dune, onto the button above
@@ -235,7 +235,7 @@ try {
       go('pointerdown', from, li); go('pointermove', end, li); go('pointerup', end, li);
     });
     await until('one is out of the dune', () => own().length === 1);
-    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.locator('.told', { hasText: 'is out of the dune' }).getByRole('button', { name: 'Undo' }).click();
     await until('and in again', () => own().length === 2);
     writeFileSync(join(copy, 'decks/list.js'), before);
     await page.context().close();

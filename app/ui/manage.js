@@ -182,11 +182,12 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
     line?.remove();
     line = make('div', { className: 'told' }, make('span', { textContent: words }));
     line.setAttribute('role', 'status');
+    const own = line;
     if (undo) line.append(button(undo[0], async e => {
       e.target.disabled = true;
-      try { await undo[1](); play('change', 3); line.remove(); } catch (why) { toast(why?.message || String(why)); }
+      try { await undo[1](); play('change', 3); own.remove(); } catch (why) { toast(why?.message || String(why)); }
     }));
-    const own = line, leave = () => { clock = setTimeout(() => own.remove(), undo ? 10000 : 4000); };
+    const leave = () => { clock = setTimeout(() => own.remove(), undo ? 10000 : 4000); };
     own.onpointerenter = () => clearTimeout(clock);
     own.onpointerleave = leave;
     document.body.append(own);
