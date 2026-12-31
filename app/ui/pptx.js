@@ -71,11 +71,12 @@ function written({ heading, rows }) {
   return out.join('');
 }
 
+const span = (tag, name) => Math.min(1000, Math.max(1, parseInt(attr(tag, name), 10) || 1)); // a damaged file can ask for billions of columns
 const table = xml => {
   const head = /^(1|true)$/.test(attr(first(xml, 'a:tblPr'), 'firstRow'));
   const rows = inside(xml, 'a:tr').map(r => inside(r.xml, 'a:tc').filter(c => !attr(c.tag, 'hMerge') && !attr(c.tag, 'vMerge')).map(c => {
     const all = paragraphs(c.xml, false);
-    return { words: all.map(p => p.words).join('\n'), html: all.map(p => p.html).join('<br>'), wide: parseInt(attr(c.tag, 'gridSpan'), 10) || 1, high: parseInt(attr(c.tag, 'rowSpan'), 10) || 1 };
+    return { words: all.map(p => p.words).join('\n'), html: all.map(p => p.html).join('<br>'), wide: span(c.tag, 'gridSpan'), high: span(c.tag, 'rowSpan') };
   }));
   return { head, rows, across: Math.max(1, ...rows.map(r => r.reduce((n, c) => n + c.wide, 0))) };
 };

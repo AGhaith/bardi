@@ -36,6 +36,7 @@ assert.ok(one.includes('<ol start="3"><li>Third</li><li>Fourth</li></ol>') && on
 const cell = (words, set = '') => `<a:tc${set}><a:txBody><a:bodyPr/>${para(words)}</a:txBody><a:tcPr/></a:tc>`;
 [one] = parts((await convert(frame('table', `<a:tbl><a:tblPr firstRow="1"/><a:tr h="1">${cell('City', ' gridSpan="2"')}${cell('x', ' hMerge="1"')}</a:tr><a:tr h="1">${cell('Cairo')}${cell('25')}</a:tr></a:tbl>`))).html);
 assert.ok(one.includes('<thead><tr><th colspan="2">City</th></tr></thead><tbody><tr style="--i:1"><td>Cairo</td><td>25</td></tr></tbody>'), one);
+for (const n of ['100000000', '-5', 'x']) assert.equal((await convert(frame('table', `<a:tbl><a:tr h="1">${cell('Wide', ` gridSpan="${n}" rowSpan="${n}"`)}</a:tr></a:tbl>`))).full.length, 0, n);
 
 // pictures: one file for a picture used twice, cropped, described; notes and hidden slides
 const links = { p: '../media/image1.png', w: '../media/image2.wmf', n: '../notesSlides/notesSlide1.xml' };
