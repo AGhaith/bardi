@@ -13,6 +13,13 @@ assert.equal(step('s1', null, null), 'add');
 assert.equal(step(null, 1, null), 'fetch', 'new computer');
 assert.equal(step(null, 1, k), 'only-in-backup', 'deleted here');
 
+// Photo.png and photo.png are one file on Mac and Windows: the other computer's does not replace the one here
+const low = path => path.toLowerCase(), does = (local, remote, known = {}) => plan(local.map(path => ({ path, stamp: 's1' })), remote.map(path => ({ path, rev: 1 })), known, low).map(s => `${s.do} ${s.path}`);
+assert.deepEqual(does(['Photo.png'], ['photo.png']), ['add Photo.png', 'twin photo.png']);
+assert.deepEqual(does([], ['Photo.png', 'photo.png']), ['fetch Photo.png', 'twin photo.png'], 'a new computer gets one of them');
+assert.deepEqual(does(['Photo.png'], ['Photo.png', 'photo.png'], { 'Photo.png': k }), ['twin photo.png'], 'and it stays that way');
+assert.deepEqual(does([], ['a', 'b']), ['fetch a', 'fetch b']);
+
 assert.equal(copyName('decks/a.html', new Set(['decks/a-other-version.html'])), 'decks/a-other-version-2.html');
 
 const list = "window.DECKS = [\n  { file: 'decks/a.html' }\n];\n", window = {};
