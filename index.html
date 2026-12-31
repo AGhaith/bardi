@@ -69,9 +69,10 @@
   .new:active { transform: scale(.97); }
   .grid li { position: relative; }
   /* a dune: mirages kept together. Its card shows the first four, which grow into cards of their own */
-  .many { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; background: linear-gradient(160deg, #ebbe7038, #ebbe7014), var(--surface); border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); }
-  .many .thumb, .many i { border-radius: 7px; box-shadow: none; }
-  .many i { aspect-ratio: 16 / 9; border: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--line)); }
+  .many { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 6px; padding: 6px; background: linear-gradient(160deg, #ebbe7038, #ebbe7014), var(--surface); border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); }
+  .many .thumb, .many i { aspect-ratio: auto; border-radius: 7px; box-shadow: none; }
+  .many .thumb > :is(iframe, img) { inset: auto 0; top: 50%; height: auto; aspect-ratio: 16 / 9; translate: 0 -50%; } /* the gaps leave a little less height than 16:9, so the picture loses a hair at the top and bottom */
+  .many i { border: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--line)); }
   .deck:hover .many .thumb { transform: none; border-color: var(--line); box-shadow: none; }
   /* a mirage dragged onto another one makes a dune, onto a dune goes in. The card in the hand moves with the script below */
   .can-drag .deck { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
@@ -303,7 +304,7 @@
     document.documentElement.classList.add('can-drag');
     grid.addEventListener('dragstart', e => e.preventDefault()); // the browser would drag the link
     const box = li => { const q = li.getBoundingClientRect(); return { x: q.x, y: q.y + scrollY, w: q.width, h: q.width * 9 / 16 }; }; // its picture, on the page
-    const cell = (li, many, k) => { const at = box(li), c = many.children[k]; return { x: at.x + many.offsetLeft + 1 + c.offsetLeft, y: at.y + many.offsetTop + 1 + c.offsetTop, w: c.offsetWidth }; };
+    const cell = (li, many, k) => { const at = box(li), c = many.children[k]; return { x: at.x + many.offsetLeft + 1 + c.offsetLeft, y: at.y + many.offsetTop + 1 + c.offsetTop + (c.offsetHeight - c.offsetWidth * 9 / 16) / 2, w: c.offsetWidth }; };
     items.forEach((li, i) => li.addEventListener('pointerdown', e => {
       if (e.button || e.ctrlKey || e.metaKey || e.pointerType === 'touch' || held || (!dune && decks[i].dune) || e.target.closest('.more')) return;
       const wait = new AbortController(), { signal } = wait, stop = () => wait.abort();
