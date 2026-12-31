@@ -1,7 +1,7 @@
 // Turns the first slide of a deck shown in a frame into one small picture, so the menu does not have to keep the deck running.
 // The browser draws an SVG that holds a copy of the slide with its styles, fonts and pictures inside it. What it cannot
 // copy faithfully is an error, and that deck stays a live preview.
-const W = 960, H = 540;
+const W = 720, H = 405; // a card is 350 wide, and twice that on a sharp screen
 
 // a worker's timer: the ones of a page run seconds late once its window has been out of sight for a while
 let clock = null;
@@ -72,18 +72,20 @@ export const copy = (doc, also) => {
 
 export const picture = async frame => {
   const doc = frame.contentDocument;
-  if (doc.querySelector('.stage > .is-active :is(video, iframe, object, embed)')) throw new Error('it plays something');
+  if (doc.querySelector('.stage > .is-active :is(iframe, object, embed)')) throw new Error('it shows another page');
   for (let k = 0; doc.defaultView.scenesReady && !doc.defaultView.scenesReady(); k++) {
     if (k > 40) throw new Error('its 3D never finished');
     await new Promise(r => setTimeout(r, 200));
   }
   await doc.fonts.ready;
-  const img = await image(copy(doc), doc, true), canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
-  return settled(canvas, g => { g.clearRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H); }, 'image/webp');
+  const img = await image(copy(doc), doc), canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  canvas.getContext('2d').drawImage(img, 0, 0, W, H); // WebKit starts to load a photo behind the slide only now, and says nothing when it is there
+  await wait(600);
+  return settled(canvas, g => { g.clearRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H); }, 'image/jpeg', .8); // WebKit writes no WebP: it would be a PNG of four times the size
 };
 
-/** The copy as a picture of 1920 by 1080, the size a slide is laid out in: smaller, its lines would break in other places. A copy that cannot be faithful is an error if `strict`. */
-export const image = async (page, doc, strict, more = '') => {
+/** The copy as a picture of 1920 by 1080, the size a slide is laid out in: smaller, its lines would break in other places. */
+export const image = async (page, doc, more = '') => {
   page.querySelectorAll('script, link, style, meta, title, noscript, iframe, video, audio, .notes, .stage > .slide:not(.is-active)').forEach(e => e.remove());
   await Promise.all([...page.querySelectorAll('img[src]')].map(async img => {
     const src = img.getAttribute('src');
@@ -98,8 +100,6 @@ export const image = async (page, doc, strict, more = '') => {
   const css = doc.createElement('style');
   css.textContent = await styles(doc) + `\n${more}\nhtml, body { width: 1920px; height: 1080px; margin: 0; overflow: hidden; }`;
   page.querySelector('head').append(css);
-  // a big background would silently be missing from the picture
-  if (strict && [css.textContent, ...[...page.querySelectorAll('[style]')].map(e => e.getAttribute('style'))].some(t => /url\(["']?data:image\/(?!svg)/.test(t))) throw new Error('it has a background picture');
   page.querySelector('.stage').style.setProperty('--stage-k', 1);
   page.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(page)}</foreignObject></svg>`;
@@ -110,21 +110,21 @@ export const image = async (page, doc, strict, more = '') => {
 };
 
 /** Draws until nothing changes any more, and gives the file. */
-export const settled = async (canvas, draw, type) => {
+export const settled = async (canvas, draw, type, quality = .9) => {
   const g = canvas.getContext('2d');
   // WebKit reports the picture ready before its fonts and pictures are: draw until two in a row are the same
   let before = '';
   for (let k = 0; k < 12; k++) {
     await wait(150);
     draw(g);
-    const now = canvas.toDataURL(type, .9);
-    if (now === before && k > 1) return new Promise(done => canvas.toBlob(done, type, .9));
+    const now = canvas.toDataURL(type, quality);
+    if (now === before && k > 1) return new Promise(done => canvas.toBlob(done, type, quality));
     before = now;
   }
   throw new Error('the picture never settled');
 };
 
-// Pictures live in the browser's own storage, under the version of the deck and of the engine: a changed deck has no picture.
+// Pictures live in the browser's own storage, under the version of the deck and of the engine.
 // shortcut: a file in decks/img replaced under the same name is not noticed until the deck itself changes
 const PLACE = 'bardi-pictures', THEMES = ['dark', 'light'];
 const version = async url => {
@@ -137,11 +137,15 @@ engine.catch(() => {});
 const address = (file, theme) => new URL(`picture/${theme}/${encodeURIComponent(file)}`, import.meta.url).href;
 const key = async file => encodeURIComponent(`${await version(file)} ${await engine}`);
 
-/** { dark, light } as blobs, or null if this version of the deck has no pictures yet. */
+/** { dark, light } as blobs, also of an older version of the deck, or null if there are none. */
 export const saved = async file => {
-  const [place, k] = await Promise.all([caches.open(PLACE), key(file)]);
-  const found = await Promise.all(THEMES.map(t => place.match(`${address(file, t)}?${k}`)));
+  const place = await caches.open(PLACE), found = await Promise.all(THEMES.map(t => place.match(address(file, t), { ignoreSearch: true })));
   return found.every(Boolean) ? Object.fromEntries(await Promise.all(found.map(async (r, i) => [THEMES[i], await r.blob()]))) : null;
+};
+/** Whether they show the deck as it is now. */
+export const fresh = async file => {
+  const [place, k] = await Promise.all([caches.open(PLACE), key(file)]);
+  return (await Promise.all(THEMES.map(t => place.match(`${address(file, t)}?${k}`)))).every(Boolean);
 };
 
 /** Takes both pictures of the deck running in `frame`. `first` is called with the one in the theme on screen. */

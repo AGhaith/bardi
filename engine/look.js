@@ -45,7 +45,7 @@ const take = async (win, n) => {
     const page = copy(doc, p => { rules = freeze(doc, moves)(p); });
     return { page, rules };
   });
-  const pictures = await Promise.all(copies.map(({ page, rules }) => image(page, doc, false, `${HOLD}\n${rules}`)));
+  const pictures = await Promise.all(copies.map(({ page, rules }) => image(page, doc, `${HOLD}\n${rules}`)));
   const seconds = t => `${(t / 1000).toFixed(1)} s`, last = pictures.length - 1;
   const sheet = Object.assign(document.createElement('canvas'), { width: 960, height: last ? 1004 : 568 });
   return settled(sheet, g => {
