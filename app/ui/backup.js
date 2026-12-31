@@ -20,7 +20,9 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
 
   // ---------- account ----------
   const ask = async (path, init) => {
-    const res = await fetch(service + path, init);
+    // a server that never answers counts as one that cannot be reached; an upload or a deletion takes as long as it needs, and so does a download that has begun
+    const stop = new AbortController(), late = init?.method && path !== '/token' ? 0 : setTimeout(() => stop.abort(), 20000);
+    const res = await fetch(service + path, { ...init, signal: stop.signal }).catch(why => { throw stop.signal.aborted ? new TypeError('No answer') : why; }).finally(() => clearTimeout(late));
     if (!res.ok) throw Object.assign(new Error((await res.json().catch(() => null))?.message || `The server answered ${res.status}.`), { status: res.status });
     return res;
   };
