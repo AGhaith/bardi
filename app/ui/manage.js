@@ -72,7 +72,7 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
   const copy = async ({ file, title }) => {
     const name = `${title} copy`, body = await read(file), path = freeName(name, await taken());
     const slides = new DOMParser().parseFromString(text.decode(body), 'text/html').querySelectorAll('.stage > .slide').length;
-    await write(path, body);
+    await write(path, bytes(titled(text.decode(body), name)));
     await list(now => putFirst(now, { path, title: name, dune: duneIn(now, file), slides, date: today() }));
     play('done');
     refresh();

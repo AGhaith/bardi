@@ -20,7 +20,7 @@ const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.c
 document.documentElement.classList.toggle('mac', navigator.platform.startsWith('Mac'));
 
 // ---------- the deck on screen ----------
-let deck = $('deck'), coming = null; // `coming`: the same page, loading behind it
+let deck = $('deck'), coming = null, going = false; // `coming`: the same page, loading behind it. `going`: a mirage was clicked and is not there yet
 const home = await invoke('server_url'), origin = new URL(home).origin;
 const say = word => deck.contentWindow.postMessage(word, origin);
 let at = { path: '/', slide: 1, picked: [] }, title = 'Bardi', showing = null; // the open panel
@@ -48,17 +48,21 @@ function tint() {
   }
 }
 addEventListener('message', e => {
-  if (e.origin !== origin || e.source !== deck.contentWindow) return;
+  if (e.origin !== origin) return;
+  if (leaving && e.source === leaving.contentWindow && /^decks\/[^/]+\.html$/.test(e.data?.going)) return visit(home + e.data.going); // clicked in the very moment the newer menu took over
+  if (e.source !== deck.contentWindow) return;
   if (e.data?.updates && at.path === '/') return updates();
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
   if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; if (sea) sea.see?.(at.path === '/' + sea.file && sea.edit !== at.slide ? sea.edit : 0); return about(); }
   if (typeof e.data?.saved === 'string') return void (busy && byHand.add(decodeURIComponent(e.data.saved).slice(1)));
   if (e.data?.here) return void leave(leaving, e.data.gone);
   if (e.data?.again) return say('reload');
-  if (e.data?.renew) return renew(e.data.version);
+  if (e.data?.going) { going = true; coming?.remove(); coming = still = null; return; } // a mirage was clicked: a newer menu must not come in its place
+  if (e.data?.renew) return going || renew(e.data.version);
   if (e.data && 'still' in Object(e.data)) return still?.(e.data.still);
   if (e.data?.accents) { accents = e.data.accents; return tint(); }
   if (typeof e.data?.bardi !== 'string') return;
+  going = false;
   requestAnimationFrame(() => stir(true)); // a deck that was loaded again shows its water again
   const url = new URL(e.data.bardi, origin);
   const was = at.path.startsWith('/decks/'), before = at.path;
@@ -83,7 +87,7 @@ const LIST = 'decks/list.js', source = async path => new TextDecoder().decode(ne
 await listAll(invoke).catch(() => {}); // the menu itself says when the list cannot be read
 let names = await readList().catch(() => ''); // decks/list.js as it was last read
 // goes to another page
-const visit = url => { coming?.remove(); coming = null; deck.src = url; };
+const visit = url => { going = false; coming?.remove(); coming = null; deck.src = url; };
 let leaving = null; // the menu before a change, on top until the new one looks the same
 const leave = async (old, gone = []) => {
   if (!old || leaving !== old) return;

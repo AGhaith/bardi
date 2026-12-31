@@ -476,6 +476,7 @@
       li.append(more);
     });
     if (window.DECKS) draggable(tell);
+    grid.addEventListener('click', e => { if (!e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.target.closest('a.deck:not(.dune)')) tell({ going: e.target.closest('a.deck').getAttribute('href') }); });
     addEventListener('message', e => {
       if (e.source !== window.parent) return;
       if (e.data === 'shown') arrive().then(gone => tell({ here: true, gone }));
