@@ -853,7 +853,7 @@
     if (!sel.has(el)) select([el]);
     drag(e);
   });
-  addEventListener('resize', () => { positionBox(); if (!ov.hidden) fitThumbs(ov); strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  addEventListener('resize', () => { positionBox(); strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 
   // ---------- slide thumbnails: overview (O) and the strip along the bottom in edit mode ----------
   const tileFor = (s, edit) => {
@@ -931,6 +931,7 @@
     (coming ? strip.querySelector('.kit-next') : strip.querySelector(list.length ? `.kit-tile[data-i="${list[0] - 1}"]` : '.is-current'))?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   const fitThumbs = grid => {
+    if (!grid.clientWidth) return; // not on screen: measured again when it is
     const all = [...grid.querySelectorAll('.kit-thumb')], wide = all.map(t => t.clientWidth / 1920);
     all.filter(t => !t.still).forEach(t => { t.still = true; still(t); });
     all.forEach((t, k) => { t.firstElementChild.style.zoom = wide[k]; });
@@ -970,6 +971,9 @@
   strip.className = 'kit-strip';
   strip.setAttribute('aria-label', 'Slides');
   body.append(strip);
+  const sized = new ResizeObserver(all => all.forEach(e => fitThumbs(e.target)));
+  sized.observe(strip);
+  sized.observe(ov);
   const buildStrip = () => {
     if (mode !== 'edit') return;
     const keep = strip.scrollLeft, first = !strip.childElementCount, place = strip.querySelector('.kit-next'), many = strip.querySelectorAll('.kit-tile').length;
