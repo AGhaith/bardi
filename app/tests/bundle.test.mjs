@@ -20,6 +20,11 @@ assert.deepEqual(files.map(f => f.path), ['decks/img/my-deck-b.png', 'decks/img/
 assert.equal(new TextDecoder().decode(files.at(-1).bytes), '<img src="img/a.png"><img src="img/my-deck-b.png"><img src="img/c.png"><i style="background:url(img/my-deck-b.png)">');
 await assert.rejects(arrange({ html: 1 }, 'x', new Set()), /damaged/);
 
+// names a person gives: spaces, brackets, an apostrophe, &. A list of pictures stays a list
+const named = `<img src="img/photo (1).png"><img src="img/photo%20(2).png?x"><img src='img/my cat.jpg'><img src="img/Tom's.png"><img src="img/a&amp;b.png"><i style="background:url(&quot;img/c (3).png&quot;)"></i><style>i{background:url('img/d (4).png')}</style><img srcset="img/e.png 1x, img/f.png 2x"><img srcset="img/e.png, img/g.png 2x">`;
+assert.deepEqual(pictures(named), ['photo (1).png', 'photo (2).png', 'my cat.jpg', "Tom's.png", 'a&b.png', 'c (3).png', 'd (4).png', 'e.png', 'f.png', 'g.png'].map(n => 'decks/img/' + n));
+assert.equal(readdress(`<img src="img/photo (1).png"><img src='img/a.png'>`, p => p.endsWith('(1).png') ? 'img/x.png' : null), `<img src="img/x.png"><img src='img/a.png'>`);
+
 // names that Windows does not take, and a letter of two halves at the cut
 assert.equal(freeName('Aux', new Set()), 'decks/aux-deck.html');
 assert.equal(freeName('Con air', new Set()), 'decks/con-air.html');

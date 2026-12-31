@@ -1,8 +1,9 @@
 // Packs a deck with its pictures and videos for the store, and works out how a downloaded one fits among the decks already here.
-const FILE = /(?<![\w./-])(?:\.\/)?img\/[^"'()\s\\?#<>&]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|m4a|wav|ogg)(?![\w-])/gi;
+// in quotes a name goes to the closing quote, so photo (1).png and Tom's.png count as well
+const FILE = /(?<=(&quot;|["']))(?:\.\/)?img\/[^"\\?#<>\/,\n]+?\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|m4a|wav|ogg)(?=\1|[?#])|(?<![\w./-])(?:\.\/)?img\/[^"'()\s\\?#<>&]+\.(?:png|jpe?g|gif|webp|avif|svg|mp4|m4v|mov|webm|mp3|m4a|wav|ogg)(?![\w-])/gi;
 const plain = name => { try { return decodeURIComponent(name); } catch { return name; } };
 
-const onDisk = ref => 'decks/' + plain(ref.replace(/^\.\//, ''));
+const onDisk = ref => 'decks/' + plain(ref.replace(/^\.\//, '').replaceAll('&amp;', '&'));
 
 /** Every picture, video and sound a deck names, as paths on disk. */
 export const pictures = html => [...new Set((html.match(FILE) || []).map(onDisk))];
@@ -13,7 +14,7 @@ export const readdress = (html, to) => html.replace(FILE, ref => to(onDisk(ref))
 export const same = path => path.normalize('NFC').toLowerCase();
 
 // Windows keeps these for devices, whatever comes after the dot, and takes none of the signs in a file name
-const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)$/, ODD = /[:*|]|\/(con|prn|aux|nul|com\d|lpt\d)\.[^/]*$/i;
+const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)$/, ODD = /[:*|?"<>]|\/(con|prn|aux|nul|com\d|lpt\d)\.[^/]*$/i;
 
 /** A file name made from a title that no file has yet. */
 export function freeName(title, taken, folder = 'decks/', end = '.html') {
