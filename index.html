@@ -53,7 +53,7 @@
 
   main { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 72px 48px 96px; min-height: 100vh; }
   h1 { margin-bottom: 28px; line-height: 0; }
-  h1 img { width: 360px; height: auto; }
+  h1 img { width: min(360px, 100vw - 396px); height: auto; } /* the buttons beside it stay clear */
   [data-theme="light"] .on-dark, [data-theme="dark"] .on-light { display: none; }
   .theme { position: absolute; right: 48px; top: 72px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--fg); cursor: pointer; transition: border-color .15s ease, transform .15s var(--ease); }
   .theme[hidden] { display: none; }
