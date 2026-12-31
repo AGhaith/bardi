@@ -36,7 +36,7 @@ Anyone who knows the address can create an account. Each account can hold 100 MB
 
 Updating a service from before Google sign-in? Run `alter table public.files add column if not exists mark text;` in the SQL editor, then deploy.
 
-Updating a service from before reports? Run the `public.reports` part of `schema.sql`, then deploy both Workers.
+Updating a service from before reports? Run the `public.reports` part of `schema.sql`, then deploy both Workers. From before marks in reports? Run `alter table public.reports add column marks jsonb not null default '[]'` first.
 
 Updating a service from before usernames? Run the `public.people` part of `schema.sql`, then deploy, in that order: sign-in reads that table.
 
