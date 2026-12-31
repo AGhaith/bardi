@@ -470,6 +470,13 @@ try {
   assert.deepEqual(wrong, [], 'the presenter window can be resized');
   await talk.close();
 
+  // opened while presenting, the presenter window ends full screen: the page says how to go on
+  await page.locator('.kit-side [data-mode="present"]').click();
+  await page.waitForFunction(() => document.fullscreenElement);
+  const [late] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('s')]);
+  await page.locator('.kit-toast', { hasText: 'Click Present to go on' }).waitFor({ timeout: 5000 });
+  await late.close();
+
   // the app loads the menu again after a deck is renamed, copied or deleted: the search stays, once
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.locator('#find').fill('own');
