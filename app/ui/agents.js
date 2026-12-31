@@ -7,9 +7,9 @@
 //   { failed }           why it stopped
 
 export const AGENTS = {
-  claude: { name: 'Claude', maker: 'Anthropic', app: 'Claude Code', plan: 'Claude plan', get: 'claude.com/claude-code' },
-  codex: { name: 'Codex', maker: 'OpenAI', app: 'Codex', plan: 'ChatGPT plan', get: 'developers.openai.com/codex' },
-  agy: { name: 'Antigravity', maker: 'Google', app: 'Antigravity CLI', plan: 'Google account', get: 'antigravity.google' },
+  claude: { name: 'Claude', maker: 'Anthropic', app: 'Claude Code', plan: 'Claude plan', get: 'code.claude.com/docs/en/setup' },
+  codex: { name: 'Codex', maker: 'OpenAI', app: 'Codex', plan: 'ChatGPT plan', get: 'learn.chatgpt.com/docs/codex/cli' },
+  agy: { name: 'Antigravity', maker: 'Google', app: 'Antigravity CLI', plan: 'Google account', get: 'antigravity.google/docs/cli' },
 };
 
 /** For someone who installed something and still sees the agent as missing. */
