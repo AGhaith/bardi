@@ -194,7 +194,12 @@ assert.equal(inner.headers.get('Content-Encoding'), 'gzip');
 for (const rule of ['sandbox allow-scripts', "default-src 'none'", "form-action 'none'", "frame-ancestors 'self'"]) assert.ok(rules.includes(rule), rule);
 assert.ok(!/https?:|allow-same-origin|connect-src [^;]*\*/.test(rules.replace(/frame-ancestors.*/, '')), 'a shared deck cannot reach the network');
 assert.equal((await visit(`/${id}/deck`, { 'Sec-Fetch-Dest': 'document' })).headers.get('Location'), `/${id}`);
-for (const path of ['/aaaaaaaaaa', '/aaaaaaaaaa/deck', '/x', `/${id}/../x`]) assert.equal((await visit(path)).status, 404, path);
+const marks = await visit(`/${id}/marks`), marking = marks.headers.get('Content-Security-Policy').replace(/frame-ancestors.*/, ''), report = await visit(`/${id}/report`), around = report.headers.get('Content-Security-Policy');
+assert.ok(marking.startsWith('sandbox allow-scripts') && !marking.includes('allow-same-origin'));
+assert.deepEqual(marking.match(/https?:[^ ;]+/g), [`https://share.example/${id}/deck`], 'with the marking layer it reaches only itself');
+assert.ok((await report.text()).includes(`<iframe src="/${id}/marks" title="A &lt;b&gt; deck" sandbox="allow-scripts">`));
+assert.ok(around.includes("frame-ancestors 'self' tauri://localhost") && around.includes('connect-src https://backup.example;') && /script-src 'nonce-[\w-]+'/.test(around));
+for (const path of ['/aaaaaaaaaa', '/aaaaaaaaaa/deck', '/aaaaaaaaaa/marks', '/aaaaaaaaaa/report', '/x', `/${id}/../x`]) assert.equal((await visit(path)).status, 404, path);
 assert.equal((await visit('/' + id, {}, 'POST')).status, 405);
 
 await call('POST', '/unshare?path=decks/a.html', { token: ann });
@@ -280,6 +285,11 @@ assert.deepEqual([(await tell('nothing', 'x'))[0], (await tell(live.object, ' ')
 assert.equal((await tell(live.object, 'Rude\nwords'))[0], 200);
 await tell(live.object, 'Mine');
 await tell(annLink, 'Not nice');
+const spot = { slide: 2, x: .1, y: .2, w: .3, h: .4 };
+await call('POST', '/report', { body: JSON.stringify({ object: annLink, why: 'There', marks: [{ ...spot, more: '<b>' }, { ...spot, x: 2 }, { ...spot, slide: '1' }, null, ...Array(9).fill(spot)] }) });
+await call('POST', '/report', { body: JSON.stringify({ object: annLink, why: 'Odd', marks: 'x' }) });
+assert.deepEqual((await said())[0].reports.map(s => s.marks), [[], Array(8).fill(spot), []], 'only places on a slide are kept, eight at most');
+await db.query(`delete from public.reports where why in ('There', 'Odd')`);
 assert.deepEqual((await said()).map(r => [r.id, r.link, r.author, r.title, r.view, r.reports.map(s => s.why)]), [[annLink, true, '@ann_9', 'A <b> deck', `https://share.example/${annLink}`, ['Not nice']], [live.id, false, '@ann_9', 'My deck', live.view, ['Rude words', 'Mine']]]);
 assert.deepEqual((await call('GET', '/store/mine', { token: ann }))[1].reports, [], 'nobody else sees them');
 const settle = (token, body) => call('POST', '/store/settle', { token, body: JSON.stringify(body) });

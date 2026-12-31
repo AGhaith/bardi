@@ -58,6 +58,7 @@ create table public.reports (
   id bigint generated always as identity primary key,
   subject text not null,
   why text not null check (length(why) between 1 and 1000),
+  marks jsonb not null default '[]', -- places on its slides: { slide, x, y, w, h }, the last four as parts of the slide
   at timestamptz not null default now()
 );
 create index on public.reports (subject);
