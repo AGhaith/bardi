@@ -453,6 +453,11 @@ try {
   });
   assert.equal(counted.at(-1), 3, `both presses count: ${counted}, then ${await page.evaluate(() => location.hash)}`);
   assert.ok(counted.every((n, k) => !k || n >= counted[k - 1]), `the presenter window never goes back: ${counted}`);
+  const wrong = [];
+  talk.on('pageerror', e => wrong.push(e.message));
+  await talk.setViewportSize({ width: 700, height: 480 });
+  await talk.waitForTimeout(200);
+  assert.deepEqual(wrong, [], 'the presenter window can be resized');
   await talk.close();
 
   // the app loads the menu again after a deck is renamed, copied or deleted: the search stays, once
