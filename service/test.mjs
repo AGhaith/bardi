@@ -185,6 +185,7 @@ const SHARED = { head: async k => out.get(k) || null, get: async k => out.has(k)
 const visit = (path, headers = {}, method = 'GET') => share.fetch(new Request('https://share.example' + path, { method, headers }), { SHARED });
 const page = await visit('/' + id.toUpperCase()), html = await page.text();
 assert.equal(page.status, 200);
+assert.ok(html.includes('<small>Made by @ann_4</small>') && html.includes('content="Made by @ann_4 with Bardi"'));
 assert.ok(html.includes('A &lt;b&gt; deck') && !html.includes('A <b> deck'));
 assert.match(html, new RegExp(`<iframe[^>]+src="/${id}/deck"[^>]+sandbox="allow-scripts allow-popups`));
 assert.ok(!html.includes('allow-same-origin') && page.headers.get('Content-Security-Policy').includes("frame-src 'self'"));
@@ -211,7 +212,7 @@ tries = 999;
 out.clear();
 const KIM = '00000000-0000-4000-8000-00000000000c', kim = await sign(KIM);
 await db.query('insert into neon_auth."user" values ($1)', [ANN]);
-const submit = (token, path, view, source, about = { title: ' My\ndeck ', about: 'x'.repeat(999), author: 'Ann', slides: 3 }, split = zip(view).length) => {
+const submit = (token, path, view, source, about = { title: ' My\ndeck ', about: 'x'.repeat(999), slides: 3 }, split = zip(view).length) => {
   const body = new Uint8Array([...zip(view), ...zip(source)]);
   return app(new Request(`https://backup.example/store?path=${encodeURIComponent(path)}`, { method: 'PUT', body, headers: { Authorization: `Bearer ${token}`, 'Content-Length': body.length, 'X-Split': split, 'X-About': encodeURIComponent(JSON.stringify(about)) } })).then(async r => { await Promise.all(waiting.splice(0)); return [r.status, await r.json()]; });
 };
@@ -219,15 +220,19 @@ const read = file => new TextDecoder().decode(out.get(file).v.subarray(2)), list
 const decide = (token, body) => call('POST', '/store/decide', { token, body: JSON.stringify(body) });
 assert.equal((await submit('junk', 'decks/a.html', 'v1', 's1'))[0], 401);
 assert.equal((await submit(ann, 'decks/list.js', 'v1', 's1'))[0], 400);
-assert.equal((await submit(ann, 'decks/a.html', 'v1', 's1', { title: 'x', author: ' ' }))[0], 400);
+assert.equal((await submit(ann, 'decks/a.html', 'v1', 's1', { title: ' ' }))[0], 400);
+assert.equal((await submit(ann, 'decks/a.html', 'v1', 's1'))[0], 400, 'needs a username');
+await me(ann, {});
+await me(bob, { username: 'bob' });
 for (const split of [0, 3, 9999, 'x']) assert.equal((await submit(ann, 'decks/a.html', 'v1', 's1', undefined, split))[0], 400);
 assert.equal(out.size, 0);
-assert.equal((await submit(ann, 'decks/a.html', 'v1', 's1', { title: 'x'.repeat(79) + '🏜', author: 'Ann' }))[0], 200);
+assert.equal((await submit(ann, 'decks/a.html', 'v1', 's1', { title: 'x'.repeat(79) + '🏜' }))[0], 200);
 assert.equal((await queue())[0].title, 'x'.repeat(79));
 assert.equal((await submit(ann, 'decks/a.html', 'v1', 's1'))[0], 200);
 assert.deepEqual(await listed(), []);
 const [first] = await queue();
 assert.equal(first.title, 'My deck');
+assert.equal(first.author, '@ann_1');
 assert.equal(first.about.length, 240);
 assert.equal((await call('GET', `/store/source?id=${first.id}`))[0], 404, 'not to be had before it is approved');
 const anns = (await call('GET', '/store/mine', { token: ann }))[1];
@@ -242,6 +247,9 @@ const [second] = await queue();
 assert.equal((await decide(kim, { object: second.object, approve: true }))[0], 200);
 const [deck] = await listed();
 assert.deepEqual([deck.view, deck.downloads, Object.keys(deck).includes('owner')], [`https://share.example/${second.object}`, 0, false]);
+assert.equal(deck.author, '@ann_1');
+await sql`update public.people set username = 'ann_9' where owner = ${ANN}`;
+assert.equal((await listed())[0].author, '@ann_9', 'the store follows a new username');
 assert.equal((await call('GET', `/store/source?id=${deck.id}`))[0], 200);
 assert.equal((await listed())[0].downloads, 1);
 assert.equal(read(`${deck.object}.source`), 's2');
@@ -264,7 +272,7 @@ await submit(ann, 'decks/a.html', 'v5', 's5');
 await call('POST', '/store/withdraw?path=decks/a.html', { token: ann });
 assert.deepEqual([(await call('GET', '/store/mine', { token: ann }))[1].own, out.size], [[], 0]);
 // a dune: decks that belong together share an id, and one that is sent again alone stays in it
-const inDune = (dune, more) => ({ title: 'T', author: 'Ann', slides: 1, dune, ...more });
+const inDune = (dune, more) => ({ title: 'T', slides: 1, dune, ...more });
 assert.equal((await submit(ann, 'decks/d1.html', 'v', 's', inDune({ name: ' ' })))[0], 400);
 for (const [k, path] of ['decks/d1.html', 'decks/d2.html'].entries()) assert.equal((await submit(ann, path, 'v', 's', inDune({ name: 'Physics', about: 'Two', at: k })))[0], 200);
 const pair = await queue();
@@ -272,7 +280,7 @@ assert.deepEqual(pair.map(d => [d.dune.name, d.dune.about, d.dune.at]), [['Physi
 assert.equal(pair[0].dune.id, pair[1].dune.id);
 for (const d of pair) await decide(kim, { object: d.object, approve: true });
 assert.deepEqual([...new Set((await listed()).map(d => d.dune.id))], [pair[0].dune.id]);
-await submit(ann, 'decks/d1.html', 'v2', 's', { title: 'T', author: 'Ann', slides: 1 });
+await submit(ann, 'decks/d1.html', 'v2', 's', { title: 'T', slides: 1 });
 assert.deepEqual((await queue())[0].dune, pair[0].dune, 'an app that knows no dunes leaves it where it is');
 await submit(ann, 'decks/d3.html', 'v', 's', inDune({ name: 'Physics' }));
 assert.equal((await queue())[1].dune.id, pair[0].dune.id, 'joins the dune that is already live');

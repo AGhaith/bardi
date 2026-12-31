@@ -1039,7 +1039,7 @@ store = startStore({ edited, account, make, root: $('store'), dot: $('store-dot'
     openDeck(path);
     suggest(`Make a new deck about YOUR TOPIC. Use ${path} as the reference for its look and animation, and leave that file as it is.`, 22, 32);
   } });
-file = startOpened({ make, root: $('opened'), home, copy, invoke, listen, play, openDeck, show: () => {
+file = startOpened({ account, make, root: $('opened'), home, copy, invoke, listen, play, openDeck, show: () => {
   shop(false);
   if (showing === 'share') show('share');
   $('opened').hidden = false;

@@ -8,11 +8,12 @@ const zipped = bytes => bytes[0] === 0x1f && bytes[1] === 0x8b;
 export function store({ sql, shared, shareUrl, keeper, bulk, later, newId, json, no, BIGGEST }) {
   const files = object => [object, `${object}.source`];
   const drop = object => { if (object) later(shared.delete(files(object))); };
-  const show = (id, deck, more) => ({ id, title: deck.title, about: deck.about, author: deck.author, slides: deck.slides, object: deck.object, view: `${shareUrl}/${deck.object}`, ...(deck.dune && { dune: deck.dune }), ...more });
+  // `author` is a name people typed before usernames were shown
+  const show = (id, deck, more, username) => ({ id, title: deck.title, about: deck.about, author: username ? `@${username}` : deck.author, slides: deck.slides, object: deck.object, view: `${shareUrl}/${deck.object}`, ...(deck.dune && { dune: deck.dune }), ...more });
 
   // shortcut: the newest 200, searched in the app; page through them here when there are more
-  const list = async () => json((await sql`select id, live, downloads, live_at from public.store where live is not null order by live_at desc limit 200`)
-    .map(d => show(d.id, d.live, { downloads: d.downloads, at: new Date(d.live_at).toISOString() })));
+  const list = async () => json((await sql`select id, live, downloads, live_at, username from public.store left join public.people using (owner) where live is not null order by live_at desc limit 200`)
+    .map(d => show(d.id, d.live, { downloads: d.downloads, at: new Date(d.live_at).toISOString() }, d.username)));
   const source = async (request, id) => {
     if (!(await bulk.limit({ key: `store:${request.headers.get('CF-Connecting-IP') || 'local'}` })).success) return no(429, 'Too many downloads. Wait a minute, then try again.');
     const [row] = await sql`select live->>'object' as object from public.store where id = ${id} and live is not null`;
@@ -24,11 +25,11 @@ export function store({ sql, shared, shareUrl, keeper, bulk, later, newId, json,
 
   const mine = async owner => {
     const own = await sql`select id, path, live, waiting, declined from public.store where owner = ${owner} order by path`;
-    const queue = owner === keeper ? await sql`select id, live, waiting from public.store where waiting is not null order by updated_at` : [];
+    const queue = owner === keeper ? await sql`select id, live, waiting, username from public.store left join public.people using (owner) where waiting is not null order by updated_at` : [];
     return json({
       keeper: owner === keeper,
       own: own.map(d => ({ path: d.path, live: !!d.live, waiting: !!d.waiting, declined: d.declined, ...show(d.id, d.waiting || d.live || {}) })),
-      waiting: queue.map(d => show(d.id, d.waiting, { update: !!d.live })),
+      waiting: queue.map(d => show(d.id, d.waiting, { update: !!d.live }, d.username)),
     });
   };
   // the body is the page and the source, one after the other; X-Split says where the first ends
@@ -37,8 +38,8 @@ export function store({ sql, shared, shareUrl, keeper, bulk, later, newId, json,
     if (!(Number(request.headers.get('Content-Length')) <= BIGGEST)) return no(413, 'That mirage is larger than 20 MB.');
     let about;
     try { about = JSON.parse(decodeURIComponent(request.headers.get('X-About'))); } catch { return no(400, 'That mirage has no title.'); }
-    const deck = { title: line(about?.title, 80), about: line(about?.about, 240), author: line(about?.author, 40), slides: Math.min(999, Math.max(1, Number(about?.slides) | 0)), object: newId() };
-    if (!deck.title || !deck.author) return no(400, 'Give the mirage a title and your name.');
+    const deck = { title: line(about?.title, 80), about: line(about?.about, 240), slides: Math.min(999, Math.max(1, Number(about?.slides) | 0)), object: newId() };
+    if (!deck.title) return no(400, 'Give the mirage a title.');
     const body = new Uint8Array(await request.arrayBuffer()), split = Number(request.headers.get('X-Split'));
     if (body.length > BIGGEST) return no(413, 'That mirage is larger than 20 MB.');
     if (!Number.isSafeInteger(split) || split < 2 || split > body.length - 2 || !zipped(body) || !zipped(body.subarray(split))) return no(400, 'That is not a packed mirage.');
@@ -52,12 +53,13 @@ export function store({ sql, shared, shareUrl, keeper, bulk, later, newId, json,
       const [was] = await sql`select coalesce(waiting->'dune', live->'dune') as dune from public.store where owner = ${owner} and path = ${path}`;
       if (was?.dune) deck.dune = was.dune;
     }
-    const [{ known, others }] = await sql`select exists(select from neon_auth."user" where id = ${owner}) as known, (select count(*) from public.store where owner = ${owner} and path <> ${path}) as others`;
+    const [{ known, username, others }] = await sql`select exists(select from neon_auth."user" where id = ${owner}) as known, (select username from public.people where owner = ${owner}) as username, (select count(*) from public.store where owner = ${owner} and path <> ${path}) as others`;
     if (!known) return no(401, 'This account was deleted.');
+    if (!username) return no(400, 'Choose a username first. Open Account to do that.');
     if (Number(others) >= DECKS) return no(413, `You can have ${DECKS} mirages in the store.`);
     const [view, whole] = files(deck.object);
     try {
-      await shared.put(view, body.slice(0, split), { customMetadata: { title: encodeURIComponent(deck.title) } });
+      await shared.put(view, body.slice(0, split), { customMetadata: { title: encodeURIComponent(deck.title), by: username } });
       await shared.put(whole, body.slice(split), {});
       const [row] = await sql`with was as (select waiting->>'object' as object from public.store where owner = ${owner} and path = ${path})
         insert into public.store (id, owner, path, waiting) values (${newId()}, ${owner}, ${path}, ${JSON.stringify(deck)}::jsonb)

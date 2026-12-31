@@ -17,13 +17,14 @@ async function unzip(bytes) {
   }
 }
 
-export const zip = (html, images) => pack('deck.html', new TextEncoder().encode(JSON.stringify({ bardi: 1, html, images })));
+/** `by` is the username of whoever saved the file. Nothing proves it: anyone can change a file. */
+export const zip = (html, images, by) => pack('deck.html', new TextEncoder().encode(JSON.stringify({ bardi: 1, by, html, images })));
 export async function unzipDeck(bytes) {
   let file;
   try { file = JSON.parse(text.decode(await unzip(bytes))); } catch { throw new Error('This file is damaged, or it is not a Bardi mirage.'); }
   if (file?.bardi > 1) throw new Error('A newer Bardi made this file. Update the app, then open it again.');
   if (file?.bardi !== 1 || typeof file.html !== 'string' || !file.images || typeof file.images !== 'object') throw new Error('This file is damaged, or it is not a Bardi mirage.');
-  return { html: file.html, images: file.images };
+  return { html: file.html, images: file.images, by: /^[a-z0-9_]{3,20}$/.test(file.by) ? file.by : '' };
 }
 
 /** The deck as a page that needs nothing from the library but the engine. */
@@ -35,7 +36,7 @@ function preview({ html, images }) {
   return new TextEncoder().encode('<!doctype html>\n' + doc.documentElement.outerHTML);
 }
 
-export function startOpened({ make, root, home, copy, invoke, listen, play, show, openDeck }) {
+export function startOpened({ account, make, root, home, copy, invoke, listen, play, show, openDeck }) {
   let deck = null, failed = '', busy = false, visit = 0;
   const p = (textContent, className = '') => make('p', { textContent, className });
   const problem = message => { const line = p(message, 'error'); line.setAttribute('role', 'alert'); return line; };
@@ -69,7 +70,7 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
     }
     const n = deck.code.length;
     root.lastChild.replaceChildren(
-      make('div', {}, make('h2', { textContent: deck.title }), p(`From a file · ${deck.slides} slide${deck.slides === 1 ? '' : 's'}`),
+      make('div', {}, make('h2', { textContent: deck.title }), p(`${deck.by ? `Made by @${deck.by}` : 'From a file'} · ${deck.slides} slide${deck.slides === 1 ? '' : 's'}`),
         ...(n ? [p('This mirage contains code. It is locked in while you watch it here. Once you add it, that code can read and change your other mirages, so only add it if you trust the person who sent it.', 'about'),
           make('details', {}, make('summary', { textContent: `Show the code (${n} piece${n === 1 ? '' : 's'})` }), make('div', { className: 'code-list' }, ...deck.code.map(s => make('pre', { textContent: s, tabIndex: 0 }))))] : [])),
       make('div', { className: 'get' }, busy ? p('Adding it to your mirages', 'wait') : make('button', { className: 'main', textContent: 'Add to my mirages', onclick: add }), p('You get your own copy to present and change. The file stays as it is.'), ...(failed ? [problem(failed)] : [])));
@@ -106,7 +107,7 @@ export function startOpened({ make, root, home, copy, invoke, listen, play, show
         const tooLarge = new Error('This mirage is larger than 100 MB, which is more than Bardi opens. Use shorter videos or smaller pictures, then try again.');
         if (parts.reduce((sum, f) => sum + here.get(f), 0) > ROOM) throw tooLarge; // before any of it is read
         for (const part of parts) images[part] = toText(await read(part));
-        const file = await zip(source, images);
+        const file = await zip(source, images, account.user()?.me?.username);
         if (file.length > ROOM) throw tooLarge;
         const name = await invoke('save_deck', file, { headers: { name: encodeURIComponent(title) } });
         play('done');
