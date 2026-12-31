@@ -11,6 +11,7 @@
 - **Changes no longer blink.** When the chat changes the slide you are looking at, or you undo it, the slide stays on screen instead of fading out and in.
 - **Closing Bardi while the chat works** no longer loses the answer's undo or what it had said so far. Both are there when you open Bardi again, and so are messages that were waiting.
 - **Delete while the chat works.** The chat stops first, and the mirage no longer comes back. A message that waits for it is held, and you can still send it.
+- **Heavy mirages are smoother.** With 40 slides, changing the look, deleting a slide and changes from the chat take about half as long.
 - **New logo**, also on the last slide when you present.
 - **Chats on every computer.** If you sign in, you can turn on chat sync under Account and go on with a chat on another computer. It is off until you do. Attached files stay where you added them.
 - **The chat on Windows** starts again when Claude was installed with npm, and with older versions of Codex. By @ahmeddshaban.
