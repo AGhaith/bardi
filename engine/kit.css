@@ -201,6 +201,7 @@ body.kit-edit .kit-toast { animation-delay: 0s !important; animation-play-state:
 
 /* free text boxes added in edit mode */
 .slide .kit-text {
+  overflow-wrap: break-word; /* a long web address stays in its box */
   position: absolute; margin: 0; max-width: none; z-index: 1;
   font: 500 32px/1.35 var(--body, var(--kit-font)); color: var(--fg, #fff);
   white-space: pre-wrap;
