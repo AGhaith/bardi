@@ -72,11 +72,7 @@ export function startOpened({ account, make, root, home, copy, invoke, listen, p
   }
 
   /** What a PowerPoint file lost on its way, by slide: [[number, words]]. */
-  const lost = ({ missing = [], full = [] }) => {
-    const all = new Map(missing.map(m => [m.slide, [...m.what]]));
-    for (const k of full) all.set(k, [...(all.get(k) || []), 'more text than fits, so shorten it or split the slide']);
-    return [...all].sort((a, b) => a[0] - b[0]).map(([k, what]) => [k, what.join(', ')]);
-  };
+  const lost = ({ missing = [] }) => missing.map(m => [m.slide, m.what.join(', ')]);
 
   function draw() {
     const back = make('button', { className: 'back', textContent: '← Your mirages', onclick: () => openDeck('') });

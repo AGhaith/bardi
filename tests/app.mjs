@@ -352,9 +352,9 @@ try {
   }
   { // a PowerPoint file: picked, watched with a list of what is missing, added; and one dropped on the first page
     const { page, menu: library, go } = await open(), opened = page.locator('#opened');
-    const slide = (title, more = '') => `<p:sld><p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>${title}</a:t></a:r></a:p></p:txBody></p:sp>${more}</p:sld>`;
+    const slide = (title, more = '') => `<p:sld><p:cSld><p:spTree><p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>${title}</a:t></a:r></a:p></p:txBody></p:sp>${more}</p:spTree></p:cSld></p:sld>`;
     const talk = title => Buffer.from(zip({ 'ppt/presentation.xml': '<p:sldId id="1" r:id="a"/><p:sldId id="2" r:id="b"/>', 'ppt/_rels/presentation.xml.rels': rels({ a: 'slides/slide1.xml', b: 'slides/slide2.xml' }),
-      'ppt/slides/slide1.xml': slide(title), 'ppt/slides/slide2.xml': slide('Sales', '<p:graphicFrame><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"/></p:graphicFrame>') }));
+      'ppt/slides/slide1.xml': slide(title), 'ppt/slides/slide2.xml': slide('Sales', '<p:graphicFrame><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"/></a:graphic></p:graphicFrame>') }));
     await go('index.html');
     await library.getByRole('button', { name: 'Open PowerPoint' }).click();
     const picker = page.waitForEvent('filechooser');
