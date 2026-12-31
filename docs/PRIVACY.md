@@ -11,7 +11,7 @@ Your mirages (your slide decks), settings and chat history stay on your computer
 Signing in is optional, and works with Google only. We never see your Google password. We keep:
 
 - your name, your email address, the link to your Google profile picture, and what Google sends to confirm it is you
-- your full name, a username and your date of birth, which we ask for once after your first sign-in. The date of birth is only for our own statistics. None of the three is shown to other people
+- your full name, a username and your date of birth, which we ask for once after your first sign-in. The date of birth is only for our own statistics. Only the username is shown to other people, on mirages you share
 - a profile picture, if you add one. The app makes it small before sending it, which also removes details such as where it was taken. You can remove it at any time, and it is not shown to other people
 - when you signed in, with the network address and browser details the sign-in service records
 
@@ -31,11 +31,11 @@ The desktop app asks GitHub for the newest version when it starts and every six 
 
 ## If you share a mirage
 
-Sharing puts a copy of that one mirage on our server, without your notes. Anyone who has the link can open it, so do not share private material. Your name and email are not shown. **Stop sharing** deletes the copy and turns the link off. People who watch a mirage do not need an account. Cloudflare sees their network address, as with any website.
+Sharing puts a copy of that one mirage on our server, without your notes. Anyone who has the link can open it, so do not share private material. The page says “Made by” and your username. Your name and email are not shown. **Stop sharing** deletes the copy and turns the link off. People who watch a mirage do not need an account. Cloudflare sees their network address, as with any website.
 
 ## If you put a mirage or a dune in the store
 
-The mirage, its pictures, its title and the name you typed become public once they are approved. Speaker notes are left out, and your email is not shown. Anyone may use and change the mirage without crediting you. You can take it out of the store, but not out of the hands of people who already added it. Deleting your account removes your mirages from the store.
+The mirage, its pictures, its title and your username become public once they are approved. Speaker notes are left out, and your email is not shown. Anyone may use and change the mirage without crediting you. You can take it out of the store, but not out of the hands of people who already added it. Deleting your account removes your mirages from the store.
 
 ## If you chat
 

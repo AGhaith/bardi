@@ -173,7 +173,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
     const wait = dune.decks.some(waits), own = mine?.own.filter(d => dune.decks.some(o => o.id === d.id)) || [];
     return [button('← All mirages', back, 'back'),
       make('div', { className: 'facts dune' },
-        make('div', {}, make('h2', { textContent: dune.title, dir: 'auto' }), p(`A dune by ${by(dune)} · ${all(dune.decks.length)}${loads(dune.downloads)}`), ...(dune.about ? [make('p', { textContent: dune.about, className: 'about', dir: 'auto' })] : [])),
+        make('div', {}, make('h2', { textContent: dune.title, dir: 'auto' }), p(`A dune made by ${by(dune)} · ${all(dune.decks.length)}${loads(dune.downloads)}`), ...(dune.about ? [make('p', { textContent: dune.about, className: 'about', dir: 'auto' })] : [])),
         make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : wait ? [] : [button('Get the whole dune', add(dune), 'main'), p(FREE)]), ...(failed ? [problem(failed)] : []),
           ...(!wait && !busy && own.length ? [leaving(own.map(d => d.path), 'Take the dune out of the store')] : []))),
       make('ul', { className: 'grid' }, ...dune.decks.map(card)),
@@ -187,7 +187,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
     stage.firstChild.onload = e => e.target.focus({ preventScroll: true });
     return [button(dune?.decks ? `← ${dune.title}` : '← All mirages', back, 'back'), stage,
       make('div', { className: 'facts' },
-        make('div', {}, make('h2', { textContent: deck.title, dir: 'auto' }), p(`By ${by(deck)} · ${count(deck.slides, 'slide')}${loads(deck.downloads)}`), ...(deck.about ? [make('p', { textContent: deck.about, className: 'about', dir: 'auto' })] : [])),
+        make('div', {}, make('h2', { textContent: deck.title, dir: 'auto' }), p(`Made by ${by(deck)} · ${count(deck.slides, 'slide')}${loads(deck.downloads)}`), ...(deck.about ? [make('p', { textContent: deck.about, className: 'about', dir: 'auto' })] : [])),
         make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : wait ? [] : [button('Add to my mirages', add(deck, opened), 'main'), button('Use as a reference', add(deck, reference), 'again'), p(FREE)]),
           ...(failed ? [problem(failed)] : []),
           ...(wait || busy ? [] : own ? [leaving(own.path)] : [make('button', { className: 'link', textContent: 'Report this mirage', onclick: () => invoke('open_page', { url: `https://github.com/AGhaith/bardi/issues/new?title=${encodeURIComponent(`Report a store deck: ${deck.id}`)}&body=${encodeURIComponent('What is wrong with it? This page is public, so do not include anything private.')}` }) })]))),
@@ -251,7 +251,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
   };
   const PROMISE = what => make('label', { className: 'agree' }, make('input', { type: 'checkbox', required: true }), make('span', { textContent: `${what} mine to give. Anyone may use and change them, without crediting me. I cannot take that back for copies people already have.` }));
   const label = (name, el) => make('label', {}, name, el);
-  const ALONG = () => make('p', { className: 'quiet', textContent: 'Hidden slides go along, still hidden. Your notes do not.' });
+  const ALONG = () => make('p', { className: 'quiet', textContent: `${account.user()?.me?.username ? `Everyone sees “Made by @${account.user().me.username}”. ` : ''}Hidden slides go along, still hidden. Your notes do not.` });
 
   // ---------- offering a whole dune: a page of its own ----------
   const offerPage = name => {
@@ -264,11 +264,11 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
       const head = [make('h1', { textContent: live || wait ? 'Your dune in the store' : 'Share a dune in the store' }), p(wait ? `“${name}” is waiting for approval. ${live ? 'People see the version before until then.' : 'Nobody else sees it yet.'}` : live ? `Everyone can find “${name}” in the store.` : no ? `“${name}” was not accepted: ${no}` : 'It gets one card. People can take all of it, or only one mirage. It appears after approval.')];
       const inside = make('ul', { className: 'inside' }, ...row);
       if (!account.user()) return box.replaceChildren(...head, inside, make('div', { className: 'row' }, button('Sign in first', signIn, 'main'), button('Try again', render, 'again')));
-      const about = make('textarea', { rows: 3, maxLength: 240, value: kept?.about ?? there[0]?.dune.about ?? '', placeholder: 'What these mirages have in common' }), author = make('input', { required: true, maxLength: 40, value: kept?.author ?? there[0]?.author ?? localStorage.getItem('author') ?? '' });
+      const about = make('textarea', { rows: 3, maxLength: 240, value: kept?.about ?? there[0]?.dune.about ?? '', placeholder: 'What these mirages have in common' });
       const send = make('button', { className: 'main', textContent: there.length ? 'Send it again' : 'Send for approval' }), wrong = make('div');
       const form = make('form', { onsubmit: async e => {
         e.preventDefault();
-        kept = { about: about.value, author: author.value };
+        kept = { about: about.value };
         busy = 'Sending';
         [...form.elements].forEach(el => { el.disabled = true; });
         box.classList.add('sending');
@@ -277,9 +277,8 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
         const step = (k, word, done) => { row[k].lastChild.textContent = word; row[k].className = done ? 'done' : 'now'; row[k].scrollIntoView({ block: 'nearest' }); };
         try {
           for (const [k, path] of files.entries()) { step(k, 'Preparing'); packed.push(await wrap(path, (await home(path)).html)); step(k, 'Ready'); }
-          for (const [k, path] of files.entries()) { step(k, 'Sending'); await put(path, packed[k], { title: titleIn(listed, path) || path.slice(6, -5), about: aboutIn(listed, path), author: kept.author, slides: packed[k].slides, dune: { name, about: kept.about, at: k } }); step(k, 'Sent', true); }
+          for (const [k, path] of files.entries()) { step(k, 'Sending'); await put(path, packed[k], { title: titleIn(listed, path) || path.slice(6, -5), about: aboutIn(listed, path), slides: packed[k].slides, dune: { name, about: kept.about, at: k } }); step(k, 'Sent', true); }
           for (const d of there) if (!files.includes(d.path)) await withdraw(d.path); // left the dune since
-          localStorage.setItem('author', kept.author);
           play('done');
           kept = null;
           again = false;
@@ -291,7 +290,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
         if (!kept) return render();
         box.classList.remove('sending');
         [...form.elements].forEach(el => { el.disabled = false; });
-      } }, label('About the dune', about), label('Your name, shown to everyone', author), ALONG(), PROMISE('These mirages and their pictures and videos are'), wrong, make('div', { className: 'row' }, send));
+      } }, label('About the dune', about), ALONG(), PROMISE('These mirages and their pictures and videos are'), wrong, make('div', { className: 'row' }, send));
       box.classList.remove('sending');
       box.replaceChildren(...head, inside, ...(files.length < 2 ? [p('A dune in the store needs at least two mirages. Put another one in it first.')] : files.length > 40 ? [p('The store takes up to 40 mirages from one person.')] : there.length && !no && !again ? [make('div', { className: 'row' }, button('Send a new version', () => { again = true; render(); }, 'again'))] : [form]), ...(there.length ? [leaving(there.map(d => d.path), live ? 'Take the dune out of the store' : 'Withdraw it', live ? 'Take it out' : 'Withdraw')] : []));
     };
@@ -313,8 +312,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
       render();
     };
     const send = fields => run('Preparing your mirage', async () => {
-      const packed = await wrap(path, (await copy(path)).html), about = { title: fields.title.value, about: fields.about.value, author: fields.author.value, slides: packed.slides };
-      localStorage.setItem('author', about.author);
+      const packed = await wrap(path, (await copy(path)).html), about = { title: fields.title.value, about: fields.about.value, slides: packed.slides };
       await put(path, packed, about);
       play('done');
     });
@@ -323,9 +321,8 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
       const fields = {
         title: make('input', { required: true, maxLength: 80, value: now?.title || new DOMParser().parseFromString(text.decode(await read(path)), 'text/html').title }),
         about: make('textarea', { rows: 3, maxLength: 240, value: now?.about || '', placeholder: 'What it is about, or what is worth copying' }),
-        author: make('input', { required: true, maxLength: 40, value: now?.author || localStorage.getItem('author') || '' }),
       };
-      form = make('form', { onsubmit: e => { e.preventDefault(); send(fields)(); } }, label('Title', fields.title), label('About', fields.about), label('Your name, shown to everyone', fields.author),
+      form = make('form', { onsubmit: e => { e.preventDefault(); send(fields)(); } }, label('Title', fields.title), label('About', fields.about),
         ALONG(), PROMISE('This mirage and its pictures and videos are'),
         make('div', { className: 'row' }, make('button', { className: 'main', textContent: 'Send for approval' }), make('button', { type: 'button', textContent: 'Cancel', onclick: () => { form = null; wrong = ''; render(); } })));
       render();

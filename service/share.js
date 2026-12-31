@@ -6,16 +6,16 @@ const safe = text => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`).repl
 const COMMON = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' };
 const DECK = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src data: blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self' tauri://localhost http://tauri.localhost https://tauri.localhost"; // the app shows store decks itself
 
-const page = (status, title, body, more = '') => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${title}</title><meta property="og:title" content="${title}"><meta property="og:description" content="A mirage made with Bardi"><meta name="theme-color" content="#151513"><style>
+const page = (status, title, body, more = '', by = '') => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${title}</title><meta property="og:title" content="${title}"><meta property="og:description" content="${by ? `${by} with Bardi` : 'A mirage made with Bardi'}"><meta name="theme-color" content="#151513"><style>
 *{box-sizing:border-box;margin:0}html,body{height:100%}body{display:grid;grid-template-rows:1fr auto;background:#151513;color:#fdfcf9;font:400 14px/1.4 system-ui,sans-serif;-webkit-text-size-adjust:100%}
 iframe{width:100%;height:100%;border:0;display:block;background:#151513}
 footer{display:flex;align-items:center;gap:4px 18px;min-height:44px;padding:0 max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left));border-top:1px solid #3a3a35;color:#b0afa5}
-footer b{color:#fdfcf9;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}footer span{white-space:nowrap}footer a:first-of-type{margin-left:auto}
+footer div{min-width:0;display:grid;line-height:1.25}footer b,footer small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}footer b{color:#fdfcf9;font-weight:600}footer small{font-size:12px}footer span{white-space:nowrap}footer i{font-style:normal}footer a:first-of-type{margin-left:auto}
 a{color:inherit;display:inline-flex;align-items:center;gap:7px;min-height:44px;white-space:nowrap;text-decoration:none}a:hover{color:#fdfcf9}:focus-visible{outline:2px solid #ebbe70;outline-offset:2px}
-svg{width:15px;height:18px;fill:#ebbe70}.touch{display:none}@media(pointer:coarse){.keys{display:none}.touch{display:inline}}@media(max-width:560px){footer .keys,footer .touch{display:none}}@media(max-height:460px){footer{display:none}}
+svg{width:15px;height:18px;fill:#ebbe70}.touch{display:none}@media(pointer:coarse){.keys{display:none}.touch{display:inline}}@media(max-width:560px){footer .keys,footer .touch,footer i{display:none}}@media(max-height:460px){footer{display:none}}
 main{place-self:center;padding:32px;max-width:480px}h1{font-size:34px;line-height:1.1;letter-spacing:-.02em;margin-bottom:12px}p{color:#b0afa5;font-size:17px}
 </style>${body}</html>`, { status, headers: { ...COMMON, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'${more}` } });
-const made = `<a href="${HOME}"><svg viewBox="300 212 432 600" aria-hidden="true"><path d="${MARK}"/></svg>Made with Bardi</a>`;
+const made = `<a href="${HOME}"><svg viewBox="300 212 432 600" aria-hidden="true"><path d="${MARK}"/></svg><span><i>Made with </i>Bardi</span></a>`;
 
 export default {
   async fetch(request, env) {
@@ -32,10 +32,10 @@ export default {
     }
     const file = await env.SHARED.head(id);
     if (!file) return gone();
-    const title = safe(decodeURIComponent(file.customMetadata?.title || '') || 'A Bardi mirage'), nonce = crypto.randomUUID();
+    const title = safe(decodeURIComponent(file.customMetadata?.title || '') || 'A Bardi mirage'), by = file.customMetadata?.by ? `Made by @${safe(file.customMetadata.by)}` : '', nonce = crypto.randomUUID();
     const report = `${REPORT}?title=${encodeURIComponent(`Report a shared deck: ${id}`)}&body=${encodeURIComponent('What is wrong with it? This page is public, so do not include anything private.')}`;
     return page(200, title, `<iframe src="/${id}/deck" title="${title}" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" allow="fullscreen"></iframe>
-<footer><b>${title}</b><span class="keys">Arrow keys to move, F for full screen</span><span class="touch">Swipe to move</span>${made}<a href="${safe(report)}" rel="noopener" target="_blank">Report</a></footer>
-<script nonce="${nonce}">const f=document.querySelector('iframe');f.onload=()=>f.focus()</script>`, `; script-src 'nonce-${nonce}'`);
+<footer><div><b>${title}</b>${by && `<small>${by}</small>`}</div><span class="keys">Arrow keys to move, F for full screen</span><span class="touch">Swipe to move</span>${made}<a href="${safe(report)}" rel="noopener" target="_blank">Report</a></footer>
+<script nonce="${nonce}">const f=document.querySelector('iframe');f.onload=()=>f.focus()</script>`, `; script-src 'nonce-${nonce}'`, by);
   },
 };

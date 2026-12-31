@@ -191,12 +191,13 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     if (body[0] !== 0x1f || body[1] !== 0x8b) return no(400, 'That is not a packed mirage.');
     let title = '';
     try { title = cut(decodeURIComponent(request.headers.get('X-Title') || ''), 120); } catch { /* no title */ }
-    const [{ used, known }] = await sql`select (select coalesce(sum(size), 0) from public.files where owner = ${owner}) + (select coalesce(sum(size), 0) from public.shares where owner = ${owner} and path <> ${path}) as used, exists(select from neon_auth."user" where id = ${owner}) as known`;
+    const [{ used, known, username }] = await sql`select (select username from public.people where owner = ${owner}) as username, (select coalesce(sum(size), 0) from public.files where owner = ${owner}) + (select coalesce(sum(size), 0) from public.shares where owner = ${owner} and path <> ${path}) as used, exists(select from neon_auth."user" where id = ${owner}) as known`;
     if (!known) return no(401, 'This account was deleted.');
     if (Number(used) + body.length > ROOM) return no(413, 'Your backup and shared mirages are full (100 MB).');
     const fresh = newId();
     const [{ id }] = await sql`insert into public.shares (owner, path, id, size) values (${owner}, ${path}, ${fresh}, ${body.length}) on conflict (owner, path) do update set size = excluded.size, updated_at = now() returning id`;
-    try { await shared.put(id, body, { customMetadata: { title: encodeURIComponent(title) } }); }
+    // shortcut: after a new username the page says the old one until the link is updated; write these files again in `rename` if that matters
+    try { await shared.put(id, body, { customMetadata: { title: encodeURIComponent(title), ...(username && { by: username }) } }); }
     catch (why) { if (id === fresh) await sql`delete from public.shares where id = ${id}`; throw why; }
     // stopped on another computer while this was uploading
     if (!(await sql`select from public.shares where id = ${id}`).length) { await shared.delete(id); return no(409, 'Sharing was stopped. Try again.'); }
