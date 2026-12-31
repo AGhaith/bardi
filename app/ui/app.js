@@ -614,7 +614,8 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   renames.clear();
   byHand.clear();
   let edits = 0, queued = false, before = first, session = thread?.id, checking = Promise.resolve();
-  const paint = () => { queued = false; const stay = here() && pinned(); write(body, questions(turn.text = [...answered.values()].join('\n\n')).text); if (stay) log.scrollTop = log.scrollHeight; };
+  let noted = 0; // what is said so far is kept once a second: the app may close during the answer
+  const paint = () => { queued = false; const stay = here() && pinned(); write(body, questions(turn.text = [...answered.values()].join('\n\n')).text); if (stay) log.scrollTop = log.scrollHeight; if (own.cut) { own.cut.text = turn.text; noted ||= setTimeout(() => { noted = 0; if (own.cut) remember(own); }, 1000); } };
   // an agent names a deck when it reads one too, so only a changed file counts
   // what undoing the answer needs
   const undoable = async turn => {

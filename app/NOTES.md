@@ -7,8 +7,9 @@
 - **The chat works more calmly.** You stay on your slide while it writes. A new slide gets its place in the strip first, and changed words flow in instead of jumping.
 - **The chat keeps things apart.** A half-typed message stays with its mirage while you look at another one. "Try again" repeats its own message, also after a change that stopped halfway.
 - **Undo asks first.** "Undo changes" says so when it would also take what you changed later. What you did in the menu while the chat worked stays.
-- **Drag to make a dune.** Drag a mirage onto another one and give the dune a name, or drop it on a dune you have. After every change in the menu the cards glide to their new places.
-- **Closing Bardi while the chat works** no longer loses the answer's undo. It is there when you open Bardi again, and so are messages that were waiting.
+- **Drag to make a dune.** Drag a mirage onto another one and give the dune a name, or drop it on a dune you have. Inside a dune, drag a mirage onto the button at the top to take it out. After every change in the menu the cards glide to their new places.
+- **Changes no longer blink.** When the chat changes the slide you are looking at, or you undo it, the slide stays on screen instead of fading out and in.
+- **Closing Bardi while the chat works** no longer loses the answer's undo or what it had said so far. Both are there when you open Bardi again, and so are messages that were waiting.
 - **Delete while the chat works.** The chat stops first, and the mirage no longer comes back. A message that waits for it is held, and you can still send it.
 - **New logo**, also on the last slide when you present.
 - **Chats on every computer.** If you sign in, you can turn on chat sync under Account and go on with a chat on another computer. It is off until you do. Attached files stay where you added them.

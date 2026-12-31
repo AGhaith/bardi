@@ -305,8 +305,12 @@ try {
   await page.evaluate(() => { window.kept = [...document.querySelectorAll('.stage > .slide')]; });
   await page.locator('.kit-strip .kit-tile').nth(2).getByRole('button', { name: 'Delete slide' }).click();
   assert.equal((await all()).length, text.length - 1);
+  await page.waitForTimeout(700);
+  await page.evaluate(() => { window.seen = []; (function look() { seen.push(+getComputedStyle(document.querySelector('.stage > .slide.is-active')).opacity); requestAnimationFrame(look); })(); });
   await page.keyboard.press('Control+z');
   assert.deepEqual(await all(), text, 'the slide is back in its place');
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => Math.min(...seen)), 1, 'a new version of the slide on screen does not fade in from nothing');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map((s, k) => s === kept[k])), text.map((_, k) => k !== 2), 'only that slide is new');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stage > .slide')].map(s => s.getAttribute('aria-label').match(/\d+/)[0])), text.map((_, k) => String(k + 1)));
 

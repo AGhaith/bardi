@@ -87,6 +87,7 @@ async function open() {
       const html = new TextDecoder().decode(await invoke('read_file', { path }));
       await invoke('write_file', new TextEncoder().encode(html.replace('Give it something to do', 'By the chat')), { headers: { path } });
       line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't' }] } });
+      window.part = words => line({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: words } } });
       const stopped = await new Promise(done => { window.finish = () => done(false); window.halt = () => done(true); });
       return stopped ? [] : say('Done.');
     };
@@ -221,9 +222,21 @@ try {
     if (third) {
       await drag(third, 'By hand');
       await until('the third one goes in', () => own().length === 3);
-      await page.getByRole('button', { name: 'Undo' }).click();
+      await page.locator('.told', { hasText: 'is in the dune' }).getByRole('button', { name: 'Undo' }).click();
       await until('and out again', () => own().length === 2);
     }
+    // a flick: pressed, moved and let go between two frames. Then out of the dune, onto the button above
+    await page.waitForTimeout(1000);
+    await menu.locator('.dune', { hasText: 'By hand' }).click();
+    await menu.locator('main.in').waitFor();
+    await page.waitForTimeout(700);
+    await menu.locator('#grid').evaluate(grid => {
+      const go = (type, [clientX, clientY], on) => on.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, clientY })), li = [...grid.children].find(li => !li.hidden), box = li.getBoundingClientRect(), from = [box.x + 50, box.y + 50], up = document.getElementById('up').getBoundingClientRect(), end = [up.x + 20, up.y + 20];
+      go('pointerdown', from, li); go('pointermove', end, li); go('pointerup', end, li);
+    });
+    await until('one is out of the dune', () => own().length === 1);
+    await page.locator('.told', { hasText: 'is out of the dune' }).getByRole('button', { name: 'Undo' }).click();
+    await until('and in again', () => own().length === 2);
     writeFileSync(join(copy, 'decks/list.js'), before);
     await page.context().close();
   }
@@ -281,9 +294,11 @@ try {
     await until('the chat changes the slide', changed);
     await send('And then this');
     await page.locator('#queue', { hasText: 'And then this' }).waitFor();
-    await page.waitForTimeout(1500); // both are written down
+    await page.evaluate(() => part('Half an answer'));
+    await page.waitForTimeout(1500); // all of it is written down
     await page.reload();
     await page.locator('#log').getByText('Stopped.').waitFor({ state: 'attached' });
+    assert.match(await page.locator('#log .answer').textContent(), /Half an answer/, 'with what was said so far');
     assert.match(await page.locator('#log .file').innerText(), /only a dot/, 'called by its title');
     await page.locator('#deck').contentFrame().locator('.grid li, .kit-tile').first().waitFor();
     if (await words.evaluate(el => !!el.closest('[inert]'))) await page.locator('#chat-tab').click();

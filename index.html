@@ -94,9 +94,12 @@
   .grid .into .nest { opacity: 1; transform: none; }
   .into .many { border-color: var(--accent); }
   .into .dune .many { transform: scale(1.03); }
+  .head #up.out { border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, var(--line)); color: var(--fg); transition: transform .24s var(--ease), background-color .2s ease, border-color .2s ease; }
+  .head #up.out.into { transform: scale(1.06); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
   .many i { transition: border-color .2s ease, background-color .2s ease; }
   .into .many i.slot { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
   .head { display: none; }
+  html { scrollbar-gutter: stable; } /* or the page moves sideways when its scroll bar goes */
   main.in > :is(h1, .keys, .theme) { display: none; }
   main.in .head { display: grid; justify-items: start; gap: 18px; margin-bottom: 8px; }
   .head h1 { margin: 0; max-width: calc(100% - 240px); font: 700 clamp(2rem, 5vw, 3.2rem)/1.1 "Bricolage Grotesque", sans-serif; letter-spacing: -.03em; overflow-wrap: anywhere; text-wrap: balance; }
@@ -297,14 +300,17 @@
     const box = li => { const q = li.getBoundingClientRect(); return { x: q.x, y: q.y + scrollY, w: q.width, h: q.width * 9 / 16 }; }; // its picture, on the page
     const cell = (li, many, k) => { const at = box(li), c = many.children[k]; return { x: at.x + many.offsetLeft + 1 + c.offsetLeft, y: at.y + many.offsetTop + 1 + c.offsetTop, w: c.offsetWidth }; };
     items.forEach((li, i) => li.addEventListener('pointerdown', e => {
-      if (e.button || e.ctrlKey || e.metaKey || e.pointerType === 'touch' || held || dune || decks[i].dune || e.target.closest('.more')) return;
+      if (e.button || e.ctrlKey || e.metaKey || e.pointerType === 'touch' || held || (!dune && decks[i].dune) || e.target.closest('.more')) return;
       const wait = new AbortController(), { signal } = wait, stop = () => wait.abort();
       addEventListener('pointermove', now => { if (Math.hypot(now.clientX - e.clientX, now.clientY - e.clientY) > 6) { stop(); lift(li, i, e, now); } }, { signal });
       for (const end of ['pointerup', 'pointercancel', 'blur']) addEventListener(end, stop, { signal });
     }));
     function lift(li, i, from, now) {
       const card = li.firstElementChild, home = box(li), grab = { x: from.clientX - home.x, y: from.clientY + scrollY - home.y }, hand = { x: now.clientX, y: now.clientY };
-      const spots = cards.filter(o => o !== li && !o.hidden && !(items.includes(o) && decks[items.indexOf(o)].dune)).map(o => ({ li: o, ...box(o) }));
+      const back = document.getElementById('up'), words = back.lastChild.data;
+      if (dune) { back.lastChild.data = 'Take out of the dune'; back.classList.add('out'); }
+      const door = dune && back.getBoundingClientRect(); // out of the open dune
+      const spots = dune ? [{ li: back, out: true, x: door.x - 30, y: door.y + scrollY - 24, w: door.width + 60, h: door.height + 48 }] : cards.filter(o => o !== li && !o.hidden && !(items.includes(o) && decks[items.indexOf(o)].dune)).map(o => ({ li: o, ...box(o) }));
       const is = { x: home.x + grab.x, y: home.y + grab.y, s: 1, r: 0 }, to = { x: 0, y: 0, s: .56 };
       const ends = new AbortController(), { signal } = ends, most = document.documentElement.scrollHeight - innerHeight; // the card in the hand makes the page longer
       let over = null, state = 'hand', last = performance.now(), release, rest;
@@ -318,6 +324,7 @@
         over?.slot?.classList.remove('slot');
         over = next;
         if (!over) return;
+        if (over.out) return over.li.classList.add('into');
         const hill = hills.indexOf(over.li);
         over.li.classList.add('under');
         if (hill < 0) {
@@ -335,16 +342,16 @@
         over.slot?.classList.add('slot');
         over.li.classList.add('into');
       };
-      const clear = () => { li.classList.remove('lifted', 'landed', 'full'); card.style.transform = ''; spots.forEach(({ li }) => { li.classList.remove('under'); li.querySelector('.nest')?.remove(); }); held = null; };
+      const clear = () => { li.classList.remove('lifted', 'landed', 'full'); card.style.transform = ''; spots.forEach(({ li }) => { li.classList.remove('under'); li.querySelector('.nest')?.remove(); }); back.classList.remove('out', 'into'); back.lastChild.data = words; held = null; };
+      const look = () => { const x = hand.x, y = hand.y + scrollY; aim(spots.find(o => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h) || null); };
       const draw = time => {
         const step = Math.min(.05, (time - last) / 1000), near = k => calm.matches ? 1 : 1 - Math.exp(-step * k), x = is.x;
         last = time;
         if (state === 'hand') {
           const room = 90, pull = hand.y < room ? hand.y - room : hand.y > innerHeight - room ? hand.y - innerHeight + room : 0;
           if (pull) scrollTo(0, Math.min(most, scrollY + Math.max(-1, Math.min(1, pull / room)) * 900 * step));
-          const px = hand.x, py = hand.y + scrollY;
-          aim(spots.find(o => px > o.x && px < o.x + o.w && py > o.y && py < o.y + o.h) || null);
-          Object.assign(to, { x: px, y: py, s: over ? .46 : .56 });
+          look();
+          Object.assign(to, { x: hand.x, y: hand.y + scrollY, s: over?.out ? .24 : over ? .46 : .56 }); // small enough to see where it goes
         }
         const pace = state === 'hand' ? 26 : 13;
         is.x += (to.x - is.x) * near(pace);
@@ -357,7 +364,7 @@
         if (held === me) me.frame = requestAnimationFrame(draw);
       };
       const fly = target => new Promise(done => { Object.assign(to, target); rest = done; cancelAnimationFrame(me.frame); last = performance.now(); me.frame = requestAnimationFrame(draw); });
-      const back = async () => {
+      const goHome = async () => {
         state = 'back';
         li.classList.remove('landed', 'full');
         aim(null);
@@ -366,13 +373,21 @@
       };
       const end = async drop => {
         if (state !== 'hand') return;
+        if (drop) look(); // a quick hand lets go before the next frame
         ends.abort();
         document.documentElement.classList.remove('dragging');
         addEventListener('click', stopClick, { capture: true, once: true });
         setTimeout(() => removeEventListener('click', stopClick, true)); // the click that ends the drag opens nothing
-        if (!drop || !over) { release(); return back(); }
+        if (!drop || !over) { release(); return goHome(); }
         state = 'landed';
         li.classList.add('landed');
+        if (over.out) {
+          li.classList.add('full');
+          me.landed = { file: decks[i].file };
+          await fly({ x: door.x + door.width / 2 + (grab.x - home.w / 2) * .2, y: over.y + over.h / 2 + (grab.y - home.h / 2) * .2, s: .2 });
+          release();
+          return tell({ manage: 'drop', file: decks[i].file, out: true });
+        }
         li.classList.toggle('full', !!over.full);
         const c = cell(over.li, over.many, over.k), s = c.w / home.w;
         me.landed = { file: decks[i].file, at: c, ...(over.stays && { onto: decks[items.indexOf(over.li)].file, stays: over.stays }) };
@@ -382,10 +397,10 @@
         tell({ manage: 'drop', file: decks[i].file, ...(hill < 0 ? { onto: me.landed.onto } : { dune: dunes[hill].name }) });
       };
       const stopClick = e => { e.preventDefault(); e.stopPropagation(); };
-      const me = held = { back, landed: null, frame: requestAnimationFrame(draw) };
+      const me = held = { back: goHome, landed: null, frame: requestAnimationFrame(draw) };
       addEventListener('pointermove', e => { hand.x = e.clientX; hand.y = e.clientY; }, { signal });
       addEventListener('pointerup', e => { hand.x = e.clientX; hand.y = e.clientY; end(true); }, { signal });
-      for (const name of ['pointercancel', 'blur']) addEventListener(name, () => end(false), { signal });
+      for (const name of ['pointercancel', 'lostpointercapture']) addEventListener(name, () => end(false), { signal });
       addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); end(false); } }, { signal, capture: true });
     }
     addEventListener('message', e => { if (e.source === window.parent && e.data?.undrop) held?.back(); }); // no dune after all
@@ -398,7 +413,7 @@
     const at = {}, small = {}, landed = held?.landed, seen = c => [c.x, c.y - scrollY, c.w];
     cards.forEach((li, i) => { if (!li.hidden) at[key(i)] = spot(li); });
     hills.forEach(li => { if (!li.hidden) li.querySelectorAll('[data-deck]').forEach(b => { small[decks[b.dataset.deck].file] = spot(b); }); });
-    if (landed) { small[landed.file] = seen(landed.at); if (landed.onto) small[landed.onto] = seen(landed.stays); }
+    if (landed?.at) { small[landed.file] = seen(landed.at); if (landed.onto) small[landed.onto] = seen(landed.stays); }
     try { sessionStorage.setItem('bardi-cards', JSON.stringify({ y: scrollY, at, small, landed: landed && [landed.file, landed.onto] })); } catch {}
   }
   let moves = [];

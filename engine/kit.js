@@ -111,6 +111,8 @@
       had[k] = null;
       return old[k];
     });
+    const seen = now[Math.min(at, now.length - 1)];
+    if (!old.includes(seen)) seen.classList.add('is-active'); // on screen from its first moment: a new version of a slide does not fade in
     let place = document.createComment('');
     const start = place;
     old[0].before(start);
