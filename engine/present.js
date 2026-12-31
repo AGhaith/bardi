@@ -217,6 +217,7 @@ export async function presenterView() {
   style.textContent = CSS;
   document.head.append(style);
   document.body.removeAttribute('class');
+  removeEventListener('resize', window.fitStage); // the stage is about to go
   const src = location.pathname;
   document.body.innerHTML = `
     <main class="pv">
