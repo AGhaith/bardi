@@ -177,8 +177,7 @@ try {
     await menu.locator('.grid li:visible', { hasText: 'only a dot copy' }).first().waitFor();
     await page.waitForTimeout(2500); // the menu is at rest again
     await menu.locator('body').evaluate(() => { document.querySelector('a.deck[href$="lock.html"]').click(); window.parent.postMessage({ renew: true }, '*'); });
-    await page.waitForTimeout(2500);
-    assert.match(await page.locator('header strong').innerText(), /How a lock/, 'the mirage opens, not the newer menu');
+    await page.locator('header strong', { hasText: 'How a lock' }).waitFor({ timeout: 20000 }); // the mirage opens, not the newer menu: a lost click never does, a slow computer takes its time
     await page.context().close();
     for (const f of readdirSync(join(copy, 'decks')).filter(f => /dot-copy\.html$/.test(f))) rmSync(join(copy, 'decks', f)); // the next tests start with the decks they know
   }

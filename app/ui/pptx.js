@@ -1,12 +1,13 @@
-// Turns a PowerPoint file into a deck: its words, pictures, tables and speaker notes, in Bardi's own look. What a slide loses is listed, never dropped in silence.
+// Turns a PowerPoint file into a deck: its words, pictures, tables and speaker notes on their own background, laid out by Bardi. What a slide loses is listed, never dropped in silence.
 import { attr, parts, plainText, safeName, unzip } from './attach.js';
 import { freeName, toText } from './bundle.js';
+import { backgrounds } from './pptx-back.js';
 import { language, page, RTL, safe, size } from './starter.js';
 
-const WIDE = 1580, HIGH = 920, GAP = 88, PICTURE = /\.(png|jpe?g|gif|webp)$/i; // the space inside a slide, see .slide and .wrap in theme.css
+const GAP = 88, PICTURE = /\.(png|jpe?g|gif|webp)$/i;
 const SIZES = [40, 36, 32, 28, 25, 22]; // of the text, the largest that fits
 const LOST = { chart: ['a chart', 'charts'], diagram: ['a SmartArt drawing', 'SmartArt drawings'], object: ['an embedded object', 'embedded objects'], video: ['a video', 'videos'], sound: ['a sound', 'sounds'], equation: ['an equation', 'equations'],
-  picture: ['a picture Bardi cannot show', 'pictures Bardi cannot show'], shape: ['a drawn shape', 'drawn shapes'], background: ['a background picture'], animation: ['animations'], link: ['links'] };
+  picture: ['a picture Bardi cannot show', 'pictures Bardi cannot show'], shape: ['a drawn shape', 'drawn shapes'], background: ['a part of the background'], animation: ['animations'], link: ['links'] };
 
 const STYLE = `  .text { display: grid; gap: .5em; align-content: start; font-size: var(--size); line-height: 1.35; overflow-wrap: anywhere; }
   .text p { max-width: none; color: var(--fg); }
@@ -23,7 +24,14 @@ const STYLE = `  .text { display: grid; gap: .5em; align-content: start; font-si
   .pics { display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); gap: 24px; place-items: center; }
   .pics img { display: block; max-width: 100%; object-fit: contain; }
   .crop { position: relative; overflow: hidden; }
-  .crop img { position: absolute; max-width: none; object-fit: fill; }`;
+  .crop img { position: absolute; max-width: none; object-fit: fill; }
+  .back { color: var(--fg); }
+  .back .wrap { max-width: none; }
+  .back.photo .wrap { text-shadow: 0 0 .15em var(--bg), 0 0 .6em var(--bg); }
+  .back.top { align-content: start; } /* title and words start where the template has them */
+  .back.top h2 { display: grid; align-content: center; min-height: var(--top); margin-bottom: 0; }
+  .back :is(h1, h2) { overflow-wrap: break-word; }
+  .back.veil .wrap { padding: 40px 48px; margin: -40px -48px; width: auto; border-radius: 24px; background: color-mix(in srgb, var(--bg) 84%, transparent); }`;
 
 const first = (xml, tag) => new RegExp(`<${tag}(?:\\s[^>]*)?/?>`).exec(xml)?.[0] || '';
 const inside = (xml, tag) => [...xml.matchAll(new RegExp(`<${tag}(?:\\s[^>]*[^/])?>([\\s\\S]*?)</${tag}>`, 'g'))].map(m => ({ tag: m[0].slice(0, m[0].indexOf('>') + 1), xml: m[1] }));
@@ -112,10 +120,11 @@ function gallery(pics, wide, high, most) {
 }
 
 /** One slide from what was read of it: { html, full }. */
-function slide({ title, big, lead, texts, tables, pics, notes, hidden }, n) {
-  const some = texts.length + tables.length + pics.length, px = big ? size(title) : some ? headSize(title) : title.length > 60 ? 84 : 112;
+function slide({ title, big, lead, texts, tables, pics, notes, hidden, back }, n) {
+  const [l, t, r, b] = back?.room || [], WIDE = back ? r - l : 1580, HIGH = back ? b - t : 920; // the space inside a slide: see .slide and .wrap in theme.css
+  const some = texts.length + tables.length + pics.length, top = title && some && !big && back?.top || 0, px = Math.round((big ? size(title) : some ? headSize(title) : title.length > 60 ? 84 : 112) * Math.min(1, WIDE / 1580));
   const head = [...(title ? [`<h${big ? 1 : 2} dir="auto" data-a style="font-size:${px}px">${safe(title)}</h${big ? 1 : 2}>`] : []), ...(lead ? [`<p class="lead" dir="auto" data-a style="--i:1${big ? ';margin-top:36px' : some ? ';margin-bottom:36px' : ''}">${lead.html}</p>`] : [])];
-  const high = HIGH - (title ? lines(title, px, WIDE) * px * (/^[\u0000-\u024f\u2000-\u206f]*$/.test(title) ? 1.02 : 1.45) + 48 : 0) - (lead ? lines(lead.words, 34, WIDE * .7) * 53 + 36 : 0);
+  const high = HIGH - (title ? Math.max(top, lines(title, px, WIDE) * px * (/^[\u0000-\u024f\u2000-\u206f]*$/.test(title) ? 1.02 : 1.45) + (top ? 0 : 48)) : 0) - (lead ? lines(lead.words, 34, WIDE * .7) * 53 + 36 : 0);
   const main = texts.length + tables.length, split = main && pics.length, wide = split ? (WIDE - GAP) / 2 : WIDE, side = !split && !tables.length && texts.length > 1;
   const tall = s => {
     if (side) { let sum = 0; for (let k = 0; k < texts.length; k += 2) sum += Math.max(...texts.slice(k, k + 2).map(t => textHigh(t, s, (WIDE - GAP) / 2))) + (k ? 40 : 0); return sum; }
@@ -124,7 +133,7 @@ function slide({ title, big, lead, texts, tables, pics, notes, hidden }, n) {
   const fits = SIZES.find(s => tall(s) <= high), text = texts.map((t, k) => `<div class="text" dir="auto" data-a style="--i:${k + 1}">${written(t)}</div>`);
   const left = side ? `<div class="cols">${text.join('\n      ')}</div>` : `<div class="main">${[...text, ...tables.map(drawn)].join('\n      ')}</div>`;
   const body = !main ? pics.length ? gallery(pics, WIDE, Math.max(200, high), 3) : '' : split ? `<div class="cols">${left}\n      ${gallery(pics, wide, Math.max(200, high), pics.length > 2 ? 2 : 1)}</div>` : left;
-  return { full: !!main && !fits, html: `<section class="slide brought" aria-label="Slide ${n}${title ? `: ${safe(title)}` : ''}"${hidden ? ' data-skip' : ''}>
+  return { full: !!main && !fits, html: `<section class="slide brought${back ? ` back ${back.name}${back.photo ? ' photo' : ''}${back.veil ? ' veil' : ''}${top ? ' top' : ''}` : ''}" aria-label="Slide ${n}${title ? `: ${safe(title)}` : ''}"${back ? ` style="padding:${t}px ${1920 - r}px ${1080 - b}px ${l}px${top ? `;--top:${top}px` : ''}"` : ''}${hidden ? ' data-skip' : ''}>
   <div class="wrap" style="--size:${fits || SIZES.at(-1)}px">
     ${[...head, ...(body ? [body] : [])].join('\n    ')}
   </div>${notes ? `\n  <aside class="notes" hidden>${safe(notes)}</aside>` : ''}
@@ -153,21 +162,29 @@ async function convert(zip) {
   if (!about) throw known('This is not a PowerPoint file.');
   const paths = [...about.matchAll(/<p:sldId\s[^>]*>/g)].map(([t]) => to.get(attr(t, 'r:id'))).filter(Boolean);
   if (!paths.length) throw known('This file has no slides in it.');
-  const scale = 1920 / (parseInt(attr(first(about, 'p:sldSz'), 'cx'), 10) || 12192000), slides = [], missing = [], shown = new Map(); // shown: picture in the zip -> its place in the text
+  const [across, down] = [['cx', 12192000], ['cy', 6858000]].map(([side, usual]) => parseInt(attr(first(about, 'p:sldSz'), side), 10) || usual), scale = 1920 / across, slides = [], missing = [], shown = new Map(); // shown: picture in the zip -> its place in the text
+  const mark = from => { if (!shown.has(from)) shown.set(from, `picture:${shown.size}:`); return shown.get(from); };
+  const drawings = new Map(), looks = new Map(); // SVG -> its place in the text, and CSS -> the class that has it
+  const behind = backgrounds({ zip, xml, links, size: [across, down], mark, draw: svg => { if (!drawings.has(svg)) drawings.set(svg, `drawing:${drawings.size}:`); return drawings.get(svg); } });
   for (const path of paths) {
     const all = (await xml(path)).replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, ''), has = await links(path), lost = {}, lose = what => { lost[what] = (lost[what] || 0) + 1; };
     const one = { title: '', big: false, lead: null, texts: [], tables: [], pics: [], notes: '', hidden: /^(0|false)$/.test(attr(first(all, 'p:sld'), 'show')) };
+    const back = one.back = await behind(path).catch(why => { if (why.message === 'Too large') throw why; lose('background'); return null; }); // the words come along whatever is behind them
+    if (back) {
+      const rule = `${back.css}\n${back.vars}`;
+      if (!looks.has(rule)) looks.set(rule, `back-${looks.size + 1}`);
+      back.name = looks.get(rule);
+    }
     let heading = null; // the small title above a column, until its column comes
     const settle = () => { if (heading) one.texts.push({ rows: [heading] }); heading = null; };
     const picture = xml => {
       const from = has.get(attr(first(xml, 'a:blip'), 'r:embed'));
       if (!from || !PICTURE.test(from) || !zip.names.includes(from)) return lose('picture');
-      if (!shown.has(from)) shown.set(from, `picture:${shown.size}:`);
       const ext = first(first(xml, 'a:xfrm') && inside(xml, 'a:xfrm')[0]?.xml || '', 'a:ext'), cut = first(xml, 'a:srcRect'), crop = ['l', 't', 'r', 'b'].map(side => Math.max(0, (parseInt(attr(cut, side), 10) || 0) / 1e5));
-      one.pics.push({ src: shown.get(from), alt: attr(first(xml, 'p:cNvPr'), 'descr'), w: attr(ext, 'cx') * scale, h: attr(ext, 'cy') * scale, crop: crop.some(Boolean) && crop[0] + crop[2] < .99 && crop[1] + crop[3] < .99 ? crop : null });
+      one.pics.push({ src: mark(from), alt: attr(first(xml, 'p:cNvPr'), 'descr'), w: attr(ext, 'cx') * scale, h: attr(ext, 'cy') * scale, crop: crop.some(Boolean) && crop[0] + crop[2] < .99 && crop[1] + crop[3] < .99 ? crop : null });
     };
     for (const [whole, kind, body] of all.matchAll(/<p:(sp|pic|graphicFrame|cxnSp|contentPart)(?:\s[^>]*[^/])?>([\s\S]*?)<\/p:\1>/g)) { // groups only hold these
-      if (/^(1|true)$/.test(attr(first(body, 'p:cNvPr'), 'hidden'))) continue;
+      if (/^(1|true)$/.test(attr(first(body, 'p:cNvPr'), 'hidden')) || back?.taken.has(attr(first(body, 'p:cNvPr'), 'id'))) continue;
       const place = first(body, 'p:ph'), type = place && (attr(place, 'type') || 'content');
       if (/^(sldNum|dt|ftr|hdr)$/.test(type)) continue;
       if (kind === 'cxnSp' || kind === 'contentPart') { lose('shape'); continue; }
@@ -195,7 +212,7 @@ async function convert(zip) {
       }
     }
     settle();
-    if (/<a:blip\b/.test(inside(all, 'p:bg')[0]?.xml || '')) lose('background');
+    if (back ? back.lost : /<a:blip\b/.test(inside(all, 'p:bg')[0]?.xml || '')) lose('background');
     if (/\spresetClass="/.test(all)) lose('animation');
     if (/<a:hlinkClick\s[^>]*r:id="[^"]/.test(all)) lose('link');
     const said = [...has.values()].find(p => /notesSlide/.test(p));
@@ -212,9 +229,17 @@ async function convert(zip) {
     images[name] = toText(await zip.read(from));
     places.set(mark, encodeURI(name.slice(6)));
   }
+  for (const [svg, mark] of drawings) {
+    const name = freeName(title, names, 'decks/img/', '-background.svg');
+    names.add(name);
+    images[name] = toText(new TextEncoder().encode(svg));
+    places.set(mark, encodeURI(name.slice(6)));
+  }
   for (const s of slides) for (const p of s.pics) p.src = places.get(p.src);
+  // the stage has the background too: from a slide to one like it, nothing behind the words moves
+  const own = [...looks].map(([rule, name]) => { const [css, vars] = rule.split('\n'); return `  .${name}, .stage:has(> .${name}.is-active) { background: ${css.replace(/(?:picture|drawing):\d+:/g, m => places.get(m))}; }\n  .${name}, .stage:has(> .${name}.is-active) > :is(.counter, .progress) { ${vars} }`; });
   const words = slides.map(s => [s.title, s.lead?.words, ...s.texts.flatMap(t => t.rows.map(r => r.words))].join(' ')).join(' '), count = letters => (words.match(letters) || []).length;
-  const own = count(/[\u0590-\u08ff\ufb1d-\ufefc]/g) > count(/\p{L}/gu) / 2 ? [...words].find(c => RTL.test(c)) : 'a';
+  const letter = count(/[\u0590-\u08ff\ufb1d-\ufefc]/g) > count(/\p{L}/gu) / 2 ? [...words].find(c => RTL.test(c)) : 'a';
   const made = slides.map((s, k) => slide(s, k + 1));
-  return { html: page(title, language(own), STYLE, made.map(m => m.html).join('\n\n'), slides.length), images, missing, full: made.flatMap((m, k) => m.full ? [k + 1] : []) };
+  return { html: page(title, language(letter), [STYLE, ...own].join('\n'), made.map(m => m.html).join('\n\n'), slides.length), images, missing, full: made.flatMap((m, k) => m.full ? [k + 1] : []) };
 }
