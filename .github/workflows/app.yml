@@ -36,6 +36,12 @@ jobs:
         working-directory: service
       - run: cargo test --release --locked
       - run: npx --yes @tauri-apps/cli@2.13.1 build --bundles ${{ matrix.bundle }}
+      - name: .bardi files have their own icon after installing
+        if: matrix.name == 'windows'
+        shell: powershell
+        run: |
+          Start-Process (Get-ChildItem target/release/bundle/nsis/*-setup.exe).FullName -ArgumentList '/S' -Wait
+          tests/icon.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: bardi-${{ matrix.name }}
