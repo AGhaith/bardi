@@ -853,7 +853,7 @@
     if (!sel.has(el)) select([el]);
     drag(e);
   });
-  addEventListener('resize', () => { positionBox(); if (!ov.hidden) fitThumbs(ov); strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  addEventListener('resize', () => { positionBox(); strip.querySelector('.is-current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 
   // ---------- slide thumbnails: overview (O) and the strip along the bottom in edit mode ----------
   const tileFor = (s, edit) => {
@@ -931,6 +931,7 @@
     (coming ? strip.querySelector('.kit-next') : strip.querySelector(list.length ? `.kit-tile[data-i="${list[0] - 1}"]` : '.is-current'))?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   const fitThumbs = grid => {
+    if (!grid.clientWidth) return; // not on screen: measured again when it is
     const all = [...grid.querySelectorAll('.kit-thumb')], wide = all.map(t => t.clientWidth / 1920);
     all.filter(t => !t.still).forEach(t => { t.still = true; still(t); });
     all.forEach((t, k) => { t.firstElementChild.style.zoom = wide[k]; });
@@ -970,6 +971,9 @@
   strip.className = 'kit-strip';
   strip.setAttribute('aria-label', 'Slides');
   body.append(strip);
+  const sized = new ResizeObserver(all => all.forEach(e => fitThumbs(e.target)));
+  sized.observe(strip);
+  sized.observe(ov);
   const buildStrip = () => {
     if (mode !== 'edit') return;
     const keep = strip.scrollLeft, first = !strip.childElementCount, place = strip.querySelector('.kit-next'), many = strip.querySelectorAll('.kit-tile').length;
@@ -995,6 +999,8 @@
   const rgb = colour => { dot.clearRect(0, 0, 1, 1); dot.fillStyle = '#888'; dot.fillStyle = colour; dot.fillRect(0, 0, 1, 1); return [...dot.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const bright = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
   const contrast = (a, b) => { const [x, y] = [bright(a), bright(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  // what the icon of a .bardi file is painted with: background, text and accent of the first slide, as it looks now
+  const iconColours = () => { const own = getComputedStyle(slidesNow()[0] || document.documentElement); return ['--bg', '--fg', '--accent'].map(name => rgb(own.getPropertyValue(name).trim())); };
   const tools = 'adoptedStyleSheets' in document ? new CSSStyleSheet() : null; // not an attribute: that would be saved
   if (tools) document.adoptedStyleSheets = [...document.adoptedStyleSheets, tools];
   let worn = '', wornIn = '';
@@ -1748,7 +1754,7 @@
     if (e.data !== 'portable' || !['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'].includes(e.origin)) return;
     stopTyping();
     const portable = decodeURIComponent(location.pathname);
-    try { e.source.postMessage({ portable, title: document.title, source: deckText(), html: await portableHTML() }, '*'); }
+    try { e.source.postMessage({ portable, title: document.title, source: deckText(), html: await portableHTML(), colours: iconColours() }, '*'); }
     catch (err) { e.source.postMessage({ portable, why: `The mirage could not be prepared. ${err.message}` }, '*'); }
   });
 

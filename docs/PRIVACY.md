@@ -39,7 +39,7 @@ The mirage, its pictures, its title and your username become public once they ar
 
 ## If you report a mirage
 
-We keep what you wrote and when, for the person who runs the store. You need no account, and we do not keep who you are. The report is deleted when it is settled or when the mirage is gone. The author of the mirage does not see it.
+We keep what you wrote, the places you marked on the slides, and when, for the person who runs the store. You need no account, and we do not keep who you are. The report is deleted when it is settled or when the mirage is gone. The author of the mirage does not see it.
 
 ## If you chat
 

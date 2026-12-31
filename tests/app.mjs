@@ -97,6 +97,7 @@ async function open() {
     const invoke = async (name, args, options) => {
       if (name === 'chat') return chat(args);
       if (name === 'chat_stop') return window.halt?.();
+      if (name === 'save_deck') { window.saved = [...args.slice(0, 25)]; return 'It is only a dot.bardi'; }
       const given = await native(name, ['write_file', 'preview_deck'].includes(name) ? [...new Uint8Array(args.buffer || args)] : ['attach_file', 'place_attached', 'keep_attached'].includes(name) ? null : args, options?.headers?.path);
       return ['read_file', 'opened_file'].includes(name) ? new Uint8Array(given).buffer : given;
     };
@@ -227,6 +228,7 @@ try {
     await until('both are in the new dune', () => own().length === 2);
     assert.deepEqual(own().sort(), [first, second].sort());
     await menu.locator('.dune', { hasText: 'By hand' }).waitFor();
+    assert.ok((await menu.locator('.dune .many').first().evaluate(m => [m.clientHeight - m.children[2].offsetTop - m.children[2].offsetHeight, m.children[2].offsetTop - m.children[0].offsetTop - m.children[0].offsetHeight])).every(gap => Math.abs(gap - 6) <= 1), 'the pictures on a dune do not cover each other');
     if (third) {
       await drag(third, 'By hand');
       await until('the third one goes in', () => own().length === 3);
@@ -294,6 +296,14 @@ try {
     await until('both are undone', () => !hidden() && !changed());
     await undo.filter({ hasText: 'Bring them back' }).click();
     await until('both are back', () => hidden() && changed());
+    await page.context().close();
+  }
+  { // a saved file starts with the colours of its first slide, for its icon (app/shell/src/tint.rs)
+    const { page } = await open();
+    await page.locator('#share-tab').click();
+    await page.getByRole('button', { name: 'Save as a file' }).click();
+    await page.getByText('Saved in Downloads').waitFor();
+    assert.deepEqual(await page.evaluate(() => saved.slice(10)), [13, 0, 66, 68, 9, 0, 0xfd, 0xf4, 0xf0, 0x30, 0x11, 0x2a, 0xa5, 0x26, 0x4c], 'as it looks now, in light');
     await page.context().close();
   }
   { // an answer that was at work when the app closed is still there, and can be undone

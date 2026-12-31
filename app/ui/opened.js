@@ -21,6 +21,16 @@ async function unzip(bytes) {
 
 /** `by` is the username of whoever saved the file. Nothing proves it: anyone can change a file. */
 export const zip = (html, images, by) => pack('deck.html', new TextEncoder().encode(JSON.stringify({ bardi: 1, by, html, images })));
+/** Writes three colours in front of the packed deck, in a field that unzipping skips. The file's icon is painted with them (app/shell/src/tint.rs). */
+export function dye(bytes, colours) {
+  if (colours?.length !== 3 || bytes[3]) return bytes; // no colours, or a gzip header that already holds something
+  const file = new Uint8Array(bytes.length + 15);
+  file.set(bytes.subarray(0, 10));
+  file[3] = 4;
+  file.set([13, 0, 66, 68, 9, 0, ...colours.flat()], 10);
+  file.set(bytes.subarray(10), 25);
+  return file;
+}
 export async function unzipDeck(bytes) {
   let file;
   try { file = JSON.parse(text.decode(await unzip(bytes))); } catch { throw new Error('This file is damaged, or it is not a Bardi mirage.'); }
@@ -125,11 +135,11 @@ export function startOpened({ account, make, root, home, copy, invoke, listen, p
     async function save() {
       render('', '', true);
       try {
-        const { source, title } = await copy(path), images = {}, here = new Map((await invoke('list_files')).map(f => [f.path, f.size])), parts = pictures(source).filter(f => here.has(f));
+        const { source, title, colours } = await copy(path), images = {}, here = new Map((await invoke('list_files')).map(f => [f.path, f.size])), parts = pictures(source).filter(f => here.has(f));
         const tooLarge = new Error('This mirage is larger than 100 MB, which is more than Bardi opens. Use shorter videos or smaller pictures, then try again.');
         if (parts.reduce((sum, f) => sum + here.get(f), 0) > ROOM) throw tooLarge; // before any of it is read
         for (const part of parts) images[part] = toText(await read(part));
-        const file = await zip(source, images, account.user()?.me?.username);
+        const file = dye(await zip(source, images, account.user()?.me?.username), colours);
         if (file.length > ROOM) throw tooLarge;
         const name = await invoke('save_deck', file, { headers: { name: encodeURIComponent(title) } });
         play('done');

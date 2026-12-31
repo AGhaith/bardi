@@ -89,7 +89,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not target:
             self.send_error(403, "Only existing decks/*.html files can be saved")
             return
-        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        length = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(length)
+        if len(body) < length:  # the page was closed while it sent this: half a deck must not replace a whole one
+            self.send_error(400, "Only a part of the deck arrived")
+            return
         with SAVING:
             tmp = target.with_suffix(".html.tmp")
             try:

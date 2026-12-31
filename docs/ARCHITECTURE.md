@@ -131,6 +131,8 @@ A file can come from anyone, so it is shown before it is added. The server gives
 
 The file type is declared twice: `fileAssociations` in `app/tauri.conf.json`, and `app/Info.plist`, which adds the Mac icon. `app/hooks.nsh` sets the Windows icon. PowerPoint files are only in `Info.plist` and `hooks.nsh`, as a choice under Open with, because `fileAssociations` would make Bardi their standard app on Windows. The drawings are `app/icons/source/deck*.svg`, packed like the app icon into `deck.icns` and `deck.ico`.
 
+A file's own icon has the background, text and accent colour of its first slide. The app writes those nine bytes into the gzip header, where unzipping skips them. `app/shell/src/tint.rs` paints `app/icons/masks` with them; `node app/icons/source/masks.mjs` draws the masks again after a change to the icon. On the Mac the app puts the icon on a file when it saves or opens it (`app/src/icon.rs`). On Windows, Explorer asks `icon.dll` (`app/shell`), which `app/build.rs` builds and `app/hooks.nsh` registers; `app/tests/icon.ps1` checks it after a real installation. A file without colours keeps the usual icon.
+
 ## Sharing
 
 The desktop app asks the open deck for `portableHTML()` with a `portable` message, packs it and sends it to the service in `service/`. `kit.js` answers only the app's own address, so a website that frames a local deck gets nothing. `app/ui/code.js` draws the round code: an ordinary QR code with bars for modules, and rings that are only decoration. Keep the rings pale, and two empty modules around the square, or phones have trouble reading it.

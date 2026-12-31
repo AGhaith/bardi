@@ -1,8 +1,9 @@
 // The deck store. A deck has two files in the bardi-shared bucket: `object` is the page people watch, `object.source`
 // the deck they download. Nothing is listed before the store's keeper (STORE_KEEPER, a Neon Auth user id) approves it.
-const DECKS = 40, REPORTS = 20; // per person; kept for one mirage
+const DECKS = 40, REPORTS = 20, MARKS = 8; // per person; kept for one mirage; in one report
 export const cut = (text, most) => text.slice(0, most).replace(/[\ud800-\udbff]$/, ''); // half an emoji cannot be stored
 const line = (value, most) => typeof value === 'string' ? cut(value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim(), most) : '';
+const part = n => typeof n === 'number' && n >= 0 && n <= 1, places = marks => (Array.isArray(marks) ? marks : []).filter(m => m && Number.isInteger(m.slide) && m.slide > 0 && m.slide < 1000 && [m.x, m.y, m.w, m.h].every(part)).slice(0, MARKS).map(({ slide, x, y, w, h }) => ({ slide, x, y, w, h }));
 const zipped = bytes => bytes[0] === 0x1f && bytes[1] === 0x8b;
 
 export function store({ sql, shared, shareUrl, keeper, attempts, bulk, later, newId, json, no, BIGGEST }) {
@@ -28,22 +29,22 @@ export function store({ sql, shared, shareUrl, keeper, attempts, bulk, later, ne
   const report = async request => {
     if (!(await attempts.limit({ key: `report:${request.headers.get('CF-Connecting-IP') || 'local'}` })).success) return no(429, 'Too many reports. Wait a minute, then try again.');
     if (!(Number(request.headers.get('Content-Length')) <= 8000)) return no(413, 'That is too long.');
-    const { object, why } = await request.json().catch(() => null) || {}, words = line(why, 1000);
+    const { object, why, marks } = await request.json().catch(() => null) || {}, words = line(why, 1000);
     if (typeof object !== 'string') return no(400, 'Which mirage?');
     if (!words) return no(400, 'Say what is wrong with it.');
     const [found] = await sql`select id from public.store where live->>'object' = ${object} union all select id from public.shares where id = ${object}`;
     if (!found) return no(404, 'This mirage is no longer shared.');
-    await sql`insert into public.reports (subject, why) select ${found.id}::text, ${words}::text where (select count(*) from public.reports where subject = ${found.id}) < ${REPORTS}::int`;
+    await sql`insert into public.reports (subject, why, marks) select ${found.id}::text, ${words}::text, ${JSON.stringify(places(marks))}::jsonb where (select count(*) from public.reports where subject = ${found.id}) < ${REPORTS}::int`;
     return json({});
   };
   const reported = async () => {
     await sql`delete from public.reports r where not exists (select from public.store s where s.id = r.subject and s.live is not null) and not exists (select from public.shares l where l.id = r.subject)`;
-    const rows = await sql`select r.subject, json_agg(json_build_object('why', r.why, 'at', r.at) order by r.id) as said, s.live, coalesce(p.username, '') as username
+    const rows = await sql`select r.subject, json_agg(json_build_object('why', r.why, 'marks', r.marks, 'at', r.at) order by r.id) as said, s.live, coalesce(p.username, '') as username
       from public.reports r left join public.store s on s.id = r.subject left join public.shares l on l.id = r.subject left join public.people p on p.owner = coalesce(s.owner, l.owner)
       group by r.subject, s.live, p.username order by max(r.id) desc`;
     return Promise.all(rows.map(async r => {
       const about = r.live || { title: decodeURIComponent((await shared.head(r.subject))?.customMetadata?.title || '') || 'A Bardi mirage', about: '', object: r.subject };
-      return show(r.subject, about, { link: !r.live, reports: r.said.map(s => ({ why: s.why, at: new Date(s.at).toISOString() })) }, r.username);
+      return show(r.subject, about, { link: !r.live, reports: r.said.map(s => ({ why: s.why, marks: s.marks, at: new Date(s.at).toISOString() })) }, r.username);
     }));
   };
   const settle = async (request, owner) => {
