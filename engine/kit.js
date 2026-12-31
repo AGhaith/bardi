@@ -999,6 +999,8 @@
   const rgb = colour => { dot.clearRect(0, 0, 1, 1); dot.fillStyle = '#888'; dot.fillStyle = colour; dot.fillRect(0, 0, 1, 1); return [...dot.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const bright = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
   const contrast = (a, b) => { const [x, y] = [bright(a), bright(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  // what the icon of a .bardi file is painted with: background, text and accent of the first slide, as it looks now
+  const iconColours = () => { const own = getComputedStyle(slidesNow()[0] || document.documentElement); return ['--bg', '--fg', '--accent'].map(name => rgb(own.getPropertyValue(name).trim())); };
   const tools = 'adoptedStyleSheets' in document ? new CSSStyleSheet() : null; // not an attribute: that would be saved
   if (tools) document.adoptedStyleSheets = [...document.adoptedStyleSheets, tools];
   let worn = '', wornIn = '';
@@ -1752,7 +1754,7 @@
     if (e.data !== 'portable' || !['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'].includes(e.origin)) return;
     stopTyping();
     const portable = decodeURIComponent(location.pathname);
-    try { e.source.postMessage({ portable, title: document.title, source: deckText(), html: await portableHTML() }, '*'); }
+    try { e.source.postMessage({ portable, title: document.title, source: deckText(), html: await portableHTML(), colours: iconColours() }, '*'); }
     catch (err) { e.source.postMessage({ portable, why: `The mirage could not be prepared. ${err.message}` }, '*'); }
   });
 
