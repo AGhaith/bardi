@@ -15,7 +15,7 @@ const LAYER = String.raw`(() => {
     const here = marks.map((m, k) => ({ m, k })).filter(({ m }) => m.slide === at() + 1);
     svg.classList.toggle('none', !here.length);
     if (here.length) holes.innerHTML = here.map(({ m }) => { const r = box(m); return '<rect x="' + r.left + '" y="' + r.top + '" width="' + r.width + '" height="' + r.height + '" rx="10" fill="#000"/>'; }).join('');
-    list.replaceChildren(...here.map(({ m, k }) => { const el = put(document.createElement('div'), box(m)), n = document.createElement('b'); el.className = m === fresh ? 'mark new' : 'mark'; n.textContent = k + 1; el.append(n); return el; }));
+    list.replaceChildren(...here.map(({ m, k }) => { const el = put(document.createElement('div'), box(m)), n = document.createElement('b'); el.className = m === fresh ? 'mark new' : 'mark'; n.textContent = k + 1; for (const side of ['left', 'top']) n.style[side] = Math.max(-13, -parseFloat(el.style[side])) + 'px'; el.append(n); return el; }));
     fresh = null;
   };
   const tell = () => { const now = JSON.stringify({ slide: at() + 1, slides: all().length, marks }); if (now !== said) parent.postMessage(JSON.parse(said = now), '*'); };
@@ -90,7 +90,7 @@ header{position:fixed;inset:0 0 auto;height:104px;padding:0 84px;display:grid;al
 #stage iframe{width:100%;height:100%;border:0;display:block;opacity:0;transition:opacity .5s}#stage.here iframe{opacity:1}#stage .wait{position:absolute;inset:0;display:grid;place-content:center}.here .wait{display:none!important}
 nav{position:fixed;inset:auto 0 0;height:108px;padding:0 32px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}nav div{display:flex;align-items:center;gap:6px}#at{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}#next{justify-self:end}
 header,nav{transition:opacity .3s,transform .5s var(--ease)}
-form{position:fixed;right:0;top:0;bottom:0;width:min(420px,40vw);padding:84px 40px 40px 8px;display:grid;align-content:center;gap:18px;overflow-y:auto;scrollbar-width:none;opacity:0;visibility:hidden;transform:translateX(48px);transition:opacity .3s,transform .5s var(--ease),visibility 0s .5s}
+form{position:fixed;right:0;top:0;bottom:0;width:min(420px,40vw);padding:84px 40px 40px 8px;display:grid;align-content:safe center;gap:18px;overflow-y:auto;scrollbar-width:none;opacity:0;visibility:hidden;transform:translateX(48px);transition:opacity .3s,transform .5s var(--ease),visibility 0s .5s}
 .say header,.say nav{opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}.say form{opacity:1;visibility:visible;transform:none;transition:opacity .4s .16s,transform .62s var(--ease)}
 .say #stage{transform:translate(var(--dx),var(--dy)) scale(var(--s))}
 textarea{width:100%;height:168px;padding:14px 16px;border:1px solid #ffe8c859;border-radius:16px;background:#ffecd014;color:inherit;font:inherit;resize:none}textarea::placeholder{color:#c3b49e}textarea:focus{outline:2px solid #ebbe70;outline-offset:-1px}
@@ -99,6 +99,8 @@ ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}li{display:flex
 .tick{width:64px;height:64px;fill:none;stroke:#ebbe70;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.tick circle{opacity:.35}.tick path{stroke-dasharray:32;animation:tick .6s .2s cubic-bezier(.23,1,.32,1) backwards}@keyframes tick{from{stroke-dashoffset:32}}
 @media(max-width:760px),(max-aspect-ratio:1/1){body{--w:100vw}header{height:128px;padding:16px 64px 0 20px;justify-items:start;text-align:left}#close{right:10px;top:12px}#stage{top:136px;border-radius:0}nav{height:auto;padding:0 16px max(20px,env(safe-area-inset-bottom));grid-template-columns:auto 1fr}nav span:empty{display:none}
 form{left:0;top:calc(136px + 56.25vw);width:auto;padding:22px 20px max(20px,env(safe-area-inset-bottom));align-content:start}.say #stage{transform:translateY(-68px)}.say form{transform:translateY(-68px);bottom:-68px}textarea{height:112px}}
+@media(max-width:360px){nav{padding-inline:8px 12px;gap:4px}#at{min-width:52px}#next{padding:0 16px}}
+@media(max-height:480px) and (min-aspect-ratio:1/1){body{--w:min(100vw - 64px,(100dvh - 140px)*16/9)}header{height:68px;gap:2px}header h1{font-size:22px}header p{font-size:14px}#close{top:10px}#stage{top:72px}nav{height:68px}form{padding:20px 72px 20px 8px;gap:12px}form h1{font-size:22px}textarea{height:84px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}}
 </style><body>
 <header><h1 id="ask" tabindex="-1">Show us what is wrong</h1><p>Point at anything on the slide, or draw a box around it.</p></header>
