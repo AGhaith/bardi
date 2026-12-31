@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..'), copy = mkdtemp
 for (const name of ['engine', 'decks', 'index.html', 'serve.py']) cpSync(join(root, name), join(copy, name), { recursive: true });
 mkdirSync(join(copy, 'deleted'));
 // the decks trust the app's own address; here the app has another one
-for (const name of ['theme.js', 'kit.js', 'look.js', 'look.html']) {
+for (const name of ['theme.js', 'kit.js', 'look.js', 'look.html', 'sample.html']) {
   const path = join(copy, 'engine', name);
   writeFileSync(path, readFileSync(path, 'utf8').replaceAll("'tauri://localhost',", `'${APP}', 'tauri://localhost',`));
 }
@@ -97,7 +97,7 @@ async function open() {
     const invoke = async (name, args, options) => {
       if (name === 'chat') return chat(args);
       if (name === 'chat_stop') return window.halt?.();
-      if (name === 'save_deck') { window.saved = [...args.slice(0, 25)]; return 'It is only a dot.bardi'; }
+      if (name === 'save_deck') { window.saved = [...args.slice(0, 25)]; window.page = new TextDecoder().decode(args); return 'It is only a dot.bardi'; }
       const given = await native(name, ['write_file', 'preview_deck'].includes(name) ? [...new Uint8Array(args.buffer || args)] : ['attach_file', 'place_attached', 'keep_attached'].includes(name) ? null : args, options?.headers?.path);
       return ['read_file', 'opened_file'].includes(name) ? new Uint8Array(given).buffer : given;
     };
@@ -379,6 +379,70 @@ try {
     await opened.getByRole('button', { name: 'Your mirages' }).click();
     await drop('Second.pptx', talk('Second talk'));
     await opened.getByRole('heading', { name: 'Second talk' }).waitFor();
+    await page.context().close();
+  }
+  { // a look of one's own: made in the editor, worn by a new mirage, changed in both only when asked, and deleted without touching them
+    const { page, menu: library, go } = await open(), saved = () => JSON.parse(readFileSync(join(copy, 'decks/looks.json'), 'utf8')), worn = name => /<html[^>]*\sdata-look="([^"]*)"/.exec(text(name))?.[1];
+    const code = page.getByLabel('Colour code'), swatch = name => page.locator('.swatches').getByRole('button', { name, exact: true });
+    writeFileSync(join(copy, 'decks/dot.html'), text('dot').replace('</head>', '<style>:root { --bg: #101010; --accent-fill: #ffffff; }</style>\n</head>')); // colours of its own
+    await go('index.html'); // the same address would not load again
+    await go('decks/dot.html#1');
+    const before = worn('dot');
+    await library.getByRole('button', { name: 'Make a look' }).click();
+    await page.getByRole('button', { name: 'Save look' }).click();
+    await page.getByRole('alert').getByText('Give your look a name first.').waitFor();
+    await page.getByLabel('Name').fill('Night market');
+    await code.fill('#1d0f33');
+    await swatch('Accent').click();
+    await code.fill('#ff5fa2');
+    await page.getByRole('button', { name: 'Every colour' }).click();
+    await swatch('Text').click();
+    await code.fill('#33254a');
+    await page.getByText('Hard to read in dark: Text, quiet text.').waitFor();
+    await page.getByRole('button', { name: 'Fix it' }).click();
+    assert.equal(await page.locator('.warns').innerText(), '');
+    await page.getByRole('button', { name: 'Save look' }).click();
+    await until('the mirage wears it', () => /^mine-/.test(worn('dot') ?? ''));
+    const [{ name, look }] = saved();
+    assert.equal(name, 'Night market');
+    assert.equal(worn('dot'), look + '-colours', 'a mirage with colours of its own keeps its letters');
+    assert.ok(!text('dot').includes('own-look'), 'the file carries the word only');
+    await library.locator('.kit-side [data-act="export"]').click();
+    await library.locator('.kit-toast', { hasText: 'HTML exported' }).waitFor();
+    assert.ok((await page.evaluate(() => window.page)).includes(`:root[data-look="${worn('dot')}"]`), 'a copy has no theme.js, so it brings the colours along');
+    assert.equal(await library.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--accent-fill')), '#ff5fa2');
+    await library.getByRole('button', { name: 'Undo', exact: true }).click();
+    await until('undo takes it off', () => worn('dot') === before);
+    await library.getByRole('button', { name: 'Redo', exact: true }).click();
+    await until('redo puts it back', () => worn('dot') === look + '-colours');
+    const pick = async () => {
+      await go('index.html');
+      await library.getByRole('button', { name: 'New mirage' }).click();
+      await page.getByLabel('Title').fill('Stalls');
+      await page.getByRole('button', { name: 'Next' }).click();
+      await page.locator('.looks label', { hasText: 'Night market' }).click();
+    };
+    await pick();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Create mirage' }).click();
+    await until('a new mirage wears it', () => deck('stalls') && worn('stalls') === look);
+    await library.locator('.kit-strip .kit-tile').first().waitFor();
+    await pick();
+    await page.getByRole('button', { name: 'Change' }).click();
+    await swatch('Accent').click();
+    await code.fill('#7fe07f');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.getByRole('heading', { name: 'Update 2 mirages?' }).waitFor();
+    assert.equal(worn('stalls'), look, 'nothing changes before the answer');
+    await page.getByRole('button', { name: 'Update', exact: true }).click();
+    const next = saved()[0].look;
+    assert.notEqual(next, look);
+    assert.equal(next.slice(12, 24), look.slice(12, 24), 'the text that was tuned by hand stays');
+    await until('both wear the new version', () => worn('stalls') === next && worn('dot') === next + '-colours');
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('button', { name: 'Delete look' }).click();
+    await until('the look is gone', () => !saved().length);
+    assert.equal(worn('stalls'), next, 'the mirages keep it');
     await page.context().close();
   }
   assert.deepEqual(errors, []);

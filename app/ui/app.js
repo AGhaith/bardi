@@ -10,6 +10,7 @@ import { mute, muted, play } from './sound.js';
 import { startStore } from './store.js';
 import { startUpdate } from './update.js';
 import { newDeck } from './newdeck.js';
+import { lookPage } from './lookmaker.js';
 import { fine, looking, pictures, sees, show as seen, touched } from './look.js';
 import { slidesOf, waiting } from './waiting.js';
 import { welcome } from './welcome.js';
@@ -50,9 +51,11 @@ function tint() {
 addEventListener('message', e => {
   if (e.origin !== origin) return;
   if (leaving && e.source === leaving.contentWindow && /^decks\/[^/]+\.html$/.test(e.data?.going)) return visit(home + e.data.going); // clicked in the very moment the newer menu took over
+  if (e.data?.looks === 'list') return void manage.looks.all().then(looks => e.source.postMessage({ looks }, origin), () => {}); // also asked by a newer version that is not on screen yet
   if (e.source !== deck.contentWindow) return;
   if (e.data?.updates && at.path === '/') return updates();
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
+  if (e.data?.looks && at.path.startsWith('/decks/')) return void manage.look(e.data).catch(() => {});
   if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; if (sea) sea.see?.(at.path === '/' + sea.file && sea.edit !== at.slide ? sea.edit : 0); return about(); }
   if (typeof e.data?.saved === 'string') return void (busy && byHand.add(decodeURIComponent(e.data.saved).slice(1)));
   if (e.data?.here) return void leave(leaving, e.data.gone);
@@ -1042,7 +1045,7 @@ const halt = async file => {
   for (let k = 0; busy === own && k < 80; k++) await new Promise(done => setTimeout(done, 100));
   if (busy === own) throw new Error('The chat is still changing this mirage. Wait for it, then delete the mirage.');
 };
-const manage = startManage({ edited, renamed, make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, pickFile: () => $('powerpoint').click(), openFile: given => file.take(given), newPage: props => cover(props, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: (words, path) => { suggest(words, words.length, words.length); typed = { path: '/' + path, chat }; } });
+const manage = startManage({ edited, renamed, make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, pickFile: () => $('powerpoint').click(), openFile: given => file.take(given), lookPage: props => cover({ ...props, home }, undefined, lookPage), tell: say, newPage: props => cover({ ...props, home }, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: (words, path) => { suggest(words, words.length, words.length); typed = { path: '/' + path, chat }; } });
 store = startStore({ edited, account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, home: copyUnseen, signIn: () => { if (showing !== 'backup') show('backup'); },
   own: dune => { shop(false); visit(home + (dune ? `#dune=${encodeURIComponent(dune)}` : '')); deck.focus(); },
   reference: path => {
