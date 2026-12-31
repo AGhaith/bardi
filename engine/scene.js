@@ -10,7 +10,7 @@
 // motion show second `still`, so pick a moment when everything has arrived. Nothing is written to the page.
 (() => {
   const scenes = new Map(), root = document.documentElement;
-  const embed = () => root.classList.contains('kit-embed'); // a preview in the menu
+  const embed = () => !!window.frameElement || root.classList.contains('kit-embed'); // a preview in the menu; kit.js, which sets the class, comes later than the first picture
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let painted = new WeakMap() /* canvas: the theme of its still picture */, gl = null, env = null, loading = 0, frame = 0, scale = 1, slow = 0, last = 0;
 
