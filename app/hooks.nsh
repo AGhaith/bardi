@@ -18,6 +18,10 @@
   WriteRegStr SHELL_CONTEXT "Software\Classes\CLSID\${BARDI_ICON}\InprocServer32" "ThreadingModel" "Apartment"
   WriteRegStr SHELL_CONTEXT "${BARDI_PICTURES}" "" "${BARDI_ICON}"
   WriteRegStr SHELL_CONTEXT "Software\Classes\Bardi mirage\DefaultIcon" "" "$INSTDIR\deck.ico"
+  ; Bardi is a choice under "Open with" for PowerPoint files. It does not become the app that opens them.
+  WriteRegStr SHELL_CONTEXT "Software\Classes\Bardi.PowerPoint" "" "PowerPoint presentation"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\Bardi.PowerPoint\shell\open\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
+  WriteRegStr SHELL_CONTEXT "Software\Classes\.pptx\OpenWithProgids" "Bardi.PowerPoint" ""
   ; no frame around the picture, and no small app icon in its corner
   WriteRegDWORD SHELL_CONTEXT "Software\Classes\Bardi mirage" "Treatment" 0
   WriteRegStr SHELL_CONTEXT "Software\Classes\Bardi mirage" "TypeOverlay" ""
@@ -29,5 +33,7 @@
   DeleteRegKey SHELL_CONTEXT "${BARDI_PICTURES}"
   DeleteRegKey SHELL_CONTEXT "Software\Classes\CLSID\${BARDI_ICON}"
   Delete "$INSTDIR\icon.old"
+  DeleteRegValue SHELL_CONTEXT "Software\Classes\.pptx\OpenWithProgids" "Bardi.PowerPoint"
+  DeleteRegKey SHELL_CONTEXT "Software\Classes\Bardi.PowerPoint"
   !insertmacro UPDATEFILEASSOC
 !macroend

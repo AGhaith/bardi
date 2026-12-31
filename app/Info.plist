@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The .bardi file type. The same as fileAssociations in tauri.conf.json, plus its icon, which Tauri has no setting for. -->
+<!-- The .bardi file type. The same as fileAssociations in tauri.conf.json, plus its icon, which Tauri has no setting for. PowerPoint files are only here: Bardi is a choice under Open With, never their own app. -->
 <plist version="1.0">
 <dict>
   <key>CFBundleDocumentTypes</key>
@@ -12,6 +12,13 @@
       <key>CFBundleTypeIconFile</key><string>deck</string>
       <key>LSItemContentTypes</key>
       <array><string>io.github.aghaith.bardi.deck</string></array>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key><string>PowerPoint presentation</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array><string>org.openxmlformats.presentationml.presentation</string></array>
     </dict>
   </array>
   <key>UTExportedTypeDeclarations</key>

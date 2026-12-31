@@ -1,4 +1,4 @@
-//! A .bardi file the person opened, for example with a double-click. The app's own page asks for its content.
+//! A .bardi or PowerPoint file the person opened, for example with a double-click. The app's own page asks for its content.
 use std::{fs, io::Read, path::{Path, PathBuf}, sync::Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -8,7 +8,7 @@ const LARGEST: u64 = 100 * 1024 * 1024;
 pub struct Opened(Mutex<Option<PathBuf>>);
 
 fn is_deck_file(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("bardi"))
+    path.extension().is_some_and(|e| ["bardi", "pptx"].iter().any(|k| e.eq_ignore_ascii_case(k)))
 }
 
 /// Remembers the file until the page asks, because at the start there is no page yet.
@@ -45,9 +45,9 @@ pub fn preview_deck(request: tauri::ipc::Request) -> Result<(), String> {
 }
 
 #[test]
-fn only_bardi_files_open() {
-    for yes in ["/a/Talk.bardi", "C:\\x\\My talk.BARDI"] { assert!(is_deck_file(Path::new(yes)), "{yes}") }
-    for no in ["/a/talk.html", "/etc/passwd", "--flag", ".bardi", "bardi"] { assert!(!is_deck_file(Path::new(no)), "{no}") }
+fn only_decks_open() {
+    for yes in ["/a/Talk.bardi", "C:\\x\\My talk.BARDI", "/a/Talk.pptx", "C:\\x\\My talk.PPTX"] { assert!(is_deck_file(Path::new(yes)), "{yes}") }
+    for no in ["/a/talk.html", "/etc/passwd", "--flag", ".bardi", "bardi", "/a/talk.ppt", ".pptx"] { assert!(!is_deck_file(Path::new(no)), "{no}") }
     let file = std::env::temp_dir().join(format!("bardi-opened-{}.bardi", std::process::id()));
     fs::write(&file, "").unwrap();
     assert!(read(&file).is_err());

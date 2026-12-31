@@ -1,6 +1,8 @@
 // A deck in one .bardi file: the slides, their pictures and videos and the notes, zipped. It is made here, and shown in a locked frame before it is added.
+// A PowerPoint file goes the same way, once pptx.js has made a deck of it.
 import { arrange, pictures, readdress, scripts, toText } from './bundle.js';
 import { pack } from './pack.js';
+import { fromPowerPoint, isOffice } from './pptx.js';
 import { listMissing } from './sync.js';
 
 const LIST = 'decks/list.js', LARGEST = 300 * 1024 * 1024, ROOM = 100 * 1024 * 1024, KIND = /\.(\w+)$/, text = new TextDecoder();
@@ -47,7 +49,7 @@ function preview({ html, images }) {
 }
 
 export function startOpened({ account, make, root, home, copy, invoke, listen, play, show, openDeck }) {
-  let deck = null, failed = '', busy = false, visit = 0;
+  let deck = null, failed = '', busy = false, visit = 0, turn = 0;
   const p = (textContent, className = '') => make('p', { textContent, className });
   const problem = message => { const line = p(message, 'error'); line.setAttribute('role', 'alert'); return line; };
   const plain = why => why?.message || String(why);
@@ -69,6 +71,13 @@ export function startOpened({ account, make, root, home, copy, invoke, listen, p
     } catch (why) { busy = false; failed = plain(why); play('fail'); draw(); }
   }
 
+  /** What a PowerPoint file lost on its way, by slide: [[number, words]]. */
+  const lost = ({ missing = [], full = [] }) => {
+    const all = new Map(missing.map(m => [m.slide, [...m.what]]));
+    for (const k of full) all.set(k, [...(all.get(k) || []), 'more text than fits, so shorten it or split the slide']);
+    return [...all].sort((a, b) => a[0] - b[0]).map(([k, what]) => [k, what.join(', ')]);
+  };
+
   function draw() {
     const back = make('button', { className: 'back', textContent: '← Your mirages', onclick: () => openDeck('') });
     if (!deck) return root.replaceChildren(back, make('h1', { textContent: failed ? 'This file did not open' : 'Opening the mirage' }), ...(failed ? [problem(failed)] : []));
@@ -78,31 +87,44 @@ export function startOpened({ account, make, root, home, copy, invoke, listen, p
       frame.onload = () => frame.focus({ preventScroll: true });
       root.replaceChildren(back, make('div', { className: 'stage' }, frame), make('div', { className: 'facts' }));
     }
-    const n = deck.code.length;
+    const n = deck.code.length, less = lost(deck);
     root.lastChild.replaceChildren(
-      make('div', {}, make('h2', { textContent: deck.title }), p(`${deck.by ? `Made by @${deck.by}` : 'From a file'} · ${deck.slides} slide${deck.slides === 1 ? '' : 's'}`),
+      make('div', {}, make('h2', { textContent: deck.title }), p(`${deck.by ? `Made by @${deck.by}` : `From a ${deck.missing ? 'PowerPoint ' : ''}file`} · ${deck.slides} slide${deck.slides === 1 ? '' : 's'}`),
         ...(n ? [p('This mirage contains code. It is locked in while you watch it here. Once you add it, that code can read and change your other mirages, so only add it if you trust the person who sent it.', 'about'),
-          make('details', {}, make('summary', { textContent: `Show the code (${n} piece${n === 1 ? '' : 's'})` }), make('div', { className: 'code-list' }, ...deck.code.map(s => make('pre', { textContent: s, tabIndex: 0 }))))] : [])),
+          make('details', {}, make('summary', { textContent: `Show the code (${n} piece${n === 1 ? '' : 's'})` }), make('div', { className: 'code-list' }, ...deck.code.map(s => make('pre', { textContent: s, tabIndex: 0 }))))] : []),
+        ...(less.length ? [p('Not everything could come along. The PowerPoint file still has it.', 'about'), make('ul', { className: 'lost', ariaLabel: 'What is missing' }, ...less.map(([k, what]) => make('li', {}, make('b', { textContent: `Slide ${k}` }), make('span', { textContent: what }))))] : [])),
       make('div', { className: 'get' }, busy ? p('Adding it to your mirages', 'wait') : make('button', { className: 'main', textContent: 'Add to my mirages', onclick: add }), p('You get your own copy to present and change. The file stays as it is.'), ...(failed ? [problem(failed)] : [])));
   }
 
-  async function look() {
+  /** Shows the file that `get` reads. */
+  async function look(get) {
     if (busy) return;
-    let bytes;
+    const mine = ++turn; // a file opened after this one wins
     try {
-      bytes = new Uint8Array(await invoke('opened_file'));
-      if (!bytes.length) return;
+      const bytes = await get();
+      if (!bytes.length || mine !== turn) return;
       deck = null; failed = '';
       root.replaceChildren();
       show();
       draw();
-      const file = await unzipDeck(bytes), doc = new DOMParser().parseFromString(file.html, 'text/html'), slides = doc.querySelectorAll('.stage > .slide').length;
+      const file = await (isOffice(bytes) ? fromPowerPoint(bytes) : unzipDeck(bytes)), doc = new DOMParser().parseFromString(file.html, 'text/html'), slides = doc.querySelectorAll('.stage > .slide').length;
       if (!slides) throw new Error('This file has no slides in it.');
+      if (mine !== turn) return;
       await invoke('preview_deck', preview(file));
+      if (mine !== turn) return;
       deck = { ...file, slides, title: doc.title.trim().slice(0, 80) || 'Untitled mirage', code: scripts(file.html) };
-    } catch (why) { deck = null; failed = plain(why); show(); }
+    } catch (why) { if (mine !== turn) return; deck = null; failed = plain(why); show(); }
     draw();
   }
+
+  const native = () => look(async () => new Uint8Array(await invoke('opened_file')));
+  /** A file that was picked or dropped. */
+  const take = file => look(async () => {
+    if (file.size > ROOM) throw new Error('This file is larger than 100 MB, which is more than Bardi opens.');
+    const bytes = new Uint8Array(await file.arrayBuffer().catch(() => { throw new Error('This file could not be read. A folder cannot be opened here.'); }));
+    if (!bytes.length) throw new Error('This file is empty.');
+    return bytes;
+  });
 
   /** Saving a deck as a file, at the end of the Share panel. */
   const fileBox = path => {
@@ -128,7 +150,7 @@ export function startOpened({ account, make, root, home, copy, invoke, listen, p
     return box;
   };
 
-  listen('opened', look);
-  look(); // the file that started the app
-  return { fileBox, get open() { return !root.hidden; }, get title() { return deck?.title || 'Mirage file'; }, close() { root.hidden = true; root.replaceChildren(); deck = null; } };
+  listen('opened', native);
+  native(); // the file that started the app
+  return { fileBox, take, get open() { return !root.hidden; }, get title() { return deck?.title || 'Mirage file'; }, close() { turn++; root.hidden = true; root.replaceChildren(); deck = null; } };
 }

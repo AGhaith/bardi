@@ -264,6 +264,7 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 :is(#store, #opened) .error { color: var(--warn); margin: 22px auto 12px; }
 #opened .back + h1 { margin-top: 18px; } #opened .error { margin-top: 8px; }
 #opened details { margin-top: 12px; } #opened summary { width: fit-content; font-size: 14px; color: var(--muted); cursor: pointer; } #opened summary:hover { color: var(--fg); } #opened .code-list { margin-top: 10px; }
+#opened .lost { list-style: none; margin: 10px 0 0; padding: 0; max-height: 190px; overflow-y: auto; font-size: 14px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; } .lost li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); } .lost b { font-weight: 600; } .lost span { color: var(--muted); }
 .offer { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 10px; justify-items: start; } .offer h3 { font-size: 15px; } .offer form { width: 100%; } .foot + .offer { margin-top: 0; }
 .offer textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); resize: none; user-select: text; -webkit-user-select: text; }
 #share .agree { grid-template-columns: 16px 1fr; gap: 10px; font-weight: 400; font-size: 13px; color: var(--muted); align-items: start; } #share .agree input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent); }

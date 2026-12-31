@@ -110,6 +110,7 @@
   .head svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .second { border: 1px solid var(--line); background: transparent; color: var(--fg); }
   .second:hover { background: var(--surface); border-color: var(--accent); }
+  .over::after { content: "Drop a PowerPoint or Bardi file to open it"; position: fixed; inset: 12px; z-index: 9; display: grid; place-content: center; border: 2px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--bg) 92%, transparent); color: var(--fg); font: 600 20px/1.4 "Bricolage Grotesque", system-ui, sans-serif; text-align: center; pointer-events: none; }
   .more { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); cursor: pointer; opacity: 0; transform: translateY(-4px) scale(.86); transition: opacity .22s ease-out, transform .28s cubic-bezier(.2, 1.1, .3, 1), border-color .15s; }
   .more svg { width: 18px; height: 18px; fill: currentColor; }
   .more:hover { border-color: var(--accent); }
@@ -158,6 +159,7 @@
     .deck:hover .thumb { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 32px 60px -24px var(--shadow); }
     .deck:hover h2 { color: var(--accent); }
   }
+  @media (max-width: 960px) { .tools:has(#powerpoint:not([hidden])) { position: static; flex-wrap: wrap; margin: 4px 0 20px; } } /* three buttons do not fit beside the logo */
   @media (max-width: 640px) {
     main { padding: 40px 20px 80px; } .version { left: 10px; bottom: 20px; }
     h1 img { width: 200px; }
@@ -197,7 +199,7 @@
   <div class="head"><button id="up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All mirages</button><h1 id="dune" dir="auto" tabindex="-1"></h1></div>
   <h1><img class="on-dark" src="engine/bardi-on-dark.svg" alt="Bardi" width="724" height="241"><img class="on-light" src="engine/bardi-on-light.svg" alt="Bardi" width="724" height="241"></h1>
   <button class="theme" id="theme" title="Light or dark (D)" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button>
-  <div class="tools"><button class="new second" id="gather" hidden>New dune</button><button class="new" id="new" hidden>New mirage</button></div>
+  <div class="tools"><button class="new second" id="powerpoint" hidden>Open PowerPoint</button><button class="new second" id="gather" hidden>New dune</button><button class="new" id="new" hidden>New mirage</button></div>
   <p class="sub" id="count" role="status"></p>
   <p class="keys"><span><kbd>P</kbd>present</span><span><kbd>E</kbd>edit</span><span><kbd>M</kbd>menu</span><span><kbd>D</kbd>light or dark</span><span><kbd>/</kbd>search</span></p>
   <input class="find" id="find" type="search" placeholder="Search your mirages" aria-label="Search your mirages" autocomplete="off" spellcheck="false">
@@ -458,6 +460,15 @@
     return Object.keys(was.at).filter(k => !here.has(k) && !was.landed?.includes(k));
   }
 
+  /** A file dropped on this page opens in the app, which reads it. */
+  function opening(tell) {
+    const root = document.documentElement, held = e => [...e.dataTransfer?.types || []].includes('Files');
+    let left = 0;
+    const over = on => { clearTimeout(left); root.classList.toggle('over', on); if (on) left = setTimeout(over, 600, false); }; // dragover comes again and again while a file is held here
+    addEventListener('dragover', e => { if (!held(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; over(true); });
+    addEventListener('drop', e => { if (!held(e)) return; e.preventDefault(); over(false); const [given] = e.dataTransfer.files; if (given) tell({ manage: 'file', given }); });
+  }
+
   // the desktop app asks the questions and changes the files; this page only says which deck (app/ui/manage.js)
   if (app) {
     const tell = data => window.parent.postMessage(data, '*');
@@ -467,6 +478,10 @@
     const second = document.getElementById('gather'), below = el => { const q = el.getBoundingClientRect(); return { x: q.right, y: q.bottom }; };
     second.hidden = !decks.length;
     second.onclick = () => tell(dune ? { manage: 'dune', dune, ...below(second) } : { manage: 'gather' });
+    const powerpoint = document.getElementById('powerpoint');
+    powerpoint.hidden = !window.DECKS || !!dune;
+    powerpoint.onclick = () => tell({ manage: 'powerpoint' });
+    if (window.DECKS) opening(tell);
     if (window.DECKS) addEventListener('DOMContentLoaded', () => tell({ manage: 'good' })); // after theme.js has said which page this is
     else { make.textContent = 'Show my mirages again'; count.textContent = 'Your mirages are safe, but the list that shows them has a mistake.'; }
     cards.forEach((li, i) => {

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { rels, zip } from '../app/tests/zip.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), copy = mkdtempSync(join(tmpdir(), 'bardi-app-')), APP = 'http://localhost:8799';
 for (const name of ['engine', 'decks', 'index.html', 'serve.py']) cpSync(join(root, name), join(copy, name), { recursive: true });
@@ -30,6 +31,7 @@ const port = await new Promise((resolve, reject) => {
 process.once('exit', () => server.kill());
 const HOME = `http://127.0.0.1:${port}/`, versions = [];
 const files = () => ['decks', 'decks/img'].flatMap(d => readdirSync(join(copy, d)).map(n => `${d}/${n}`)).filter(f => statSync(join(copy, f)).isFile());
+let preview = '';
 const native = {
   server_url: () => HOME,
   agent_status: () => 'ready',
@@ -40,6 +42,7 @@ const native = {
   write_file: (bytes, path) => writeFileSync(join(copy, decodeURIComponent(path)), Buffer.from(bytes)),
   delete_deck: ({ path }) => renameSync(join(copy, path), join(copy, 'deleted', basename(path))),
   opened_file: () => [],
+  preview_deck: page => { preview = Buffer.from(page).toString(); },
   keep_version: () => String(versions.push(new Map(files().map(f => [f, readFileSync(join(copy, f))]))) - 1),
   restore_version: ({ version, files }) => {
     const now = native.keep_version();
@@ -95,7 +98,7 @@ async function open() {
       if (name === 'chat') return chat(args);
       if (name === 'chat_stop') return window.halt?.();
       if (name === 'save_deck') { window.saved = [...args.slice(0, 25)]; return 'It is only a dot.bardi'; }
-      const given = await native(name, name === 'write_file' ? [...new Uint8Array(args.buffer || args)] : ['attach_file', 'place_attached', 'keep_attached'].includes(name) ? null : args, options?.headers?.path);
+      const given = await native(name, ['write_file', 'preview_deck'].includes(name) ? [...new Uint8Array(args.buffer || args)] : ['attach_file', 'place_attached', 'keep_attached'].includes(name) ? null : args, options?.headers?.path);
       return ['read_file', 'opened_file'].includes(name) ? new Uint8Array(given).buffer : given;
     };
     window.__TAURI__ = { event: { listen() {} }, core: { Channel: class {}, invoke } };
@@ -342,6 +345,37 @@ try {
     await page.locator('#log .answer', { hasText: /Done\./ }).waitFor();
     assert.equal(await page.evaluate(() => prompts.length), 1);
     assert.equal(await page.evaluate(() => localStorage.getItem('line')), '[]', 'and only once');
+    await page.context().close();
+  }
+  { // a PowerPoint file: picked, watched with a list of what is missing, added; and one dropped on the first page
+    const { page, menu: library, go } = await open(), opened = page.locator('#opened');
+    const slide = (title, more = '') => `<p:sld><p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>${title}</a:t></a:r></a:p></p:txBody></p:sp>${more}</p:sld>`;
+    const talk = title => Buffer.from(zip({ 'ppt/presentation.xml': '<p:sldId id="1" r:id="a"/><p:sldId id="2" r:id="b"/>', 'ppt/_rels/presentation.xml.rels': rels({ a: 'slides/slide1.xml', b: 'slides/slide2.xml' }),
+      'ppt/slides/slide1.xml': slide(title), 'ppt/slides/slide2.xml': slide('Sales', '<p:graphicFrame><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"/></p:graphicFrame>') }));
+    await go('index.html');
+    await library.getByRole('button', { name: 'Open PowerPoint' }).click();
+    const picker = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Choose a file' }).click();
+    await (await picker).setFiles({ name: 'Talk.pptx', mimeType: '', buffer: talk('Heron talk') });
+    await opened.getByText('From a PowerPoint file · 2 slides').waitFor();
+    assert.equal(await opened.locator('.lost').innerText().then(t => t.replace(/\s+/g, ' ')), 'Slide 2 a chart');
+    assert.equal(await opened.getByText('contains code').count(), 0);
+    assert.match(preview, /Heron talk<\/h2>/);
+    await opened.getByRole('button', { name: 'Add to my mirages' }).click();
+    await until('the mirage is added', () => deck('heron-talk')?.slides === 2);
+    assert.match(text('heron-talk'), /Heron talk<\/h2>/);
+    await page.locator('#home').click();
+    await library.getByRole('button', { name: 'Open PowerPoint' }).waitFor();
+    const drop = (name, bytes) => library.locator('body').evaluate((body, [name, bytes]) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([new Uint8Array(bytes)], name));
+      for (const type of ['dragover', 'drop']) body.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+    }, [name, [...bytes]]);
+    await drop('Old.ppt', [0xd0, 0xcf, 0x11, 0xe0]);
+    await opened.getByRole('alert').getByText('old PowerPoint file').waitFor();
+    await opened.getByRole('button', { name: 'Your mirages' }).click();
+    await drop('Second.pptx', talk('Second talk'));
+    await opened.getByRole('heading', { name: 'Second talk' }).waitFor();
     await page.context().close();
   }
   assert.deepEqual(errors, []);

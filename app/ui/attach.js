@@ -34,16 +34,21 @@ export async function unzip(body) {
     return new Uint8Array(await new Blob(chunks).arrayBuffer());
   } };
 }
-const plainText = s => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => hex || dec ? String.fromCodePoint(parseInt(hex || dec, hex ? 16 : 10)) : { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }[name] ?? all);
-const attr = (tag, name) => plainText(new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] || '');
+export const plainText = s => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => hex || dec ? String.fromCodePoint(parseInt(hex || dec, hex ? 16 : 10)) : { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }[name] ?? all);
+export const attr = (tag, name) => plainText(new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] || '');
 const lines = (xml, ns) => xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, '').split(`</${ns}:p>`)
   .map(p => [...p.matchAll(new RegExp(`<${ns}:t(?:\\s[^>]*)?>([^<]*)</${ns}:t>|<${ns}:(?:tab|br)\\b(?!s)[^>]*/>`, 'g'))].map(m => m[1] === undefined ? ' ' : plainText(m[1])).join('').trim()).filter(Boolean);
 
+/** For a zip from `unzip`: `xml(path)` gives a part as text, `links(path)` what it refers to, as id -> path in the zip. */
+export function parts(zip) {
+  const xml = async path => { const b = await zip.read(path); return b ? new TextDecoder().decode(b) : ''; };
+  const links = async path => new Map([...(await xml(path.replace(/([^/]+)$/, '_rels/$1.rels'))).matchAll(/<Relationship\b[^>]*>/g)].filter(([t]) => attr(t, 'TargetMode') !== 'External').map(([t]) => [attr(t, 'Id'), new URL(attr(t, 'Target'), `http://x/${path}`).pathname.slice(1)]));
+  return { xml, links };
+}
+
 /** The words of a PowerPoint, Word or Excel file, and the pictures in it: { text, pictures: [path in the zip] }. */
 export async function office(name, zip) {
-  const xml = async path => { const b = await zip.read(path); return b ? new TextDecoder().decode(b) : ''; };
-  // what a part refers to: id -> path in the zip
-  const links = async path => new Map([...(await xml(path.replace(/([^/]+)$/, '_rels/$1.rels'))).matchAll(/<Relationship\b[^>]*>/g)].filter(([t]) => attr(t, 'TargetMode') !== 'External').map(([t]) => [attr(t, 'Id'), new URL(attr(t, 'Target'), `http://x/${path}`).pathname.slice(1)]));
+  const { xml, links } = parts(zip);
   const pictures = zip.names.filter(n => /\/media\//.test(n) && PICTURE.test(n));
   if (/\.(ppt|pot|pps)/i.test(name)) {
     const main = 'ppt/presentation.xml', to = await links(main), out = [];
