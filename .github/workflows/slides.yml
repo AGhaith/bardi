@@ -22,5 +22,7 @@ jobs:
         run: node tests/check-slides.mjs
       - name: Check the editor
         run: node tests/editor.mjs
+      - name: Check marking in a report
+        run: node tests/marks.mjs
       - name: Check the app's chat and menu
         run: node tests/app.mjs
