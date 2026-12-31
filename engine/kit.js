@@ -1521,6 +1521,16 @@
     doc.querySelector('#tot').textContent = String(doc.querySelectorAll('.stage > .slide').length).padStart(2, '0');
     return '<!doctype html>\n' + doc.documentElement.outerHTML;
   };
+  const APP = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost']; // a website that puts this page in a frame gets nothing
+  const askApp = message => new Promise(done => {
+    const hear = e => {
+      if (e.source !== window.parent || !APP.includes(e.origin)) return;
+      if (e.data === 'send') window.parent.postMessage(message, '*'); // it is the app that asks
+      if ('filed' in Object(e.data)) { removeEventListener('message', hear); done(e.data); }
+    };
+    addEventListener('message', hear);
+    window.parent.postMessage({ page: true }, '*');
+  });
   async function exportHTML() {
     const buttons = [...document.querySelectorAll('[data-act="export"]')];
     buttons.forEach(b => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
@@ -1529,14 +1539,27 @@
     stopTyping();
     toast('Preparing HTML…');
     try {
+      // a browser opens its save window only right after the click, so it asks first. Where there is none, the file goes where downloads go
+      const name = fileName.replace(/\.html$/i, '') + '-deck', inApp = window.parent !== window;
+      const to = !inApp && window.showSaveFilePicker && await showSaveFilePicker({ suggestedName: name + '.html', types: [{ description: 'Web page', accept: { 'text/html': ['.html'] } }] });
       const lost = new Set(), html = await portableHTML(lost);
-      const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-      const link = Object.assign(document.createElement('a'), { href: url, download: fileName.replace(/\.html$/i, '') + '-deck.html' });
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      if (inApp) {
+        const { filed, wrong } = await askApp({ page: html, name });
+        if (wrong) return toast(`Not saved. ${wrong}`, 7000);
+        if (!filed) return body.querySelector('.kit-toast')?.remove(); // closed the save window
+      } else if (to) {
+        const out = await to.createWritable();
+        await out.write(html);
+        await out.close();
+      } else {
+        const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+        Object.assign(document.createElement('a'), { href: url, download: name + '.html' }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
       if (lost.size) toast(`HTML exported, but these files could not be loaded and are missing: ${[...lost].join(', ')}`, 9000);
-      else toast('HTML exported. Send the downloaded file.');
+      else toast('HTML exported. Send the file.');
     } catch (err) {
+      if (err.name === 'AbortError') return body.querySelector('.kit-toast')?.remove(); // closed the save window
       console.error('HTML export failed:', err);
       toast(window.parent === window ? 'Export failed. Open the mirage through serve.py and try again.' : 'Export failed. Try again in a moment.');
     } finally {
@@ -1765,7 +1788,7 @@
 
   // the desktop app asks for the single-file copy when a deck is shared. A website that puts this page in a frame gets no answer
   addEventListener('message', async e => {
-    if (e.data !== 'portable' || !['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'].includes(e.origin)) return;
+    if (e.data !== 'portable' || !APP.includes(e.origin)) return;
     stopTyping();
     const portable = decodeURIComponent(location.pathname);
     try { e.source.postMessage({ portable, title: document.title, source: deckText(), html: await portableHTML(), colours: iconColours() }, '*'); }

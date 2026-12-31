@@ -131,7 +131,7 @@ export function startOpened({ account, make, root, home, copy, invoke, listen, p
     const box = make('div', { className: 'offer' });
     const render = (note = '', wrong = '', wait = false) => box.replaceChildren(make('h3', { textContent: 'Bardi file' }),
       p('One file with every slide, also hidden ones, and your pictures, videos and notes. Anyone with the Bardi app can open, present and change it.'),
-      wait ? p('Saving the file', 'wait') : make('button', { className: 'again', textContent: 'Save as a file', onclick: save }), ...(note ? [p(note)] : []), ...(wrong ? [problem(wrong)] : []));
+      wait ? p('Preparing the file', 'wait') : make('button', { className: 'again', textContent: 'Save as a file', onclick: save }), ...(note ? [p(note)] : []), ...(wrong ? [problem(wrong)] : []));
     async function save() {
       render('', '', true);
       try {
@@ -142,8 +142,9 @@ export function startOpened({ account, make, root, home, copy, invoke, listen, p
         const file = dye(await zip(source, images, account.user()?.me?.username), colours);
         if (file.length > ROOM) throw tooLarge;
         const name = await invoke('save_deck', file, { headers: { name: encodeURIComponent(title) } });
+        if (!name) return render(); // closed the save window
         play('done');
-        render(`Saved in Downloads as ${name}.`);
+        render(`Saved as ${name}.`);
       } catch (why) { render('', plain(why)); }
     }
     render();

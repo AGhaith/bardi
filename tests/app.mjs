@@ -318,8 +318,12 @@ try {
     const { page } = await open();
     await page.locator('#share-tab').click();
     await page.getByRole('button', { name: 'Save as a file' }).click();
-    await page.getByText('Saved in Downloads').waitFor();
+    await page.getByText('Saved as It is only a dot.bardi').waitFor();
     assert.deepEqual(await page.evaluate(() => saved.slice(10)), [13, 0, 66, 68, 9, 0, 0xfd, 0xf4, 0xf0, 0x30, 0x11, 0x2a, 0xa5, 0x26, 0x4c], 'as it looks now, in light');
+    // an exported page goes the same way: the app asks where
+    await page.frameLocator('#deck').locator('.kit-side [data-act="export"]').click();
+    await page.frameLocator('#deck').locator('.kit-toast', { hasText: 'HTML exported' }).waitFor();
+    assert.equal(await page.evaluate(() => String.fromCharCode(...saved.slice(0, 15))), '<!doctype html>');
     await page.context().close();
   }
   { // an answer that was at work when the app closed is still there, and can be undone
