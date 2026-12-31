@@ -163,6 +163,22 @@ try {
     assert.ok(text('dot').includes('then by me'), 'a later change stays');
     await page.context().close();
   }
+  { // a copy has its own name, also inside; and a click on a mirage counts while the menu is being replaced by a newer one
+    const { page, menu, go } = await open();
+    await go('index.html');
+    const card = menu.locator('.grid li:visible', { hasText: 'only a dot' });
+    await card.hover();
+    await card.locator('.more').click();
+    await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+    await until('the copy is there', () => readdirSync(join(copy, 'decks')).some(f => /dot-copy\.html$/.test(f) && readFileSync(join(copy, 'decks', f), 'utf8').includes('dot copy</title>')));
+    await menu.locator('.grid li:visible', { hasText: 'only a dot copy' }).first().waitFor();
+    await page.waitForTimeout(2500); // the menu is at rest again
+    await menu.locator('body').evaluate(() => { document.querySelector('a.deck[href$="lock.html"]').click(); window.parent.postMessage({ renew: true }, '*'); });
+    await page.waitForTimeout(2500);
+    assert.match(await page.locator('header strong').innerText(), /How a lock/, 'the mirage opens, not the newer menu');
+    await page.context().close();
+    for (const f of readdirSync(join(copy, 'decks')).filter(f => /dot-copy\.html$/.test(f))) rmSync(join(copy, 'decks', f)); // the next tests start with the decks they know
+  }
   { // a deck that the chat is changing can be deleted, and does not come back
     const { page, go, send, remove, changed } = await open();
     await send('Change the line');
