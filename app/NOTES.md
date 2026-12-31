@@ -1,4 +1,8 @@
-### New since 1.1.5
+### New in 1.1.8
+
+- **Claude on Windows.** The chat now starts the real Claude, also when you have a `claude.cmd` script of your own. Before, a script that skips all permissions stopped the chat with "bypassPermissions not supported in restricted mode".
+
+### New in 1.1.7
 
 - **New names.** A deck is now called a mirage. A dune keeps mirages together, for example those of one course. Your files stay as they are.
 - **Dunes.** Make one from the menu, move or duplicate the mirages in it, rename it or take it apart. In the store you can share a whole dune, and take all of it or only one mirage.
