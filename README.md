@@ -119,7 +119,12 @@ Bardi is not registered with Apple or Microsoft yet, so your computer warns you 
 
 ## Contributing
 
-Editor improvements, tooling, translations and example mirages are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the code works.
+You do not need to know the code: a mirage on a topic you like is a good first contribution. [Your first mirage](docs/FIRST-MIRAGE.md) shows every step, and the [first tasks](https://github.com/AGhaith/bardi/labels/good%20first%20issue) are kept for people who are new. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the code works.
+
+### People who made Bardi better
+
+- [@ahmeddshaban](https://github.com/ahmeddshaban): the chat and a second start on Windows, sharing long titles, the date field, and mirages that another program has open
+- [@aaqilmohamedkt](https://github.com/aaqilmohamedkt): the slide check on every pull request, and Mac keys in the shortcuts
 
 ## License
 
