@@ -101,6 +101,7 @@ try {
   });
   assert.equal(await boxes.last().innerHTML(), 'Pasted &lt;img src=x&gt;', 'words from elsewhere never become markup');
   assert.ok(await saved('Pasted &lt;img'));
+  assert.ok(await boxes.last().evaluate(e => { const was = e.textContent; e.textContent = 'https://example.org/' + 'x'.repeat(400); const fits = e.scrollWidth <= e.clientWidth; e.textContent = was; return fits; }), 'a long web address stays in its box');
 
   assert.doesNotMatch(await file(), /contenteditable|kit-sel|data-kit=/, 'nothing of the editor is in the file');
   await page.keyboard.press('p');
