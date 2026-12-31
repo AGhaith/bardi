@@ -51,7 +51,7 @@
   @keyframes driftA { to { transform: translate(-20vw, 18vh) scale(1.2); } }
   @keyframes driftB { to { transform: translate(24vw, -14vh) scale(.85); } }
 
-  main { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 72px 48px 96px; }
+  main { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 72px 48px 96px; min-height: 100vh; }
   h1 { margin-bottom: 28px; line-height: 0; }
   h1 img { width: 360px; height: auto; }
   [data-theme="light"] .on-dark, [data-theme="dark"] .on-light { display: none; }
@@ -120,6 +120,10 @@
 
   .find { display: block; width: min(340px, 100%); height: 44px; margin-top: 28px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font: inherit; transition: border-color .15s, box-shadow .15s; }
   .grid li[hidden] { display: none; }
+  .version { position: absolute; left: 38px; bottom: 28px; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: 400 .8rem "JetBrains Mono", monospace; cursor: pointer; transition: color .16s ease; animation: version .4s ease; }
+  .version[hidden] { display: none; }
+  @keyframes version { from { opacity: 0; } }
+  @media (hover: hover) and (pointer: fine) { .version:hover { color: var(--fg); } }
   .find::placeholder { color: var(--muted); opacity: 1; }
   .find::-webkit-search-cancel-button { display: none; } /* Escape clears it */
   .find:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -152,7 +156,7 @@
     .deck:hover h2 { color: var(--accent); }
   }
   @media (max-width: 640px) {
-    main { padding: 40px 20px 64px; }
+    main { padding: 40px 20px 80px; } .version { left: 10px; bottom: 20px; }
     h1 img { width: 200px; }
     .theme { right: 20px; top: 40px; }
     .tools { position: static; margin: 4px 0 20px; }
@@ -195,6 +199,7 @@
   <p class="keys"><span><kbd>P</kbd>present</span><span><kbd>E</kbd>edit</span><span><kbd>M</kbd>menu</span><span><kbd>D</kbd>light or dark</span><span><kbd>/</kbd>search</span></p>
   <input class="find" id="find" type="search" placeholder="Search your mirages" aria-label="Search your mirages" autocomplete="off" spellcheck="false">
   <ul class="grid" id="grid"></ul>
+  <button class="version" id="version" title="Check for updates" hidden></button>
 </main>
 
 <script src="decks/list.js"></script>
@@ -472,6 +477,7 @@
       if (e.source !== window.parent) return;
       if (e.data === 'shown') arrive().then(gone => tell({ here: true, gone }));
       if (e.data === 'glide') glide();
+      if (e.data?.version) { const line = document.getElementById('version'); line.textContent = `Bardi ${e.data.version}`; line.hidden = false; line.onclick = () => tell({ updates: true }); }
       if (e.data?.leave) cards.forEach((li, i) => { if (e.data.leave.includes(key(i))) li.animate({ opacity: 0, transform: 'scale(.94)' }, { duration: 180, easing: 'ease-out', fill: 'forwards' }); });
     });
   }

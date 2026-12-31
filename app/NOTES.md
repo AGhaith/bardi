@@ -1,3 +1,8 @@
+### New in 1.1.9
+
+- **Updating on Windows works again.** Since 1.1.0, Bardi closed at "Restart Bardi" and nothing was installed. **On Windows, install this version by hand once:** download the setup file below and run it. Your mirages stay as they are. After this, updates work inside Bardi again.
+- **The version number** is at the bottom of your mirages. Click it to check for updates.
+
 ### New in 1.1.8
 
 - **Claude on Windows.** The chat now starts the real Claude, also when you have a `claude.cmd` script of your own. Before, a script that skips all permissions stopped the chat with "bypassPermissions not supported in restricted mode".
