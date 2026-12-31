@@ -15,7 +15,7 @@ const LAYER = String.raw`(() => {
     const here = marks.map((m, k) => ({ m, k })).filter(({ m }) => m.slide === at() + 1);
     svg.classList.toggle('none', !here.length);
     if (here.length) holes.innerHTML = here.map(({ m }) => { const r = box(m); return '<rect x="' + r.left + '" y="' + r.top + '" width="' + r.width + '" height="' + r.height + '" rx="10" fill="#000"/>'; }).join('');
-    list.replaceChildren(...here.map(({ m, k }) => { const el = put(document.createElement('div'), box(m)), n = document.createElement('b'); el.className = m === fresh ? 'mark new' : 'mark'; n.textContent = k + 1; el.append(n); return el; }));
+    list.replaceChildren(...here.map(({ m, k }) => { const el = put(document.createElement('div'), box(m)), n = document.createElement('b'); el.className = m === fresh ? 'mark new' : 'mark'; n.textContent = k + 1; for (const side of ['left', 'top']) n.style[side] = Math.max(-13, -parseFloat(el.style[side])) + 'px'; el.append(n); return el; }));
     fresh = null;
   };
   const tell = () => { const now = JSON.stringify({ slide: at() + 1, slides: all().length, marks }); if (now !== said) parent.postMessage(JSON.parse(said = now), '*'); };
