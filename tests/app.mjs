@@ -101,6 +101,11 @@ async function open() {
   });
   await page.goto(APP);
   const menu = page.frameLocator('#deck'), words = page.locator('#text');
+  { // the version is at the end of the menu, and opens the updates
+    await menu.getByRole('button', { name: 'Bardi 0.0.0' }).click();
+    await page.locator('#update').getByText('You have version 0.0.0.').waitFor();
+    await page.locator('#update-tab, #chat-tab').last().click();
+  }
   const go = async path => {
     await page.evaluate(url => { document.getElementById('deck').src = url; }, HOME + path);
     await (path === 'index.html' ? menu.locator('.grid li').first() : menu.locator('.kit-strip .kit-tile').first()).waitFor();

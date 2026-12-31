@@ -25,6 +25,7 @@ const home = await invoke('server_url'), origin = new URL(home).origin;
 const say = word => deck.contentWindow.postMessage(word, origin);
 let at = { path: '/', slide: 1, picked: [] }, title = 'Bardi', showing = null; // the open panel
 let store = null, file = null; // two pages that can lie over the deck
+const bardi = invoke('plugin:app|version');
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), EASE = 'cubic-bezier(.32, .72, 0, 1)';
 const head = () => {
   const name = store?.open ? 'Mirage store' : file?.open ? 'Mirage file' : title;
@@ -48,6 +49,7 @@ function tint() {
 }
 addEventListener('message', e => {
   if (e.origin !== origin || e.source !== deck.contentWindow) return;
+  if (e.data?.updates && at.path === '/') return updates();
   if (e.data?.manage && at.path === '/') return void manage.heard(e.data).catch(() => {});
   if (e.data?.picked) { const was = at.slide; at.slide = Math.max(1, parseInt(e.data.slide, 10) || 1); at.picked = picked(e.data.picked); if (sea && (at.picked.length || at.slide !== was && at.slide !== sea.edit)) sea.free = true; if (sea) sea.see?.(at.path === '/' + sea.file && sea.edit !== at.slide ? sea.edit : 0); return about(); }
   if (typeof e.data?.saved === 'string') return void (busy && byHand.add(decodeURIComponent(e.data.saved).slice(1)));
@@ -62,6 +64,7 @@ addEventListener('message', e => {
   const was = at.path.startsWith('/decks/'), before = at.path;
   at = { path: decodeURIComponent(url.pathname).replace(/^\/index\.html$/, '/'), slide: parseInt(url.hash.slice(1), 10) || 1, picked: at.path === decodeURIComponent(url.pathname) ? at.picked : [] };
   const inDeck = at.path.startsWith('/decks/');
+  if (at.path === '/') bardi.then(version => { if (at.path === '/') say({ version }); });
   title = inDeck ? e.data.title : 'Your mirages';
   $('about').hidden = !inDeck;
   if (was !== inDeck && log.querySelector('.hello')) hello();
