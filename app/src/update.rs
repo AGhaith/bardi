@@ -3,7 +3,7 @@ use crate::agents;
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{ipc::Channel, AppHandle, Manager, State};
+use tauri::{ipc::Channel, AppHandle, State};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 /// The version that was found, and its files once they are downloaded.
@@ -27,7 +27,7 @@ fn stuck(exe: &Path) -> bool {
 pub async fn find_update(app: AppHandle, found: State<'_, Found>) -> Result<Option<serde_json::Value>, String> {
     let quitting = app.clone();
     let updater = app.updater_builder().timeout(Duration::from_secs(20))
-        .on_before_exit(move || quitting.state::<agents::Running>().stop()) // Windows ends the app without RunEvent::Exit
+        .on_before_exit(move || agents::stop_all(&quitting)) // Windows ends the app without RunEvent::Exit
         .build().map_err(explain)?;
     let Some(mut update) = updater.check().await.map_err(explain)? else { return Ok(None) };
     update.timeout = None; // a slow download may take longer than a check
