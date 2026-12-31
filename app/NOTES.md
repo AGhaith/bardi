@@ -1,3 +1,14 @@
+### New in 1.1.11
+
+- **Open PowerPoint files.** Press **Open PowerPoint** in the menu, or right-click a `.pptx` file and choose Open with, then Bardi. Texts, shapes, pictures, tables and backgrounds stay where they were, and you can edit them. Bardi lists what could not come along, such as charts, videos and animations. Your file stays as it is. Started by @ahmeddshaban.
+- **You choose where to save.** "Save as a file", "Export web page" and the QR code ("Save as a PNG") now ask for a place first.
+- **Saving is safer.** Bardi says so when the disk is full, sends a save again when it did not get through, and never writes over a file whose name differs only in capitals.
+- **Exports are complete.** An exported page now takes along every drawing and picture, also ones with spaces or brackets in their name.
+- **Search stays quick** with many mirages.
+- **Marking in a report is clearer.** Choose, move, resize and undo a mark, with a calmer look.
+- **The chat** shows tables and quotes, and numbered lists keep counting.
+- **Assistants.** Each download button opens the right page for that assistant.
+
 ### New in 1.1.10
 
 - **Icons in the colours of the mirage.** A `.bardi` file now shows the colours of its first slide, in Finder on the Mac and in File Explorer on Windows. Save an older file again to colour it too. On Windows, `.bardi` files also have their own icon again instead of the app's.
