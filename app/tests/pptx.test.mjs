@@ -22,21 +22,23 @@ const convert = (...slides) => fromPowerPoint(file(slides)), parts = html => htm
 let deck = await convert(box('ctrTitle', para('Tea &amp; &lt;script&gt;alert(1)&lt;/script&gt;')) + box('subTitle', para('Slowly')),
   box('title', para('Leaves')) + box('', para(run('Green', ' b="1"') + run(' tea')), para('Sencha', '<a:pPr lvl="1"/>'), para('Black')) + box('sldNum', para('2')));
 let [one, two] = parts(deck.html);
-assert.ok(one.includes('<h1') && one.includes('Tea &amp; &lt;script&gt;alert(1)&lt;/script&gt;</h1>') && one.includes('Slowly</p>'));
-assert.ok(two.includes('Leaves</h2>') && two.includes('<ul><li><b>Green</b> tea<ul><li>Sencha</li></ul></li><li>Black</li></ul>'), two);
+const plain = html => html.replace(/ style="[^"]*"/g, '');
+assert.ok(one.includes('<h1') && one.includes('Tea &amp; &lt;script&gt;alert(1)&lt;/script&gt;</h1>') && plain(one).includes('<div>Slowly</div>'));
+assert.ok(two.includes('Leaves</h2>') && plain(two).includes('<div data-b="•">Green<span> tea</span></div><div data-b="•">Sencha</div><div data-b="•">Black</div>') && !plain(two).includes('>2<'), two);
+assert.match(two, /font-weight:700[^>]*><div data-b="•"[^>]*>Green<span style="font-weight:400">/);
 assert.ok(deck.html.includes('<title>Tea &amp; &lt;script') && deck.html.includes('<span id="tot">02</span>') && deck.html.includes('<html lang="en">'));
-assert.deepEqual([/ on\w+=/.test(deck.html.replace(/<title>.*/, '')) || deck.html.match(/<script(?! src="\.\.\/engine\/)/)?.length || 0, deck.missing, deck.full, Object.keys(deck.images)], [0, [], [], []], 'a converted deck holds no code');
+assert.deepEqual([/ on\w+=/.test(deck.html.replace(/<title>.*/, '')) || deck.html.match(/<script(?! src="\.\.\/engine\/)/)?.length || 0, deck.missing, Object.keys(deck.images)], [0, [], []], 'a converted deck holds no code');
 assert.ok(parts((await convert(box('title', para('T')) + box('', para('" onload="x', ''), para('b')))).html)[0].includes('&quot; onload'));
 
 // numbers, line breaks, and a text box without bullets
 [one] = parts((await convert(box('', para('Third', '<a:pPr><a:buAutoNum type="arabicPeriod" startAt="3"/></a:pPr>'), para('Fourth', '<a:pPr><a:buAutoNum type="arabicPeriod"/></a:pPr>')) + box(null, para(`${run('One')}<a:br/>${run('two')}`), para('three')))).html);
-assert.ok(one.includes('<ol start="3"><li>Third</li><li>Fourth</li></ol>') && one.includes('<p>One<br>two</p><p>three</p>'), one);
+assert.ok(plain(one).includes('<div data-b="3.">Third</div><div data-b="4.">Fourth</div>') && plain(one).includes('<div>One<br>two</div><div>three</div>'), one);
 
 // tables
 const cell = (words, set = '') => `<a:tc${set}><a:txBody><a:bodyPr/>${para(words)}</a:txBody><a:tcPr/></a:tc>`;
 [one] = parts((await convert(frame('table', `<a:tbl><a:tblPr firstRow="1"/><a:tr h="1">${cell('City', ' gridSpan="2"')}${cell('x', ' hMerge="1"')}</a:tr><a:tr h="1">${cell('Cairo')}${cell('25')}</a:tr></a:tbl>`))).html);
-assert.ok(one.includes('<thead><tr><th colspan="2">City</th></tr></thead><tbody><tr style="--i:1"><td>Cairo</td><td>25</td></tr></tbody>'), one);
-for (const n of ['100000000', '-5', 'x']) assert.equal((await convert(frame('table', `<a:tbl><a:tr h="1">${cell('Wide', ` gridSpan="${n}" rowSpan="${n}"`)}</a:tr></a:tbl>`))).full.length, 0, n);
+assert.ok(plain(one).includes('<tr><th colspan="2"><div>City</div></th></tr><tr><td><div>Cairo</div></td><td><div>25</div></td></tr>'), one);
+for (const n of ['100000000', '-5', 'x']) assert.ok(!/span="\d{3}/.test((await convert(frame('table', `<a:tbl><a:tr h="1">${cell('Wide', ` gridSpan="${n}" rowSpan="${n}"`)}</a:tr></a:tbl>`))).html), n);
 
 // pictures: one file for a picture used twice, cropped, described; notes and hidden slides
 const links = { p: '../media/image1.png', w: '../media/image2.wmf', n: '../notesSlides/notesSlide1.xml' };
@@ -46,17 +48,31 @@ deck = await fromPowerPoint(file([{ shapes: box('title', para('My cat')) + pic('
 const [name] = Object.keys(deck.images);
 assert.deepEqual([Object.keys(deck.images).length, atob(deck.images[name])], [1, 'png']);
 assert.equal(one.split(`src="${name.slice(6)}"`).length, 3);
-assert.ok(one.includes('alt="A &quot;red&quot; cat"') && one.includes('class="crop"') && one.includes('width:200%;height:100%;left:-50%'), one);
+assert.ok(one.includes('alt="A &quot;red&quot; cat"') && one.includes('class="crop"') && one.includes('width:200%;height:100%;left:-50%;top:0%') && one.includes('left:0px;top:0px;width:960px;height:480px'), one);
 assert.match(one, /<aside class="notes" hidden>Say &lt;hi&gt;\nThen stop<\/aside>\s*<\/section>$/);
 assert.ok(two.includes(' data-skip>') && !one.includes('data-skip'));
 assert.deepEqual(deck.missing, [{ slide: 2, what: ['a picture Bardi cannot show', 'a video', '2 charts', 'a SmartArt drawing'] }]);
 
-// a full slide gets smaller text, and says so when even that is too much
-const many = n => box('title', para('Full')) + box('', ...Array.from({ length: n }, () => para('A sentence that is about as long as the ones on real slides are.')));
-const size = html => +/--size:(\d+)px/.exec(html)[1];
-const [few, more, most] = [await convert(many(3)), await convert(many(14)), await convert(many(60))];
-assert.ok(size(few.html) > size(more.html) && size(more.html) >= size(most.html));
-assert.deepEqual([few.full, more.full, most.full], [[], [], [1]]);
+// everything is where PowerPoint has it: 2 pixels for a point, and in the middle of the stage for a slide of another shape
+const shape = (at, inner = '', kind = 'rect', turn = '') => `<p:sp><p:nvSpPr><p:cNvPr id="7" name="Shape"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm${turn}><a:off x="${at[0]}" y="${at[1]}"/><a:ext cx="${at[2]}" cy="${at[3]}"/></a:xfrm><a:prstGeom prst="${kind}"/><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="0000FF"/></a:solidFill><a:tailEnd type="triangle"/></a:ln></p:spPr>${inner}</p:sp>`;
+const group = (inner, turn = '') => `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="8" name="Group"/></p:nvGrpSpPr><p:grpSpPr><a:xfrm${turn}><a:off x="1270000" y="0"/><a:ext cx="2540000" cy="2540000"/><a:chOff x="0" y="0"/><a:chExt cx="1270000" cy="1270000"/></a:xfrm></p:grpSpPr>${inner}</p:grpSp>`;
+const said = '<p:txBody><a:bodyPr lIns="127000" tIns="0" rIns="0" bIns="0" anchor="ctr"/><a:p><a:pPr algn="r"/><a:r><a:rPr sz="2000"/><a:t>Here</a:t></a:r></a:p></p:txBody>';
+[one] = parts((await convert(shape([635000, 1270000, 2540000, 1270000], said) + shape([0, 0, 1270000, 0], '', 'line'))).html);
+assert.ok(one.includes('left:100px;top:200px;width:400px;height:200px') && one.includes('padding:0px 0px 0px 20px;justify-content:center') && /font-size:40px;[^"]*text-align:right/.test(one), one);
+assert.ok(one.includes('d="M0 0L400 0L400 200L0 200Z" fill="#ff0000" stroke="#0000ff" stroke-width="2"') && one.match(/fill="#0000ff"/g).length === 1, 'a line has a tip, a box has none');
+[one] = parts((await convert(group(shape([127000, 127000, 127000, 254000]) + shape([381000, 127000, 127000, 254000], '', 'ellipse')) + group(shape([0, 0, 1270000, 635000], said), ' rot="5400000"'))).html);
+assert.ok(one.includes('left:240px;top:40px;width:120px;height:80px') && one.match(/class="piece"/g).length === 2, 'a group is made larger, and its drawings are one piece');
+assert.ok(one.includes('rotate(90)') && one.includes('transform:rotate(90deg)'), one);
+const square = await fromPowerPoint(file([shape([0, 0, 9144000, 6858000])], { 'ppt/presentation.xml': '<p:presentation><p:sldId id="1" r:id="r0"/><p:sldSz cx="9144000" cy="6858000"/></p:presentation>' }));
+assert.ok(square.html.includes('class="sheet" style="left:240px;top:0px;width:1440px;height:1080px"'), square.html);
+assert.deepEqual((await convert(shape([0, 0, 9, 9], '', 'noSuchShape'))).missing, [{ slide: 1, what: ['a drawn shape'] }]);
+
+// SmartArt comes from the drawing that PowerPoint keeps beside it
+const art = `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="x"/></p:nvGraphicFramePr><p:xfrm><a:off x="1270000" y="0"/><a:ext cx="1270000" cy="1270000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/diagram"><dgm:relIds r:dm="d"/></a:graphicData></a:graphic></p:graphicFrame>`;
+deck = await fromPowerPoint(file([{ shapes: art, links: { d: '../diagrams/data1.xml', e: '../diagrams/drawing1.xml' } }], { 'ppt/diagrams/data1.xml': '<dgm:dataModel><dsp:dataModelExt relId="e"/></dgm:dataModel>',
+  'ppt/diagrams/drawing1.xml': `<dsp:drawing><dsp:spTree>${shape([127000, 0, 635000, 635000], said).replace(/p:/g, 'dsp:')}</dsp:spTree></dsp:drawing>` }));
+assert.ok(deck.html.includes('left:220px;top:0px;width:100px;height:100px') && plain(deck.html).includes('<div>Here</div>'), deck.html);
+assert.deepEqual(deck.missing, []);
 
 // Arabic runs from right to left
 assert.ok((await convert(box('title', para('قهوة الصباح')))).html.includes('<html lang="ar" dir="rtl">'));
@@ -71,15 +87,15 @@ const themed = (slides, layout = '', master = '<p:bg><p:bgRef idx="1002"><a:sche
 const words = { shapes: box('title', para('Night')) + box('', para('One'), para('Two')) };
 deck = await themed([words, words, { ...words, bg: set(flat('FFFFFF')) }]);
 assert.ok(deck.html.includes('{ background: linear-gradient(180deg, #102030 0%, #000000 100%) #ffffff; }'), deck.html);
-assert.deepEqual([...deck.html.matchAll(/class="slide brought back (back-\d)/g)].map(m => m[1]), ['back-1', 'back-1', 'back-2'], 'slides with the same background share it');
-assert.ok(/\.back-1, [^}]*--fg: #ffffff;[^}]*--accent: #ffcc00;/.test(deck.html) && /\.back-2, [^}]*--bg: #ffffff; --fg: #12120f;/.test(deck.html), 'white words would be lost on white');
+assert.deepEqual([...deck.html.matchAll(/class="slide brought (back-\d)/g)].map(m => m[1]), ['back-1', 'back-1', 'back-2'], 'slides with the same background share it');
+assert.ok(/color:#ffffff[^>]*>Night/.test(deck.html) && /\.back-1, [^}]*--fg: #ffffff;[^}]*--accent: #ffcc00;/.test(deck.html) && /\.back-2, [^}]*--bg: #ffffff; --fg: #12120f;/.test(deck.html), 'white words would be lost on white');
 assert.ok((await themed([words], set(flat('AA0000')))).html.includes('{ background: #aa0000; }'), 'the layout comes before the master');
 const whole = spot(0, 0, 12192000, 6858000), photo = pic('p').replace(/<a:xfrm>.*<\/a:xfrm>/, whole), wave = `<p:sp><p:nvSpPr><p:cNvPr id="9" name="Wave"/></p:nvSpPr><p:spPr>${spot(0, 6000000, 12192000, 858000)}<a:custGeom><a:pathLst><a:path w="10" h="10"><a:moveTo><a:pt x="0" y="5"/></a:moveTo><a:lnTo><a:pt x="10" y="0"/></a:lnTo><a:lnTo><a:pt x="10" y="10"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>${flat('00FF00')}</p:spPr></p:sp>`;
 deck = await themed([{ shapes: photo + words.shapes }, { shapes: photo }], '', undefined, wave);
 const drawing = Object.keys(deck.images).find(n => n.endsWith('.svg'));
-assert.ok(atob(deck.images[drawing]).includes('d="M0 429000L12192000 0L12192000 858000Z" fill="#00ff00"'), atob(deck.images[drawing]));
+assert.ok(atob(deck.images[drawing]).includes('d="M0 67.56L1920 0L1920 135.12Z" fill="#00ff00"'), atob(deck.images[drawing]));
 [one, two] = parts(deck.html);
-assert.ok(!one.includes('<img') && two.includes('<img') && deck.html.includes(`url("${Object.keys(deck.images).find(n => n.endsWith('.png')).slice(6)}") 0px 0px / 1920px 1080px no-repeat, url("${drawing.slice(6)}") 0 0 / 100% 100%`), 'a photo behind words is a background, alone it is a picture');
+assert.ok(one.includes('<img') && two.includes('<img') && deck.html.includes(`url("${drawing.slice(6)}") 0 0 / 100% 100%`));
 assert.deepEqual(deck.missing, []);
 
 // files that do not open say why

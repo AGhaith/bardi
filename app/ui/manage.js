@@ -62,7 +62,7 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
     chat: words => askChat(words, made) });
 
   // a window of the app's own, because only a press in this page may open the file picker everywhere
-  const fromPowerPoint = () => ask({ title: 'Open a PowerPoint file', words: 'Bardi makes a mirage of it, with your words, pictures, tables and notes on your own background. You see it first, with a list of what could not come along, such as charts and animations.', yes: 'Choose a file', act: pickFile });
+  const fromPowerPoint = () => ask({ title: 'Open a PowerPoint file', words: 'Bardi makes a mirage of it, with your words, pictures, shapes and tables where you put them. You see it first, with a list of what could not come along, such as charts and animations.', yes: 'Choose a file', act: pickFile });
 
   const rename = ({ file, title }) => ask({ title: 'Rename mirage', field: { label: 'Title', value: title }, yes: 'Rename', act: async name => {
     if (name === title) return;
