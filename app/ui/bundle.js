@@ -12,9 +12,12 @@ export const readdress = (html, to) => html.replace(FILE, ref => to(onDisk(ref))
 // Mac and Windows take Photo.png and photo.png for one file, and é can be written in two ways
 export const same = path => path.normalize('NFC').toLowerCase();
 
+// Windows keeps these for devices, whatever comes after the dot, and takes none of the signs in a file name
+const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)$/, ODD = /[:*|]|\/(con|prn|aux|nul|com\d|lpt\d)\.[^/]*$/i;
+
 /** A file name made from a title that no file has yet. */
 export function freeName(title, taken, folder = 'decks/', end = '.html') {
-  const slug = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'deck', held = new Set([...taken].map(same));
+  const name = [...title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')].slice(0, 60).join(''), slug = DEVICE.test(name) ? `${name}-deck` : name || 'deck', held = new Set([...taken].map(same));
   for (let n = 1; ; n++) {
     const path = `${folder}${slug}${n > 1 ? `-${n}` : ''}${end}`;
     if (!held.has(same(path))) return path;
@@ -39,7 +42,7 @@ export async function arrange({ html, images }, title, taken, has) {
     if (typeof images[path] !== 'string' || !/^decks\/img\/[^/\\]+$/.test(path)) continue;
     const bytes = toBytes(images[path]);
     let to = path;
-    if (held.has(same(path))) {
+    if (held.has(same(path)) || ODD.test(path)) {
       const here = taken.has(path) && await has(path);
       if (here && here.length === bytes.length && here.every((b, k) => b === bytes[k])) continue;
       const end = path.slice(path.lastIndexOf('.'));
