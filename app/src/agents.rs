@@ -30,7 +30,12 @@ fn find(name: &str) -> Option<PathBuf> {
     dirs.extend(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
     dirs.extend(versions(&home));
     dirs.extend(env::var_os("APPDATA").map(|p| PathBuf::from(p).join("npm")));
-    dirs.iter().flat_map(|d| names.iter().map(move |n| d.join(n))).find(|p| p.is_file())
+    first(&dirs, &names)
+}
+
+/// The real program anywhere comes before a script: a `claude.cmd` of the user's own may add options that Bardi's limits refuse.
+fn first(dirs: &[PathBuf], names: &[String]) -> Option<PathBuf> {
+    names.iter().flat_map(|n| dirs.iter().map(move |d| d.join(n))).find(|p| p.is_file())
 }
 
 /// nvm and fnm keep one folder of programs for each version of Node. The newest one first.
@@ -238,6 +243,17 @@ fn a_refused_option_is_named() {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_comes_before_a_script() {
+        let base = env::temp_dir().join(format!("bardi-first-{}", std::process::id()));
+        let (own, real) = (base.join("own"), base.join("real"));
+        for (dir, name) in [(&own, "claude.cmd"), (&real, "claude.exe")] { std::fs::create_dir_all(dir).unwrap(); std::fs::write(dir.join(name), "").unwrap(); }
+        let names = ["claude.exe".to_string(), "claude.cmd".to_string()];
+        let found = [first(&[own.clone(), real.clone()], &names), first(&[own.clone()], &names)];
+        std::fs::remove_dir_all(&base).unwrap();
+        assert_eq!(found, [Some(real.join("claude.exe")), Some(own.join("claude.cmd"))]);
+    }
     use std::{os::unix::process::CommandExt, time::{Duration, Instant}};
 
     fn shell(script: &str) -> Command {
