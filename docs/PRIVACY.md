@@ -37,6 +37,10 @@ Sharing puts a copy of that one mirage on our server, without your notes. Anyone
 
 The mirage, its pictures, its title and your username become public once they are approved. Speaker notes are left out, and your email is not shown. Anyone may use and change the mirage without crediting you. You can take it out of the store, but not out of the hands of people who already added it. Deleting your account removes your mirages from the store.
 
+## If you report a mirage
+
+We keep what you wrote and when, for the person who runs the store. You need no account, and we do not keep who you are. The report is deleted when it is settled or when the mirage is gone. The author of the mirage does not see it.
+
 ## If you chat
 
 Your messages go to the assistant you chose: Claude, Codex or Antigravity. It can also read the mirages in your Bardi folder, search the web and open web pages. A site it opens sees that visit, as with any visitor. We tell it never to put your mirages or messages into a web address, but a harmful page could try to trick it, so check what it brings back. Its maker's own privacy terms apply. Your chats do not pass through us, and we keep none of them unless you turn chat sync on.
