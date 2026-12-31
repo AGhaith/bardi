@@ -113,7 +113,7 @@ fn main() {
                     if let Some(file) = urls.iter().find_map(|u| u.to_file_path().ok()) { opened::open(app, file); }
                     if let Some(window) = app.get_webview_window("main").filter(|w| w.is_visible().unwrap_or(false)) { let _ = window.unminimize(); let _ = window.set_focus(); }
                 }
-                tauri::RunEvent::Exit => app.state::<agents::Both>().stop(),
+                tauri::RunEvent::Exit => agents::stop_all(app),
                 // a presenter window left open must not keep the app running
                 tauri::RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == "main" => app.exit(0),
                 _ => {}

@@ -18,6 +18,8 @@ pub struct Running(Mutex<Option<Child>>);
 #[derive(Default)]
 pub struct Both { chat: Running, aside: Running }
 impl Both { pub fn stop(&self) { self.chat.stop(); self.aside.stop(); } }
+/// Before Bardi ends, however it ends. One function for all ways out: a wrong type in `state` is only found when it runs, and then ends the app.
+pub fn stop_all(app: &tauri::AppHandle) { app.state::<Both>().stop(); }
 
 /// Apps started from the Dock or Start menu do not get the terminal's PATH, so look in the usual places too.
 fn find(name: &str) -> Option<PathBuf> {
