@@ -224,6 +224,7 @@ try {
     await until('both are in the new dune', () => own().length === 2);
     assert.deepEqual(own().sort(), [first, second].sort());
     await menu.locator('.dune', { hasText: 'By hand' }).waitFor();
+    assert.ok((await menu.locator('.dune .many').first().evaluate(m => [m.clientHeight - m.children[2].offsetTop - m.children[2].offsetHeight, m.children[2].offsetTop - m.children[0].offsetTop - m.children[0].offsetHeight])).every(gap => Math.abs(gap - 6) <= 1), 'the pictures on a dune do not cover each other');
     if (third) {
       await drag(third, 'By hand');
       await until('the third one goes in', () => own().length === 3);
