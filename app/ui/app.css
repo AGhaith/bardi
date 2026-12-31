@@ -97,6 +97,9 @@ input, textarea { transition: border-color .15s, box-shadow .15s; }
 .body ul, .body ol { padding-left: 20px; display: grid; gap: 4px; }
 .body li::marker { color: var(--muted); }
 .body code { font: 500 .88em/1.5 "JetBrains Mono", ui-monospace, monospace; background: var(--surface); border-radius: 5px; padding: .1em .35em; }
+#log .rows { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; border: 1px solid var(--line); border-radius: 10px; } #log .rows:focus-visible { outline: 2px solid var(--accent); }
+#log table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.4; } #log :is(th, td) { min-width: 72px; max-width: 220px; padding: 7px 11px; text-align: start; vertical-align: top; overflow-wrap: break-word; } #log th { font-weight: 600; background: var(--surface); } #log td { border-top: 1px solid var(--line); }
+#log blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--line); color: var(--muted); white-space: pre-line; }
 .body pre { background: var(--surface); border-radius: 10px; padding: 11px 13px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overflow-wrap: normal; }
 .body pre code { background: none; padding: 0; }
 .wait { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; }
