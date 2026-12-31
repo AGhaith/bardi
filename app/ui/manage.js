@@ -187,9 +187,11 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
       e.target.disabled = true;
       try { await undo[1](); play('change', 3); own.remove(); } catch (why) { toast(why?.message || String(why)); }
     }));
-    const leave = () => { clock = setTimeout(() => own.remove(), undo ? 10000 : 4000); };
+    const leave = () => { clearTimeout(clock); clock = setTimeout(() => own.remove(), undo ? 10000 : 4000); };
     own.onpointerenter = () => clearTimeout(clock);
-    own.onpointerleave = leave;
+    own.onpointerleave = () => { if (!own.contains(document.activeElement)) leave(); };
+    own.addEventListener('focusin', own.onpointerenter); // somebody with a keyboard needs the time too
+    own.addEventListener('focusout', () => { if (line === own && !own.matches(':hover')) leave(); });
     document.body.append(own);
     leave();
   }
