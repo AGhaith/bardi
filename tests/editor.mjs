@@ -244,6 +244,21 @@ try {
     await page.locator('.kit-status[data-state="saved"]').waitFor();
   }
 
+  // a save that did not get through is sent again without another edit
+  {
+    const saves = '**/decks/blocks.html*', heading = page.locator('.stage > .slide.is-active h2').first();
+    let lost = 0;
+    await page.route(saves, route => route.request().method() === 'PUT' && !lost++ ? route.abort() : route.continue());
+    await heading.dblclick();
+    await page.keyboard.press('End');
+    await page.keyboard.type('Again');
+    await page.keyboard.press('Escape');
+    await page.locator('.kit-status[data-state="error"]').waitFor();
+    await page.locator('.kit-status[data-state="saved"]').waitFor();
+    assert.ok((await (await fetch(page.url().split(/[?#]/)[0])).text()).includes('Again'), 'a lost save is sent again');
+    await page.unroute(saves);
+  }
+
   // typed while an earlier save is still under way, and loaded again: the file is newer, but it is this tab's own
   {
     const saves = '**/decks/blocks.html*', sent = [], heading = page.locator('.stage > .slide.is-active h2').first();
