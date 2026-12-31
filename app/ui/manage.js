@@ -107,15 +107,15 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
       } });
   };
   // a mirage was dropped on another one, or on a dune. Without an answer the cards go back
-  const drop = async ({ file, onto, dune }) => {
+  const drop = async ({ file, onto, dune, out }) => {
     const back = () => frame().contentWindow.postMessage({ undrop: true }, '*'), decks = await all(), known = dunesOf(decks), [one, other] = [file, onto].map(f => decks.find(d => d.file === f));
-    if (!one || !(dune ? known.includes(dune) : other && other !== one) || document.querySelector('dialog[open], #welcome')) return back();
-    const undo = files => ['Undo', async () => { await put(files, ''); refresh(); }];
-    if (dune) {
-      try { await put([file], dune); } catch (why) { back(); throw why; }
+    if (!one || !(out ? one.dune : dune ? known.includes(dune) : other && other !== one) || document.querySelector('dialog[open], #welcome')) return back();
+    const undo = (files, to = '') => ['Undo', async () => { await put(files, to); refresh(); }];
+    if (dune || out) {
+      try { await put([file], out ? '' : dune); } catch (why) { back(); throw why; }
       play('done');
       refresh();
-      return toast(`“${one.title}” is in the dune “${dune}”.`, undo([file]));
+      return out ? toast(`“${one.title}” is out of the dune “${one.dune}”.`, undo([file], one.dune)) : toast(`“${one.title}” is in the dune “${dune}”.`, undo([file]));
     }
     let name = 'New dune', made = false;
     for (let k = 2; known.includes(name); k++) name = `New dune ${k}`;
@@ -226,9 +226,9 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
 
   return {
     /** A message from the page with the decks. It can open a window or have a broken list repaired; what it says is checked against the list. */
-    async heard({ manage, file, onto, dune, x, y }) {
+    async heard({ manage, file, onto, dune, out, x, y }) {
       if (manage === 'good') return good();
-      if (manage === 'drop') return drop({ file, onto, dune }).catch(why => { play('fail'); toast(why?.message || String(why)); });
+      if (manage === 'drop') return drop({ file, onto, dune, out }).catch(why => { play('fail'); toast(why?.message || String(why)); });
       if (document.querySelector('dialog[open], #welcome')) return;
       if (manage === 'repair') return repair().catch(why => { play('fail'); toast(why?.message || String(why)); });
       if (dune !== undefined && (typeof dune !== 'string' || !dunesOf(await all()).includes(dune))) return;
