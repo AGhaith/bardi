@@ -26,7 +26,7 @@ const json = (data, status = 200) => Response.json(data, { status });
 const no = (status, message) => json({ message }, status);
 
 export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, attempts, bulk = attempts, later }) {
-  const issuer = new URL(auth).origin, shop = store({ sql, shared, shareUrl, keeper, bulk, later, newId, json, no, BIGGEST });
+  const issuer = new URL(auth).origin, shop = store({ sql, shared, shareUrl, keeper, attempts, bulk, later, newId, json, no, BIGGEST });
 
   // ---------- account ----------
   const ask = (request, path, { session, cookie = session && `${COOKIE}=${session}`, ...init } = {}) => fetch(auth + path, {
@@ -218,8 +218,9 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     if (route === 'POST /token') return token(request);
     if (route === 'POST /sign-out') return leave(request);
     if (route === 'GET /store') return shop.list();
+    if (route === 'POST /report') return shop.report(request);
     if (route === 'GET /store/source') return shop.source(request, searchParams.get('id') || '');
-    if (!['/me', '/me/username', '/me/picture', '/files', '/file', '/chats', '/chat', '/delete', '/shares', '/share', '/unshare', '/store', '/store/mine', '/store/decide', '/store/read', '/store/withdraw'].includes(pathname)) return no(404, 'Nothing here.');
+    if (!['/me', '/me/username', '/me/picture', '/files', '/file', '/chats', '/chat', '/delete', '/shares', '/share', '/unshare', '/store', '/store/mine', '/store/decide', '/store/settle', '/store/read', '/store/withdraw'].includes(pathname)) return no(404, 'Nothing here.');
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '')?.[1] || '';
     const owner = await jwtVerify(bearer, keys, { algorithms: ['EdDSA'], issuer, audience: issuer, requiredClaims: ['sub', 'exp'] })
       .then(t => t.payload.role === 'authenticated' && t.payload.sub, why => { if (why.code === 'ERR_JWKS_TIMEOUT') throw why; });
@@ -240,6 +241,7 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     if (route === 'GET /store/mine') return shop.mine(owner);
     if (route === 'POST /store/read') return shop.open(request, owner);
     if (route === 'POST /store/decide') return shop.decide(request, owner);
+    if (route === 'POST /store/settle') return shop.settle(request, owner);
     const path = searchParams.get('path') || '';
     if (!PATH.test(path)) return no(400, 'That is not a mirage file.');
     if (route === 'POST /store/withdraw') return shop.withdraw(owner, path);
@@ -256,7 +258,7 @@ let keys; // the public keys are the same for every request, and jose refreshes 
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin');
-    const cors = { Vary: 'Origin', ...(APP.includes(origin) && { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, X-Mark, X-Session, X-Title, X-About, X-Split', 'Access-Control-Max-Age': '86400' }) };
+    const cors = { Vary: 'Origin', ...((APP.includes(origin) || (origin === env.SHARE_URL && new URL(request.url).pathname === '/report')) && { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, X-Mark, X-Session, X-Title, X-About, X-Split', 'Access-Control-Max-Age': '86400' }) };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const auth = env.NEON_AUTH_BASE_URL.replace(/\/$/, '');
     keys ||= createRemoteJWKSet(new URL(auth + '/.well-known/jwks.json'));

@@ -4,6 +4,7 @@
   "main": "share.js",
   "compatibility_date": "2026-12-20",
   "observability": { "enabled": true },
+  "vars": { "SERVICE_URL": "https://bardi-backup.bardi-backup.workers.dev" }, // where wrangler.jsonc is deployed; it takes the reports
   // no database, no accounts and no backups: this address runs other people's decks
   "r2_buckets": [{ "binding": "SHARED", "bucket_name": "bardi-shared" }]
 }

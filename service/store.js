@@ -1,11 +1,11 @@
 // The deck store. A deck has two files in the bardi-shared bucket: `object` is the page people watch, `object.source`
 // the deck they download. Nothing is listed before the store's keeper (STORE_KEEPER, a Neon Auth user id) approves it.
-const DECKS = 40; // per person
+const DECKS = 40, REPORTS = 20; // per person; kept for one mirage
 export const cut = (text, most) => text.slice(0, most).replace(/[\ud800-\udbff]$/, ''); // half an emoji cannot be stored
 const line = (value, most) => typeof value === 'string' ? cut(value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim(), most) : '';
 const zipped = bytes => bytes[0] === 0x1f && bytes[1] === 0x8b;
 
-export function store({ sql, shared, shareUrl, keeper, bulk, later, newId, json, no, BIGGEST }) {
+export function store({ sql, shared, shareUrl, keeper, attempts, bulk, later, newId, json, no, BIGGEST }) {
   const files = object => [object, `${object}.source`];
   const drop = object => { if (object) later(shared.delete(files(object))); };
   // `author` is a name people typed before usernames were shown
@@ -23,6 +23,44 @@ export function store({ sql, shared, shareUrl, keeper, bulk, later, newId, json,
     return new Response(file.body, { headers: { 'Content-Type': 'application/octet-stream' } });
   };
 
+  // ---------- reports ----------
+  // `object` is what the address of a mirage ends with, in the store and behind a link. No account is needed
+  const report = async request => {
+    if (!(await attempts.limit({ key: `report:${request.headers.get('CF-Connecting-IP') || 'local'}` })).success) return no(429, 'Too many reports. Wait a minute, then try again.');
+    if (!(Number(request.headers.get('Content-Length')) <= 8000)) return no(413, 'That is too long.');
+    const { object, why } = await request.json().catch(() => null) || {}, words = line(why, 1000);
+    if (typeof object !== 'string') return no(400, 'Which mirage?');
+    if (!words) return no(400, 'Say what is wrong with it.');
+    const [found] = await sql`select id from public.store where live->>'object' = ${object} union all select id from public.shares where id = ${object}`;
+    if (!found) return no(404, 'This mirage is no longer shared.');
+    await sql`insert into public.reports (subject, why) select ${found.id}::text, ${words}::text where (select count(*) from public.reports where subject = ${found.id}) < ${REPORTS}::int`;
+    return json({});
+  };
+  const reported = async () => {
+    await sql`delete from public.reports r where not exists (select from public.store s where s.id = r.subject and s.live is not null) and not exists (select from public.shares l where l.id = r.subject)`;
+    const rows = await sql`select r.subject, json_agg(json_build_object('why', r.why, 'at', r.at) order by r.id) as said, s.live, coalesce(p.username, '') as username
+      from public.reports r left join public.store s on s.id = r.subject left join public.shares l on l.id = r.subject left join public.people p on p.owner = coalesce(s.owner, l.owner)
+      group by r.subject, s.live, p.username order by max(r.id) desc`;
+    return Promise.all(rows.map(async r => {
+      const about = r.live || { title: decodeURIComponent((await shared.head(r.subject))?.customMetadata?.title || '') || 'A Bardi mirage', about: '', object: r.subject };
+      return show(r.subject, about, { link: !r.live, reports: r.said.map(s => ({ why: s.why, at: new Date(s.at).toISOString() })) }, r.username);
+    }));
+  };
+  const settle = async (request, owner) => {
+    if (!keeper || owner !== keeper) return no(403, 'Only the keeper of the store can do that.');
+    const { id, down, why } = await request.json().catch(() => null) || {};
+    if (typeof id !== 'string') return no(400, 'Which mirage?');
+    if (down === true) {
+      const [link] = await sql`select id from public.shares where id = ${id}`;
+      if (link) { await shared.delete(id); await sql`delete from public.shares where id = ${id}`; } // the file goes first, as in `unpublish`
+      const [was] = await sql`with was as (select id, live->>'object' as object from public.store where id = ${id} and live is not null for update)
+        update public.store s set live = null, declined = ${line(why, 300) || 'It was reported.'} from was where s.id = was.id returning was.object as object`;
+      drop(was?.object);
+    }
+    await sql`delete from public.reports where subject = ${id}`;
+    return json({});
+  };
+
   const mine = async owner => {
     const own = await sql`select id, path, live, waiting, declined from public.store where owner = ${owner} order by path`;
     const queue = owner === keeper ? await sql`select id, live, waiting, username from public.store left join public.people using (owner) where waiting is not null order by updated_at` : [];
@@ -30,6 +68,7 @@ export function store({ sql, shared, shareUrl, keeper, bulk, later, newId, json,
       keeper: owner === keeper,
       own: own.map(d => ({ path: d.path, live: !!d.live, waiting: !!d.waiting, declined: d.declined, ...show(d.id, d.waiting || d.live || {}) })),
       waiting: queue.map(d => show(d.id, d.waiting, { update: !!d.live }, d.username)),
+      reports: owner === keeper ? await reported() : [],
     });
   };
   // the body is the page and the source, one after the other; X-Split says where the first ends
@@ -105,5 +144,5 @@ export function store({ sql, shared, shareUrl, keeper, bulk, later, newId, json,
     const gone = rows.flatMap(r => [r.live, r.waiting]).filter(Boolean).flatMap(files);
     if (gone.length) await shared.delete(gone);
   };
-  return { list, source, mine, submit, withdraw, decide, open, forget };
+  return { list, source, report, settle, mine, submit, withdraw, decide, open, forget };
 }

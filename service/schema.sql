@@ -52,6 +52,17 @@ create table public.store (
 );
 alter table public.store enable row level security;
 
+-- What is wrong with a mirage in the store or behind a link, for the store's keeper. `subject` is the id in public.store or
+-- public.shares, which stays when the mirage is updated. Nobody has to sign in to report, and no trace of them is kept.
+create table public.reports (
+  id bigint generated always as identity primary key,
+  subject text not null,
+  why text not null check (length(why) between 1 and 1000),
+  at timestamptz not null default now()
+);
+create index on public.reports (subject);
+alter table public.reports enable row level security;
+
 -- One row per chat of someone who turned chat sync on: the messages as JSON, without attached files. A deleted chat keeps
 -- an empty row, so the person's other computers delete it too.
 create table public.chats (
