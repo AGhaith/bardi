@@ -152,7 +152,7 @@ fn may_open(url: &tauri::Url) -> bool {
     url.scheme() == "https" && url.username().is_empty() && url.port().is_none()
         && (host == "accounts.google.com" || host.ends_with(".neon.tech") || url.as_str() == "https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md"
             || host == "github.com" && url.path() == "/AGhaith/bardi/issues/new"
-            || ["https://claude.com/claude-code", "https://developers.openai.com/codex", "https://antigravity.google/"].contains(&url.as_str()))
+            || ["https://code.claude.com/docs/en/setup", "https://learn.chatgpt.com/docs/codex/cli", "https://antigravity.google/docs/cli"].contains(&url.as_str()))
 }
 
 #[tauri::command]
@@ -171,7 +171,7 @@ fn only_sign_in_and_privacy_pages_open_in_the_browser() {
     assert!(ask("https://ep-a.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth/sign-in/social/init?x=1"));
     assert!(ask("https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md"));
     assert!(ask("https://github.com/AGhaith/bardi/issues/new?title=x"));
-    for get in ["https://claude.com/claude-code", "https://developers.openai.com/codex", "https://antigravity.google"] { // AGENTS in ui/agents.js
+    for get in ["https://code.claude.com/docs/en/setup", "https://learn.chatgpt.com/docs/codex/cli", "https://antigravity.google/docs/cli"] { // AGENTS in ui/agents.js
         assert!(ask(get), "{get}");
     }
     for no in ["http://accounts.google.com/", "https://accounts.google.com.evil.example/", "https://evilneon.tech/", "https://a@accounts.google.com/", "https://github.com/other", "https://claude.com/other", "file:///etc/passwd"] {
