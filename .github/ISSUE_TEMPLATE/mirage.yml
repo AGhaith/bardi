@@ -1,0 +1,16 @@
+name: An example mirage
+description: You want to make a slide deck on a topic you like
+labels: [mirage]
+body:
+  - type: input
+    id: topic
+    attributes:
+      label: "Topic"
+      placeholder: "How a bike stays up"
+    validations: { required: true }
+  - type: textarea
+    id: show
+    attributes:
+      label: "What will people see happen?"
+      description: "One slide you already have in mind is enough."
+    validations: { required: true }

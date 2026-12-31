@@ -35,7 +35,7 @@ const app = backup({
   sql, auth: issuer + '/db/auth', keys: createLocalJWKSet({ keys: [{ ...await exportJWK(publicKey), kid: 'k', alg: 'EdDSA' }] }),
   bucket: { put: async (k, v) => store.set(k, v), get: async k => store.has(k) ? { body: store.get(k) } : null, delete: async k => [k].flat().forEach(x => store.delete(x)),
     list: async ({ prefix }) => ({ objects: [...store.keys()].filter(k => k.startsWith(prefix)).slice(0, 2).map(key => ({ key })) }) },
-  keeper: '00000000-0000-4000-8000-00000000000c', shareUrl: 'https://share.example', shared: { put: async (k, v, { customMetadata }) => out.set(k, { v, customMetadata }), get: async k => out.has(k) ? { body: out.get(k).v } : null, delete: async k => [k].flat().forEach(x => out.delete(x)) },
+  keeper: '00000000-0000-4000-8000-00000000000c', shareUrl: 'https://share.example', shared: { head: async k => out.get(k) || null, put: async (k, v, { customMetadata }) => out.set(k, { v, customMetadata }), get: async k => out.has(k) ? { body: out.get(k).v } : null, delete: async k => [k].flat().forEach(x => out.delete(x)) },
   attempts: { limit: async () => ({ success: tries-- > 0 }) }, later: p => waiting.push(p),
 });
 const call = async (method, path, { token, body, headers = {} } = {}) => {
@@ -182,7 +182,7 @@ assert.equal(out.size, 1, 'nobody else can stop it');
 
 // the page around a shared deck, and the deck itself
 const SHARED = { head: async k => out.get(k) || null, get: async k => out.has(k) ? { ...out.get(k), body: out.get(k).v } : null };
-const visit = (path, headers = {}, method = 'GET') => share.fetch(new Request('https://share.example' + path, { method, headers }), { SHARED });
+const visit = (path, headers = {}, method = 'GET') => share.fetch(new Request('https://share.example' + path, { method, headers }), { SHARED, SERVICE_URL: 'https://backup.example' });
 const page = await visit('/' + id.toUpperCase()), html = await page.text();
 assert.equal(page.status, 200);
 assert.ok(html.includes('<small>Made by @ann_4</small>') && html.includes('content="Made by @ann_4 with Bardi"'));
@@ -271,6 +271,31 @@ assert.equal((await call('GET', '/store/mine', { token: ann }))[1].own.length, 1
 await submit(ann, 'decks/a.html', 'v5', 's5');
 await call('POST', '/store/withdraw?path=decks/a.html', { token: ann });
 assert.deepEqual([(await call('GET', '/store/mine', { token: ann }))[1].own, out.size], [[], 0]);
+// a report: from anyone, about the store or a link, seen only by the keeper, who takes the mirage down or lets the report go
+await submit(ann, 'decks/r.html', 'r', 's');
+await decide(kim, { object: (await queue())[0].object, approve: true });
+const [live] = await listed(), said = async () => (await call('GET', '/store/mine', { token: kim }))[1].reports, tell = (object, why) => call('POST', '/report', { body: JSON.stringify({ object, why }) });
+const annLink = (await publish(ann, 'decks/r.html', zip('r')))[1].url.split('/').pop();
+assert.deepEqual([(await tell('nothing', 'x'))[0], (await tell(live.object, ' '))[0], (await tell({ a: 1 }, 'x'))[0], (await tell(live.object, 'x'.repeat(9000)))[0]], [404, 400, 400, 413]);
+assert.equal((await tell(live.object, 'Rude\nwords'))[0], 200);
+await tell(live.object, 'Mine');
+await tell(annLink, 'Not nice');
+assert.deepEqual((await said()).map(r => [r.id, r.link, r.author, r.title, r.view, r.reports.map(s => s.why)]), [[annLink, true, '@ann_9', 'A <b> deck', `https://share.example/${annLink}`, ['Not nice']], [live.id, false, '@ann_9', 'My deck', live.view, ['Rude words', 'Mine']]]);
+assert.deepEqual((await call('GET', '/store/mine', { token: ann }))[1].reports, [], 'nobody else sees them');
+const settle = (token, body) => call('POST', '/store/settle', { token, body: JSON.stringify(body) });
+assert.equal((await settle(ann, { id: live.id, down: true }))[0], 403);
+await settle(kim, { id: live.id });
+assert.deepEqual([(await listed()).length, (await said()).length], [1, 1], 'let go: the mirage stays');
+await tell(live.object, 'Again');
+await settle(kim, { id: live.id, down: true, why: 'Rude' });
+await settle(kim, { id: annLink, down: true });
+assert.deepEqual([await listed(), await said(), (await call('GET', '/shares', { token: ann }))[1], (await call('GET', '/store/mine', { token: ann }))[1].own[0].declined, out.has(annLink), out.has(live.object)], [[], [], [], 'Rude', false, false]);
+const again = (await publish(ann, 'decks/r.html', zip('r')))[1].url.split('/').pop();
+for (let n = 0; n < 25; n++) await tell(again, 'x');
+assert.equal((await said())[0].reports.length, 20);
+await call('POST', '/unshare?path=decks/r.html', { token: ann });
+assert.deepEqual(await said(), [], 'gone with the mirage');
+await call('POST', '/store/withdraw?path=decks/r.html', { token: ann });
 // a dune: decks that belong together share an id, and one that is sent again alone stays in it
 const inDune = (dune, more) => ({ title: 'T', slides: 1, dune, ...more });
 assert.equal((await submit(ann, 'decks/d1.html', 'v', 's', inDune({ name: ' ' })))[0], 400);

@@ -24,7 +24,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
     const user = account.user();
     if (!user) { mine = owner = null; }
     else if (fresh || !mine || owner !== user.id) { mine = await (await account.api('/store/mine')).json(); owner = user.id; }
-    dot.hidden = !mine?.waiting.length; // something for the keeper to look at
+    dot.hidden = !mine?.waiting.length && !mine?.reports?.length; // something for the keeper to look at
   };
   const withdraw = async path => {
     await post(`/store/withdraw?path=${encodeURIComponent(path)}`);
@@ -58,7 +58,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
   };
   const card = deck => {
     const cover = deck.decks ? make('div', { className: 'cover many' }, ...[0, 1, 2, 3].map(k => deck.decks[k] ? picture(deck.decks[k], 'part') : make('i'))) : picture(deck);
-    return make('li', {}, make('button', { className: 'card', onclick: () => { play('tap'); choose(deck, cover); } }, cover, make('b', { textContent: deck.title, dir: 'auto' }), make('span', { textContent: `${by(deck)} · ${(deck.decks ? all(deck.decks.length) : count(deck.slides, 'slide')).replace(' ', '\u00a0')}${deck.update ? ' · new version' : ''}` })));
+    return make('li', {}, make('button', { className: 'card', onclick: () => { play('tap'); choose(deck, cover); } }, cover, make('b', { textContent: deck.title, dir: 'auto' }), make('span', { textContent: `${by(deck)} · ${(deck.reports ? count(deck.reports.length, 'report') : deck.decks ? all(deck.decks.length) : count(deck.slides, 'slide')).replace(' ', '\u00a0')}${deck.update ? ' · new version' : ''}` })));
   };
 
   // ---------- from the list to a deck and back: its picture grows into the stage ----------
@@ -73,6 +73,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
     move.finished.then(() => name(after(), ''));
   };
   const stage = () => root.querySelector('.stage');
+  const single = at => !!at && !at.decks && !at.offer && !at.desk;
   const choose = (deck, cover) => swap(() => {
     near.disconnect();
     grid.classList.remove('fresh');
@@ -84,7 +85,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
     failed = '';
     draw();
     root.scrollTop = 0;
-  }, () => deck.decks ? null : cover, stage);
+  }, () => single(deck) ? cover : null, stage);
   const keep = () => [...root.children].forEach(el => { if (!under.some(u => u.list.includes(el))) el.remove(); });
   const back = () => {
     const last = under.at(-1);
@@ -97,12 +98,21 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
         return draw();
       }
       keep();
-      root.classList.toggle('one', !!chosen && !chosen.decks);
+      root.classList.toggle('one', single(chosen));
       last.list.forEach(el => { el.hidden = false; el.parentNode || root.append(el); });
       root.scrollTop = last.at;
       root.querySelectorAll(':scope > :not([hidden]) .cover:not(.many), :scope > :not([hidden]) .part').forEach(el => near.observe(el));
       last.from?.parentNode?.focus({ preventScroll: true });
     }, stage, () => last?.from?.isConnected && !last.from.classList.contains('many') ? last.from : null, true);
+  };
+
+  // after the keeper decided: the page with what is left, or the store
+  const onwards = () => {
+    let to = null;
+    while (under.length && !to?.desk) to = under.pop().was;
+    chosen = to;
+    mine = null;
+    return load();
   };
 
   // ---------- one deck ----------
@@ -139,8 +149,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
   });
   const judge = (deck, approve, why) => act(approve ? 'Approving' : 'Sending your answer', async () => {
     for (const one of deck.decks || [deck]) await post('/store/decide', { object: one.object, approve, why: why?.value });
-    chosen = mine = null;
-    await load();
+    await onwards();
   });
   // the file may be gone from this computer, and with it the Share panel that can do this
   const leaving = (paths, words = 'Take it out of the store', yes = 'Take it out', what = 'Nobody can find or download it after that. Copies people already have stay.') => {
@@ -166,12 +175,43 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
     return make('div', { className: 'keeper' }, make('h3', { textContent: wait ? 'Waiting for your approval' : 'You keep this store' }), ...(wait ? group.map(reading) : []), why,
       make('div', { className: 'row' }, ...(wait ? [button(deck.decks ? `Approve all ${group.length}` : 'Approve', judge(deck, true), 'main')] : []), button(wait ? 'Decline' : 'Take it down', () => judge(deck, false, why)(), 'again')));
   };
+  const settle = (deck, down, why) => act(down ? 'Taking it down' : 'Dismissing', async () => { await post('/store/settle', { id: deck.id, down, why: why.value }); await onwards(); });
+  /** What the keeper reads about a mirage that was reported. */
+  const reportPage = deck => {
+    const why = make('input', { placeholder: 'Reason. The author reads this.', ariaLabel: 'Reason', maxLength: 300, hidden: deck.link }); // a link has no place to show one
+    return [make('div', { className: 'keeper' }, make('h3', { textContent: count(deck.reports.length, 'report') }),
+      make('ul', { className: 'said' }, ...deck.reports.map(r => make('li', {}, make('p', { textContent: r.why, dir: 'auto' }), make('time', { dateTime: r.at, textContent: new Date(r.at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) })))),
+      ...(busy ? [p(busy, 'wait')] : [why, make('div', { className: 'row' }, button('Take it down', () => settle(deck, true, why)(), 'main'), button('Dismiss', () => settle(deck, false, why)(), 'again'))]), ...(failed ? [problem(failed)] : []))];
+  };
+  /** For everybody else: the keeper gets it, nobody has to sign in. */
+  const reporting = deck => {
+    const box = make('div', { className: 'leave' }), first = make('button', { className: 'link', textContent: 'Report this mirage', onclick: () => {
+      const why = make('textarea', { rows: 3, maxLength: 1000, required: true, placeholder: 'What is wrong with it?', ariaLabel: 'What is wrong with it?' }), wrong = make('div');
+      const send = make('button', { className: 'main', textContent: 'Send report' }), no = make('button', { type: 'button', className: 'again', textContent: 'Cancel', onclick: () => { box.replaceChildren(first); first.focus(); } });
+      box.replaceChildren(make('form', { onsubmit: async e => {
+        e.preventDefault();
+        send.disabled = true;
+        wrong.replaceChildren();
+        try {
+          await account.open('/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ object: deck.object, why: why.value }) });
+          const thanks = p('Thank you. Your report was sent.');
+          thanks.setAttribute('role', 'status');
+          box.replaceChildren(thanks);
+          play('done');
+        } catch (error) { send.disabled = false; wrong.replaceChildren(problem(plain(error))); }
+      } }, why, wrong, make('div', { className: 'row' }, send, no)));
+      why.focus();
+    } });
+    box.append(first);
+    return box;
+  };
   const waits = deck => !!mine?.waiting.some(d => d.object === deck.object);
   const FREE = 'Free to use and change. You do not have to credit anyone.', loads = n => n ? ` · ${count(n, 'download')}` : '';
   // a dune: what is in it, to take all of it or to look at one
+  const upward = () => { const up = under.at(-1)?.was; return button(`← ${up?.decks ? up.title : up?.desk ? DESKS[up.desk].title : 'All mirages'}`, back, 'back'); };
   const dunePage = dune => {
     const wait = dune.decks.some(waits), own = mine?.own.filter(d => dune.decks.some(o => o.id === d.id)) || [];
-    return [button('← All mirages', back, 'back'),
+    return [upward(),
       make('div', { className: 'facts dune' },
         make('div', {}, make('h2', { textContent: dune.title, dir: 'auto' }), p(`A dune made by ${by(dune)} · ${all(dune.decks.length)}${loads(dune.downloads)}`), ...(dune.about ? [make('p', { textContent: dune.about, className: 'about', dir: 'auto' })] : [])),
         make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : wait ? [] : [button('Get the whole dune', add(dune), 'main'), p(FREE)]), ...(failed ? [problem(failed)] : []),
@@ -180,19 +220,34 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
       ...(mine?.keeper && !busy ? [keeping(dune)] : [])];
   };
   const page = deck => {
+    if (deck.desk) return deskPage(deck.desk);
     if (deck.offer) return offerPage(deck.offer);
     if (deck.decks) return dunePage(deck);
-    const wait = waits(deck), own = mine?.own.find(d => d.id === deck.id), dune = under.at(-1)?.was;
+    const wait = waits(deck), own = mine?.own.find(d => d.id === deck.id);
     const stage = make('div', { className: 'stage' }, frame(`${deck.view}/deck`, deck.title));
     stage.firstChild.onload = e => e.target.focus({ preventScroll: true });
-    return [button(dune?.decks ? `← ${dune.title}` : '← All mirages', back, 'back'), stage,
+    return [upward(), stage,
       make('div', { className: 'facts' },
-        make('div', {}, make('h2', { textContent: deck.title, dir: 'auto' }), p(`Made by ${by(deck)} · ${count(deck.slides, 'slide')}${loads(deck.downloads)}`), ...(deck.about ? [make('p', { textContent: deck.about, className: 'about', dir: 'auto' })] : [])),
-        make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : wait ? [] : [button('Add to my mirages', add(deck, opened), 'main'), button('Use as a reference', add(deck, reference), 'again'), p(FREE)]),
+        make('div', {}, make('h2', { textContent: deck.title, dir: 'auto' }), p(`Made by ${by(deck)} · ${deck.link ? 'shared with a link' : count(deck.slides, 'slide')}${loads(deck.downloads)}`), ...(deck.about ? [make('p', { textContent: deck.about, className: 'about', dir: 'auto' })] : [])),
+        ...(deck.reports ? [] : [make('div', { className: 'get' }, ...(busy ? [p(busy, 'wait')] : wait ? [] : [button('Add to my mirages', add(deck, opened), 'main'), button('Use as a reference', add(deck, reference), 'again'), p(FREE)]),
           ...(failed ? [problem(failed)] : []),
-          ...(wait || busy ? [] : own ? [leaving(own.path)] : [make('button', { className: 'link', textContent: 'Report this mirage', onclick: () => invoke('open_page', { url: `https://github.com/AGhaith/bardi/issues/new?title=${encodeURIComponent(`Report a store deck: ${deck.id}`)}&body=${encodeURIComponent('What is wrong with it? This page is public, so do not include anything private.')}` }) })]))),
-      ...(mine?.keeper && !busy ? [keeping(deck)] : [])];
+          ...(wait || busy ? [] : own ? [leaving(own.path)] : [reporting(deck)]))])),
+      ...(deck.reports ? reportPage(deck) : mine?.keeper && !busy ? [keeping(deck)] : [])];
   };
+
+  // ---------- the keeper's two pages ----------
+  const DESKS = {
+    approvals: { title: 'Approvals', about: 'Mirages and dunes that people sent. Nobody else sees them until you approve them.', none: 'Nothing is waiting for you.', list: () => heaps(mine?.waiting || []) },
+    reports: { title: 'Reports', about: 'Mirages that somebody reported, in the store or behind a link. They stay up until you decide.', none: 'Nobody reported anything.', list: () => mine?.reports || [] },
+  };
+  const deskPage = name => {
+    const { title, about, none, list } = DESKS[name], cards = list().map(card);
+    return [button('← All mirages', back, 'back'), make('div', { className: 'top desk' }, make('div', {}, make('h1', { textContent: title }), p(about))), cards.length ? make('ul', { className: 'grid' }, ...cards) : p(none, 'nothing')];
+  };
+  const desks = () => make('div', { className: 'desks' }, ...Object.entries(DESKS).map(([desk, { title, list }]) => {
+    const n = list().length;
+    return make('button', { className: 'again', ariaLabel: `${title}, ${n}`, onclick: () => { play('tap'); choose({ desk }); } }, title, ...(n ? [make('i', { textContent: n })] : []));
+  }));
 
   // Your decks that nobody can see yet. The Share panel says the same, but it needs the deck's file, which may be gone.
   const unseen = () => {
@@ -219,7 +274,7 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
   function draw() {
     if (root.hidden) return;
     near.disconnect();
-    root.classList.toggle('one', !!chosen && !chosen.decks && !chosen.offer);
+    root.classList.toggle('one', single(chosen));
     if (chosen) { keep(); return root.append(...page(chosen)); }
     under = [];
     stale = false;
@@ -231,7 +286,8 @@ export function startStore({ edited, account, make, root, dot, copy, invoke, pla
     if (decks.length) head.append(search);
     grid.classList.add('fresh');
     fill();
-    const above = [...(mine?.waiting.length ? [make('h3', { textContent: 'Waiting for your approval' }), make('ul', { className: 'grid' }, ...heaps(mine.waiting).map(card))] : []), ...unseen()];
+    if (mine?.keeper) head.firstChild.append(desks());
+    const above = unseen();
     root.replaceChildren(head, ...above, ...(above.length ? [make('h3', { textContent: 'In the store' })] : []), grid);
   }
 
