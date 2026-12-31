@@ -187,6 +187,7 @@ fn answer(mut request: Request, root: &Path, port: u16, signed_in: &dyn Fn(&str)
                 Ok(Some(version)) => request.respond(Response::empty(204).with_header(header("ETag", &version))),
                 Ok(None) => fail(request, 412, "The deck changed outside this tab"),
                 Err(why) if is_held(&why) => fail(request, 423, "The deck is open in another program or read-only"),
+                Err(why) if why.kind() == io::ErrorKind::StorageFull => fail(request, 507, "The disk is full"),
                 Err(why) => Err(why),
             }
         }

@@ -3,6 +3,7 @@
 Run it with `python3 serve.py` (on Windows, start.bat). Only this computer can reach it, and the only files it will
 ever write are existing decks/*.html.
 """
+import errno
 import http.server
 import os
 import re
@@ -111,6 +112,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 else:
                     self.send_error(423, "The deck is open in another program or read-only")
                     return
+            except OSError as why:
+                if why.errno != errno.ENOSPC:
+                    raise
+                self.send_error(507, "The disk is full")
+                return
             finally:
                 tmp.unlink(missing_ok=True)
             version = etag(target.stat())
