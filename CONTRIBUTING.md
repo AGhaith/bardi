@@ -2,10 +2,20 @@
 
 Thanks for helping. You can write the code yourself or with an agent; either way, you are responsible for what you submit.
 
+**New here?** [Your first mirage](docs/FIRST-MIRAGE.md) takes you from nothing to a pull request. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Taking a task
+
+- Pick one marked [good first issue](https://github.com/AGhaith/bardi/labels/good%20first%20issue) and comment "I'd like this one". The first to comment has it, and you can start straight away. If somebody has it already, take another, or ask for one.
+- These tasks are for people from outside. The maintainer and the maintainer's coding agents leave them alone.
+- Not sure? Open a draft pull request early. If a task has been silent for two weeks, somebody else may take it.
+- We try to answer a pull request within a day. When yours is merged, your name goes into the [README](README.md#people-who-made-bardi-better), and into the release notes if the app changes.
+
 ## What we accept
 
 - **Editor and tooling:** everything in `engine/`, `serve.py`, the menu, `AGENTS.md`, and the skill in `bardi.md`.
-- **Translations.** Neither of these exists yet, so open an issue before starting:
+- **The README in your language**, as `docs/README.<language>.md`. Some languages have a [task](https://github.com/AGhaith/bardi/labels/translation); for another one, just open a pull request.
+- **Translations of Bardi itself.** Neither of these exists yet, so open an issue before starting:
   - Right-to-left decks, so that Arabic slides lay out and animate correctly.
   - The menu and editor in other languages. Their text is currently written directly in `index.html` and `engine/kit.js`.
 - **Example decks** that show something the current ones don't. See [below](#example-decks).
@@ -16,7 +26,7 @@ Thanks for helping. You can write the code yourself or with an agent; either way
 | --- | --- |
 | Typo, small bug fix, docs | Open a pull request |
 | New feature, or a change to how something works | Open an issue and wait for agreement |
-| New example deck | Open an issue with the topic and what it demonstrates |
+| New example deck | Take a [task](https://github.com/AGhaith/bardi/labels/mirage), or open an issue with your own topic |
 | New dependency or build step | Please don't. Bardi has none on purpose. |
 
 For a bug, include your browser, your operating system, the steps, and what you expected.
