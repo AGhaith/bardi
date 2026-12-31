@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { aboutIn, duneIn, entryOf, find, putBack, putFirst, putIn, retitle, swap, takeOut, titled } from '../ui/list.js';
+import { aboutIn, duneIn, entryOf, find, putBack, putFirst, putIn, retitle, swap, takeOut, titled, titleIn } from '../ui/list.js';
 
 const run = text => new Function('window', `${text}; return window.DECKS;`)({});
 const real = await readFile(new URL('../../decks/list.js', import.meta.url), 'utf8');
@@ -51,4 +51,9 @@ assert.equal(aboutIn(real, 'decks/dot.html'), run(real)[1].about);
 assert.equal(run(putFirst(real, { path: 'decks/a.html', title: 'A', dune: 'Tea', slides: 5, date: '2026-12-27' }))[0].dune, 'Tea');
 // a title may hold what HTML and replace() would read as something else
 assert.equal(titled('<title>Old\nname</title><h1>Old</h1>', 'Tom & <$&>'), '<title>Tom &amp; &lt;$&amp;&gt;</title><h1>Old</h1>');
+assert.equal(titleIn(retitle(real, 'decks/dot.html', 'A\r\n\tB'), 'decks/dot.html'), 'A   B');
+// New dune looks at every mirage: this took 27 seconds with 200 of them
+const many = Array.from({ length: 200 }, (_, k) => ({ path: `decks/d${k}.html`, title: `Title ${k}`, about: 'Some words about it. '.repeat(5), slides: 4, date: '2026-12-31' })).reduceRight(putFirst, 'window.DECKS = [\n];\n'), began = performance.now();
+for (let k = 0; k < 200; k++) assert.equal(titleIn(many, `decks/d${k}.html`), `Title ${k}`);
+assert.ok(performance.now() - began < 2000, 'a large library stays fast');
 console.log('list ok');
