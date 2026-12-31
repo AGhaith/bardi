@@ -20,6 +20,14 @@ assert.deepEqual(files.map(f => f.path), ['decks/img/my-deck-b.png', 'decks/img/
 assert.equal(new TextDecoder().decode(files.at(-1).bytes), '<img src="img/a.png"><img src="img/my-deck-b.png"><img src="img/c.png"><i style="background:url(img/my-deck-b.png)">');
 await assert.rejects(arrange({ html: 1 }, 'x', new Set()), /damaged/);
 
+// names that Windows does not take, and a letter of two halves at the cut
+assert.equal(freeName('Aux', new Set()), 'decks/aux-deck.html');
+assert.equal(freeName('Con air', new Set()), 'decks/con-air.html');
+assert.equal(freeName('x'.repeat(59) + '\u{10428}\u{10428}', new Set()), `decks/${'x'.repeat(59)}\u{10428}.html`);
+const odd = ['a:b.png', 'NUL.png', 'a*b|c.png', 'fine.v2.png', 'con-air.png'], given = await arrange({ html: odd.map(n => `<img src="img/${n}">`).join(''), images: Object.fromEntries(odd.map(n => ['decks/img/' + n, toText(new Uint8Array([1]))])) }, 'T', new Set(), async () => null);
+assert.deepEqual(given.files.map(f => f.path.split('/').pop()), ['t-a-b.png', 't-nul.png', 't-a-b-c.png', 'fine.v2.png', 'con-air.png', 't.html']);
+assert.equal(new TextDecoder().decode(given.files.at(-1).bytes), '<img src="img/t-a-b.png"><img src="img/t-nul.png"><img src="img/t-a-b-c.png"><img src="img/fine.v2.png"><img src="img/con-air.png">');
+
 // Photo.png and photo.png are one file on Mac and Windows: nothing of their own is written over
 assert.equal(freeName('Coffee', new Set(['decks/Coffee.html'])), 'decks/coffee-2.html');
 const other = await arrange({ html: '<img src="img/photo.png"><img src="img/PHOTO.png"><img src="img/e\u0301.png">', images: { 'decks/img/photo.png': toText(new Uint8Array([1])), 'decks/img/PHOTO.png': toText(new Uint8Array([2])), 'decks/img/e\u0301.png': toText(new Uint8Array([3])) } }, 'Coffee', new Set(['decks/img/Photo.png', 'decks/img/\u00e9.png']), async () => new Uint8Array([1]));
