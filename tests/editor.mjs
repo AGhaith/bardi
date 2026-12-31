@@ -657,6 +657,41 @@ try {
   });
   assert.ok(spread[0] > 120 && spread[1] < 60, `the picture is cropped: ${spread}. The file: ${(await (await fetch(`http://127.0.0.1:${port}/decks/blocks.html`)).text()).slice(0, 200)}`);
 
+  {
+    // that picture is small, and has the photo behind a slide in it
+    const [kind, weight, green] = await page.evaluate(async () => {
+      const f = Object.assign(document.createElement('iframe'), { src: '/decks/blocks.html?picture', width: 960, height: 540 }), c = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 }), g = c.getContext('2d');
+      document.body.append(f);
+      await new Promise(r => { f.onload = r; });
+      g.fillStyle = '#0a0'; g.fillRect(0, 0, 1600, 900);
+      f.contentDocument.querySelector('.stage > .is-active').style.background = `url(${c.toDataURL('image/jpeg')}) center / cover`;
+      const { picture } = await import('/engine/picture.js'), blob = await picture(f);
+      f.remove();
+      g.drawImage(await createImageBitmap(blob), 0, 0);
+      return [blob.type, blob.size, g.getImageData(700, 20, 1, 1).data[1]];
+    });
+    assert.ok(kind === 'image/jpeg' && weight < 60e3 && green > 120, `the picture: ${kind}, ${weight} bytes, green ${green}`);
+
+    // the cards of the menu keep their pictures when they are scrolled away, and an old picture stays until there is a new one
+    const lots = join(copy, 'decks/list.js'), few = readFileSync(lots, 'utf8');
+    writeFileSync(lots, `window.DECKS = ${JSON.stringify(Array.from({ length: 24 }, (_, k) => ({ file: `decks/${k ? `gone${k}` : 'dot'}.html`, title: `M${k}`, session: '', about: '', slides: 1, date: '2026-01-01' })))};`);
+    await page.goto(`http://127.0.0.1:${port}/`);
+    const first = page.locator('[data-deck="0"]').first();
+    await first.locator('img').nth(1).waitFor({ state: 'attached' });
+    await page.waitForFunction(() => !document.querySelector('[data-deck="0"] iframe'));
+    await first.evaluate(e => { window.kept = e.firstChild; scrollTo(0, 1e5); });
+    await page.waitForTimeout(500);
+    assert.ok(await first.evaluate(e => e.firstChild === window.kept), 'the picture stays');
+    writeFileSync(join(copy, 'decks/dot.html'), readFileSync(join(copy, 'decks/dot.html'), 'utf8') + '\n<!-- changed -->');
+    await page.reload();
+    await page.evaluate(() => scrollTo(0, 0));
+    await first.locator('img').first().waitFor({ state: 'attached' });
+    await first.locator('iframe').waitFor({ state: 'attached' });
+    assert.ok(await first.locator('img').count() >= 2, 'the old picture stays over the deck that runs for a new one');
+    await page.waitForFunction(() => !document.querySelector('[data-deck="0"] iframe'));
+    writeFileSync(lots, few);
+  }
+
   // an exported page is whole: a drawing in single quotes stays, a lost picture with a % in its name is named, the fonts are in it once
   const drawing = `url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/%3E')`;
   writeFileSync(join(copy, 'decks/out.html'), readFileSync(join(copy, 'decks/dot.html'), 'utf8').replace('</head>', `<style>.drawn { background: ${drawing}; }</style></head>`).replace('</section>', '<i class="drawn"></i><img src="100%.png" alt=""></section>'));

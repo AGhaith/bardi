@@ -513,59 +513,87 @@
   // the app loaded this page again behind itself (theme.js): stay at the same place
   try { const y = +sessionStorage.getItem('bardi-scroll'); sessionStorage.removeItem('bardi-scroll'); if (y) scrollTo(0, y); } catch {}
 
-  // A card shows two small pictures of the deck, dark and light. A deck without them (new, or changed since) runs live in
-  // its card, only near the screen, until its pictures are taken.
+  // A card shows a small picture of the deck, one for dark and one for light, and keeps it. If the deck or the engine has changed since,
+  // the old picture stays until a new one is taken. A deck without any runs live in its card until then, only near the screen.
   const pictures = import('./engine/picture.js').then(m => 'caches' in window ? m : null).catch(() => null);
   const image = (blob, theme) => {
     const img = Object.assign(new Image(), { alt: '', className: theme, src: URL.createObjectURL(blob) });
-    img.decode().catch(() => {}).then(() => URL.revokeObjectURL(img.src));
+    img.onload = img.onerror = () => URL.revokeObjectURL(img.src);
     return img;
   };
-  let queue = Promise.resolve();
-  const photograph = (box, file, f) => {
-    queue = queue.then(async () => {
-      const p = await pictures;
-      await new Promise(r => setTimeout(r, 1200)); // the slide has to arrive first
-      if (!p || !f.isConnected) return;
-      const both = await p.take(file, f, (blob, theme) => { if (f.isConnected) box.append(image(blob, theme)); });
-      if (f.isConnected) box.replaceChildren(...Object.entries(both).map(([theme, blob]) => image(blob, theme)));
-    }).catch(err => {
-      if (!f.isConnected) return; // scrolled away
-      console.info(`No picture of ${file}, so it stays live: ${err.message}`);
-      box.querySelectorAll('img').forEach(i => i.remove());
-      if (f.contentDocument) f.contentDocument.documentElement.dataset.theme = document.documentElement.dataset.theme;
-    });
+  const lay = async (box, both) => {
+    const imgs = Object.entries(both).map(([theme, blob]) => image(blob, theme));
+    await Promise.all(imgs.map(i => i.decode().catch(() => {}))); // no empty moment between two pictures
+    live.delete(box);
+    box.replaceChildren(...imgs);
   };
-  const show = async (box, i) => {
-    const both = await pictures.then(p => p?.saved(decks[i].file)).catch(() => null);
-    if (box.firstChild || !box.near) return;
-    if (both) box.replaceChildren(...Object.entries(both).map(([theme, blob]) => image(blob, theme)));
-    else preview(box, i);
-  };
-  const preview = (box, i) => {
+  const LIVE = 8, live = new Set(); // cards with a running deck, the last seen at the end
+  const trim = () => { for (const box of live) if (live.size > LIVE && !box.near) { live.delete(box); box.done = false; box.replaceChildren(); } };
+  let queue = Promise.resolve(), renewing = Promise.resolve(), moved = 0;
+  addEventListener('scroll', () => { moved = Date.now(); }, { passive: true });
+  const still = async () => { while (Date.now() - moved < 400) await new Promise(r => setTimeout(r, 200)); };
+  const photograph = (box, file, f) => queue = queue.then(async () => {
+    const p = await pictures;
+    await new Promise(r => setTimeout(r, 1200)); // the slide has to arrive first
+    await still();
+    if (!p || !f.isConnected) return;
+    const both = await p.take(file, f, (blob, theme) => { if (f.isConnected) box.append(image(blob, theme)); });
+    if (f.isConnected) await lay(box, both);
+  }).catch(err => {
+    if (!f.isConnected) return; // scrolled away
+    console.info(`No picture of ${file}, so it stays live: ${err.message}`);
+    live.add(box);
+    box.querySelectorAll('img').forEach(i => i.remove());
+    if (f.contentDocument) f.contentDocument.documentElement.dataset.theme = document.documentElement.dataset.theme;
+  });
+  /** Runs the deck in its card, under the old picture if there is one, until its new pictures are taken. */
+  const run = (box, i) => new Promise(done => {
     const d = decks[i], f = Object.assign(document.createElement('iframe'), { src: d.file, tabIndex: -1, title: `Preview of ${d.title || d.file}`, ariaHidden: 'true' });
     f.onload = () => {
       f.classList.add('loaded');
       if (f.contentDocument?.URL === 'about:blank') return;
-      if (f.contentDocument?.querySelector('.stage')) return photograph(box, d.file, f);
+      if (f.contentDocument?.querySelector('.stage')) return photograph(box, d.file, f).then(done);
       // a deck whose file was deleted or renamed still has its entry
+      done();
       near.unobserve(box);
-      f.replaceWith(Object.assign(document.createElement('b'), { textContent: 'This file is missing' }));
+      live.delete(box);
+      box.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'This file is missing' }));
       const card = box.closest('.deck:not(.dune)');
       if (!card) return;
       card.removeAttribute('href');
       card.querySelector('p').textContent = `${d.file} was moved or deleted. Put it back, or remove its entry from decks/list.js.`;
     };
-    box.replaceChildren(f);
+    box.prepend(f);
+  });
+  const old = async (box, p) => { // the picture there is, without asking whether it is still right
+    const both = !box.firstChild && await p?.saved(decks[+box.dataset.deck].file).catch(() => null);
+    if (both && !box.firstChild) await lay(box, both);
+  };
+  const show = async (box, i) => {
+    const p = await pictures, right = () => p?.fresh(decks[i].file).catch(() => false);
+    await old(box, p);
+    await still(); // starting a deck takes a moment, and would be felt in the scrolling
+    if (box.done || !box.near) return;
+    box.done = true;
+    if (!box.firstChild) { live.add(box); trim(); return void run(box, i); }
+    if (await right()) return;
+    renewing = renewing.then(async () => { // one after the other, and never while the page moves
+      await still();
+      if (!box.near) { box.done = false; return; }
+      if (await right()) return lay(box, await p.saved(decks[i].file)); // the same deck in another card was first
+      await run(box, i);
+    }).catch(() => {});
   };
   const boxes = [...grid.querySelectorAll('[data-deck]')], waiting = new Map();
   const near = new IntersectionObserver(list => list.forEach(({ target: box, isIntersecting }) => {
     clearTimeout(waiting.get(box));
     box.near = isIntersecting;
-    if (!isIntersecting) box.replaceChildren();
-    else if (!box.firstChild) waiting.set(box, setTimeout(show, scrollY ? 120 : 0, box, +box.dataset.deck)); // not the ones that only fly past
+    if (live.delete(box)) live.add(box);
+    if (!isIntersecting) trim();
+    else if (!box.done) waiting.set(box, setTimeout(show, scrollY ? 120 : 0, box, +box.dataset.deck)); // not the ones that only fly past
   }), { rootMargin: '400px' });
   boxes.forEach(box => near.observe(box));
+  pictures.then(async p => { for (const box of boxes) await old(box, p); }); // also the ones further down, before somebody scrolls to them
   pictures.then(p => p?.tidy(decks.map(d => d.file))).catch(() => {});
 
   document.getElementById('theme').onclick = toggleTheme;
