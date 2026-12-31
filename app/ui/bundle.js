@@ -10,7 +10,7 @@ export const pictures = html => [...new Set((html.match(FILE) || []).map(onDisk)
 export const readdress = (html, to) => html.replace(FILE, ref => to(onDisk(ref)) ?? ref);
 
 // Mac and Windows take Photo.png and photo.png for one file, and é can be written in two ways
-const same = path => path.normalize('NFC').toLowerCase();
+export const same = path => path.normalize('NFC').toLowerCase();
 
 /** A file name made from a title that no file has yet. */
 export function freeName(title, taken, folder = 'decks/', end = '.html') {

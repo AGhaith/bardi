@@ -3,6 +3,7 @@ import { join } from './join.js';
 import { startProfile } from './profile.js';
 import { mark, pack, unpack } from './pack.js';
 import { listAll } from './list.js';
+import { same as oneFile } from './bundle.js';
 import { copyName, plan } from './sync.js';
 import { syncChats } from './chatsync.js';
 
@@ -14,7 +15,7 @@ const load = name => { try { return JSON.parse(localStorage.getItem(name)); } ca
 const keep = (name, value) => value ? localStorage.setItem(name, JSON.stringify(value)) : localStorage.removeItem(name);
 
 export function startBackup({ show, play, updates, invoke, listen, port, make, privacy, root, dot, onPulled, chats }) {
-  let service = load('service') || SERVICE, user = load('user'), running = null, message = '', apart = [], left = 0, pass = null, told = ''; // `message` is about the backup, `told` about the chats
+  let service = load('service') || SERVICE, user = load('user'), running = null, message = '', apart = [], twins = [], left = 0, pass = null, told = ''; // `message` is about the backup, `told` about the chats
   const face = make('div', { className: 'me' }), rest = make('div', { className: 'rest' }); // apart, so a backup that ends does not disturb somebody typing
   root.append(face, rest);
 
@@ -78,7 +79,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     } catch (why) { throw why instanceof TypeError ? new Error('The server cannot be reached. You can continue as a guest.') : why; }
   };
   google.stop = () => {};
-  const forget = () => { user = pass = null; message = told = ''; apart = []; keep('user'); light(''); draw(); profile.draw(); };
+  const forget = () => { user = pass = null; message = told = ''; apart = []; twins = []; keep('user'); light(''); draw(); profile.draw(); };
 
   // ---------- one backup run ----------
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
@@ -91,6 +92,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     let pulled = false;
     left = here.length - local.length;
     apart = [];
+    twins = [];
     const fetchBody = async path => unpack(path, new Uint8Array(await (await api(at(path))).arrayBuffer()));
     const pull = async (path, bytes, rev) => { await write(path, bytes); pulled = true; known[path] = { rev }; };
     const push = async (path, rev = 0) => {
@@ -99,12 +101,13 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
       const done = await api(at(path), { method: 'PUT', body: await pack(path, bytes), headers: { 'If-Match': String(rev), 'X-Mark': mark(bytes) } }).catch(why => { if (why.status !== 412) throw why; });
       if (done) known[path] = { stamp: stamps.get(path), rev: (await done.json()).rev };
     };
-    for (const step of plan(local, remote, known)) {
+    for (const step of plan(local, remote, known, oneFile)) {
       const { path, rev } = step;
       if (step.do === 'add') await push(path);
       if (step.do === 'send') await push(path, rev);
       if (step.do === 'fetch') await pull(path, await fetchBody(path), rev);
       if (step.do === 'only-in-backup') apart.push({ path, rev });
+      if (step.do === 'twin') twins.push(path);
       if (step.do === 'both') {
         const mine = await read(path), theirs = marks.get(path) === mark(mine) ? mine : await fetchBody(path);
         const same = theirs.length === mine.length && theirs.every((b, k) => b === mine[k]);
@@ -218,6 +221,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
       ...(on && left ? [p(`${left === 1 ? 'One video, sound or AVIF picture is' : `${left} videos, sounds or AVIF pictures are`} not in the backup. Keep a copy yourself.`)] : []),
       make('div', { className: 'row' }, on ? make('button', { className: 'main', textContent: 'Back up now', onclick: e => { e.target.disabled = true; backUp(); } }) : make('button', { className: 'main', textContent: 'Turn backup on', onclick: turnOn }),
         ...(on ? [make('button', { textContent: 'Turn off', onclick: () => { keep('user', user = { ...user, backup: false }); light(''); draw(); } })] : []), leave),
+      ...(twins.length ? [p('Only in your backup, because this computer has another file of that name. To get it here, rename yours and back up again:'), make('ul', {}, ...twins.map(path => make('li', {}, make('span', { textContent: path.split('/').pop() }))))] : []),
       ...(apart.length ? [p('Deleted here, still in your backup:'), make('ul', {}, ...apart.map(f => make('li', {}, make('span', { textContent: f.path.split('/').pop() }), make('button', { textContent: 'Restore', onclick: () => {
         const memory = `known:${user.id}`, known = load(memory) || {};
         delete known[f.path];
