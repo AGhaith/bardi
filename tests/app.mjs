@@ -509,6 +509,65 @@ try {
     writeFileSync(join(copy, 'decks/looks.json'), '[]\n');
     await page.context().close();
   }
+  { // looks in the store: found with the filter, seen on real slides, added under a new id, and one's own sent from the page with the looks
+    const word = (id, tone) => `mine-${id}-0d1326eaf1ff${tone}${tone}1a0610a9c4e6ffb35c-f8f7f3161412a81d5affc2d81a0d0b24507e8a4b00-archivo-800-72-45`, rain = word('rain01', 'ff4f8b'), own = word('owned1', '7fe3e8');
+    writeFileSync(join(copy, 'decks/looks.json'), JSON.stringify([{ name: 'Rain', look: own }]));
+    const { page } = await open(), shop = page.locator('#store'), shown = () => shop.locator('.grid > li:visible').count(), saved = () => JSON.parse(readFileSync(join(copy, 'decks/looks.json'), 'utf8')), sent = [], button = name => shop.getByRole('button', { name, exact: true });
+    const item = (id, title, more) => ({ id, title, about: '', author: '@ann', object: 'o' + id, downloads: 0, at: `2026-01-0${id}`, ...more });
+    let given = null, old = false;
+    await page.route('https://bardi-*.workers.dev/**', route => {
+      const url = new URL(route.request().url()), body = route.request().postData();
+      const answer = { '/store': [item(1, 'Tides', { slides: 3, view: HOME + 'none' })], '/store/looks': [item(2, 'Rain', { look: rain })], '/store/source': { name: 'Rain', look: rain }, '/report': {},
+        '/token': { session: 's', token: `a.${Buffer.from(JSON.stringify({ exp: 4e9 })).toString('base64')}.c` }, '/store/look': {}, '/store/mine': { keeper: false, own: [], waiting: [], reports: [], looks: { own: given ? [item(3, given.title, { path: 'looks/owned1', waiting: true, live: false, look: given.look })] : [], waiting: [] } } }[url.pathname];
+      if (body && url.pathname !== '/token') sent.push([url.pathname, JSON.parse(body)]);
+      if (url.pathname === '/store/look' && body) given = JSON.parse(body);
+      return route.fulfill({ status: !answer || old && url.pathname === '/store/looks' ? 404 : 200, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*, Authorization', 'Access-Control-Allow-Methods': '*' }, json: answer || {} });
+    });
+    await page.locator('#store-tab').click();
+    await shop.locator('.card').nth(1).waitFor();
+    assert.equal(await shown(), 2);
+    await button('Looks').click();
+    assert.equal(await shown(), 1);
+    await button('Dunes').click();
+    await shop.getByText('No dunes here yet.').waitFor();
+    await button('Looks').click();
+    await shop.locator('.card:visible').click();
+    const slide = shop.frameLocator('.try-on iframe');
+    await slide.locator(`html[data-look="${rain}"]`).waitFor({ state: 'attached' });
+    await button('Report this look').click();
+    await shop.getByLabel('What is wrong with it?').fill('Too bright');
+    await button('Send').click();
+    await shop.getByText('Your report was sent').waitFor();
+    assert.deepEqual(sent.pop(), ['/report', { object: 'o2', why: 'Too bright' }]);
+    await button('Add to my looks').click();
+    await button('See your looks').waitFor();
+    assert.deepEqual(saved().map(l => l.name), ['Rain', 'Rain 2'], 'a name that is taken gets a number');
+    assert.equal(saved()[0].look, own);
+    assert.ok(saved()[1].look !== rain && saved()[1].look.slice(11) === rain.slice(11), 'the same look with an id of its own');
+    await button('See your looks').click();
+    // sending one's own needs an account
+    const offer = async () => { await page.locator('#looks').getByRole('button', { name: 'More for “Rain”' }).click(); await page.getByRole('menuitem', { name: 'Put it in the store' }).click(); };
+    await offer();
+    await button('Sign in first').waitFor();
+    await page.evaluate(() => localStorage.setItem('user', JSON.stringify({ id: 'u', email: 'a@example.com', session: 's', backup: false, me: { username: 'ann', name: 'Ann' } })));
+    old = true; // a service from before looks
+    await page.reload();
+    await page.locator('#store-tab').click();
+    await shop.locator('.card').first().waitFor();
+    assert.equal(await shown(), 1, 'the mirages are still there');
+    await page.locator('#looks-tab').click();
+    await offer();
+    await shop.getByText('Everyone sees “Made by @ann”.').waitFor();
+    await shop.getByLabel('About the look').fill('For the night');
+    await shop.getByRole('checkbox').check();
+    await button('Send for approval').click();
+    await shop.getByText('“Rain” is waiting for approval.').waitFor();
+    assert.deepEqual(sent.pop(), ['/store/look', { look: own, title: 'Rain', about: 'For the night' }]);
+    await button('← Your looks').click();
+    await page.locator('#looks').waitFor();
+    writeFileSync(join(copy, 'decks/looks.json'), '[]\n');
+    await page.context().close();
+  }
   assert.deepEqual(errors, []);
   console.log('app ok');
 } finally {

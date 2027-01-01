@@ -119,6 +119,8 @@ To release:
 
 A dune is not a thing of its own on the server: each of its decks carries `dune: { id, name, about, at }`, and `heaps()` in `bundle.js` puts those with the same id on one card. So an app that knows no dunes still shows every deck, and one deck can be taken, updated or withdrawn alone. The author's app copies each deck from a page opened out of sight (`copyUnseen` in `app.js`).
 
+A look in the store is a row like the others, but it has no files: only its word, which the service checks with the same rule as the app (`WORD` in `looks.js`). Looks have a list of their own (`GET /store/looks`, and `looks` in `/store/mine`), because Bardi 1.1.11 and older would take them for mirages. Somebody who adds one gets it with a new id, so it never replaces a look they made.
+
 `app/ui/sand.js` draws the desert behind it with one small WebGL shader. It stops when the store closes, and stands still for people who ask for less motion. Words sit straight on it, so keep its colours within the contrast rule in both themes.
 
 ## Deck files

@@ -1,6 +1,10 @@
 // The deck store. A deck has two files in the bardi-shared bucket: `object` is the page people watch, `object.source`
 // the deck they download. Nothing is listed before the store's keeper (STORE_KEEPER, a Neon Auth user id) approves it.
-const DECKS = 40, REPORTS = 20, MARKS = 8; // per person; kept for one mirage; in one report
+// A look has no files: it is one checked word (app/ui/looks.js), and its path is `looks/` with the id in that word.
+import { WORD } from '../app/ui/looks.js';
+
+export const LOOK = /^looks\/[a-z0-9]{6}$/;
+const DECKS = 40, LOOKS = 40, REPORTS = 20, MARKS = 8; // per person; kept for one mirage; in one report
 export const cut = (text, most) => text.slice(0, most).replace(/[\ud800-\udbff]$/, ''); // half an emoji cannot be stored
 const line = (value, most) => typeof value === 'string' ? cut(value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim(), most) : '';
 const part = n => typeof n === 'number' && n >= 0 && n <= 1, places = marks => (Array.isArray(marks) ? marks : []).filter(m => m && Number.isInteger(m.slide) && m.slide > 0 && m.slide < 1000 && [m.x, m.y, m.w, m.h].every(part)).slice(0, MARKS).map(({ slide, x, y, w, h }) => ({ slide, x, y, w, h }));
@@ -10,17 +14,19 @@ export function store({ sql, shared, shareUrl, keeper, attempts, bulk, later, ne
   const files = object => [object, `${object}.source`];
   const drop = object => { if (object) later(shared.delete(files(object))); };
   // `author` is a name people typed before usernames were shown
-  const show = (id, deck, more, username) => ({ id, title: deck.title, about: deck.about, author: username ? `@${username}` : deck.author, slides: deck.slides, object: deck.object, view: `${shareUrl}/${deck.object}`, ...(deck.dune && { dune: deck.dune }), ...more });
+  const show = (id, deck, more, username) => ({ id, title: deck.title, about: deck.about, author: username ? `@${username}` : deck.author, slides: deck.slides, object: deck.object, ...(deck.look ? { look: deck.look } : { view: `${shareUrl}/${deck.object}` }), ...(deck.dune && { dune: deck.dune }), ...more });
 
   // shortcut: the newest 200, searched in the app; page through them here when there are more
-  const list = async () => json((await sql`select id, live, downloads, live_at, username from public.store left join public.people using (owner) where live is not null order by live_at desc limit 200`)
+  // looks have a list of their own, because Bardi 1.1.11 and older would take them for mirages
+  const list = async looks => json((await sql`select id, live, downloads, live_at, username from public.store left join public.people using (owner) where live is not null and (live->>'look' is not null) = ${looks}::boolean order by live_at desc limit 200`)
     .map(d => show(d.id, d.live, { downloads: d.downloads, at: new Date(d.live_at).toISOString() }, d.username)));
   const source = async (request, id) => {
     if (!(await bulk.limit({ key: `store:${request.headers.get('CF-Connecting-IP') || 'local'}` })).success) return no(429, 'Too many downloads. Wait a minute, then try again.');
-    const [row] = await sql`select live->>'object' as object from public.store where id = ${id} and live is not null`;
-    const file = row && await shared.get(`${row.object}.source`);
-    if (!file) return no(404, 'This mirage is no longer in the store.');
+    const [row] = await sql`select live->>'object' as object, live->>'look' as look, live->>'title' as title from public.store where id = ${id} and live is not null`;
+    const file = row && !row.look && await shared.get(`${row.object}.source`);
+    if (!file && !row?.look) return no(404, 'This is no longer in the store.');
     later(sql`update public.store set downloads = downloads + 1 where id = ${id}`);
+    if (row.look) return json({ name: row.title, look: row.look });
     return new Response(file.body, { headers: { 'Content-Type': 'application/octet-stream' } });
   };
 
@@ -65,12 +71,42 @@ export function store({ sql, shared, shareUrl, keeper, attempts, bulk, later, ne
   const mine = async owner => {
     const own = await sql`select id, path, live, waiting, declined from public.store where owner = ${owner} order by path`;
     const queue = owner === keeper ? await sql`select id, live, waiting, username from public.store left join public.people using (owner) where waiting is not null order by updated_at` : [];
+    const about = own.map(d => ({ path: d.path, live: !!d.live, waiting: !!d.waiting, declined: d.declined, ...show(d.id, d.waiting || d.live || {}) })), isLook = d => LOOK.test(d.path);
+    const queued = queue.map(d => show(d.id, d.waiting, { update: !!d.live }, d.username));
     return json({
       keeper: owner === keeper,
-      own: own.map(d => ({ path: d.path, live: !!d.live, waiting: !!d.waiting, declined: d.declined, ...show(d.id, d.waiting || d.live || {}) })),
-      waiting: queue.map(d => show(d.id, d.waiting, { update: !!d.live }, d.username)),
+      own: about.filter(d => !isLook(d)),
+      waiting: queued.filter(d => !d.look),
+      looks: { own: about.filter(isLook), waiting: queued.filter(d => d.look) }, // apart, for the same older apps
       reports: owner === keeper ? await reported() : [],
     });
+  };
+  // gives who may send something, or the answer that says why not
+  const sender = async (owner, path) => {
+    const look = LOOK.test(path), most = look ? LOOKS : DECKS;
+    const [{ known, username, others }] = await sql`select exists(select from neon_auth."user" where id = ${owner}) as known, (select username from public.people where owner = ${owner}) as username, (select count(*) from public.store where owner = ${owner} and path <> ${path} and (path like 'looks/%') = ${look}::boolean) as others`;
+    if (!known) return no(401, 'This account was deleted.');
+    if (!username) return no(400, 'Choose a username first. Open Account to do that.');
+    if (Number(others) >= most) return no(413, `You can have ${most} ${look ? 'looks' : 'mirages'} in the store.`);
+    return username;
+  };
+  const queueUp = async (owner, path, deck) => {
+    const [row] = await sql`with was as (select waiting->>'object' as object from public.store where owner = ${owner} and path = ${path})
+      insert into public.store (id, owner, path, waiting) values (${newId()}, ${owner}, ${path}, ${JSON.stringify(deck)}::jsonb)
+      on conflict (owner, path) do update set waiting = excluded.waiting, declined = null, updated_at = now() returning (select object from was) as old`;
+    return row.old;
+  };
+  const submitLook = async (request, owner) => {
+    if (!(await bulk.limit({ key: `offer:${owner}` })).success) return no(429, 'Too many changes. Wait a minute, then try again.');
+    if (!(Number(request.headers.get('Content-Length')) <= 8000)) return no(413, 'That is too long.');
+    const { look, title, about } = await request.json().catch(() => null) || {}, id = typeof look === 'string' && WORD.exec(look)?.[1];
+    if (!id) return no(400, 'That is not a look.');
+    const made = { title: line(title, 40), about: line(about, 240), look, object: newId() }, path = `looks/${id}`;
+    if (!made.title) return no(400, 'Give the look a name.');
+    const who = await sender(owner, path);
+    if (typeof who !== 'string') return who;
+    await queueUp(owner, path, made);
+    return json({});
   };
   // the body is the page and the source, one after the other; X-Split says where the first ends
   const submit = async (request, owner, path) => {
@@ -93,18 +129,13 @@ export function store({ sql, shared, shareUrl, keeper, attempts, bulk, later, ne
       const [was] = await sql`select coalesce(waiting->'dune', live->'dune') as dune from public.store where owner = ${owner} and path = ${path}`;
       if (was?.dune) deck.dune = was.dune;
     }
-    const [{ known, username, others }] = await sql`select exists(select from neon_auth."user" where id = ${owner}) as known, (select username from public.people where owner = ${owner}) as username, (select count(*) from public.store where owner = ${owner} and path <> ${path}) as others`;
-    if (!known) return no(401, 'This account was deleted.');
-    if (!username) return no(400, 'Choose a username first. Open Account to do that.');
-    if (Number(others) >= DECKS) return no(413, `You can have ${DECKS} mirages in the store.`);
+    const username = await sender(owner, path);
+    if (typeof username !== 'string') return username;
     const [view, whole] = files(deck.object);
     try {
       await shared.put(view, body.slice(0, split), { customMetadata: { title: encodeURIComponent(deck.title), by: username } });
       await shared.put(whole, body.slice(split), {});
-      const [row] = await sql`with was as (select waiting->>'object' as object from public.store where owner = ${owner} and path = ${path})
-        insert into public.store (id, owner, path, waiting) values (${newId()}, ${owner}, ${path}, ${JSON.stringify(deck)}::jsonb)
-        on conflict (owner, path) do update set waiting = excluded.waiting, declined = null, updated_at = now() returning (select object from was) as old`;
-      drop(row.old);
+      drop(await queueUp(owner, path, deck));
     } catch (why) { drop(deck.object); throw why; }
     return json({});
   };
@@ -145,5 +176,5 @@ export function store({ sql, shared, shareUrl, keeper, attempts, bulk, later, ne
     const gone = rows.flatMap(r => [r.live, r.waiting]).filter(Boolean).flatMap(files);
     if (gone.length) await shared.delete(gone);
   };
-  return { list, source, report, settle, mine, submit, withdraw, decide, open, forget };
+  return { list, source, report, settle, mine, submit, submitLook, withdraw, decide, open, forget };
 }
