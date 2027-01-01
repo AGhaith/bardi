@@ -8,7 +8,7 @@ const APP = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.local
 const BIGGEST = 20 * 1024 * 1024, ROOM = 100 * 1024 * 1024; // one file, one account
 const TALK = 1000000, TALKS = 20000000, MANY = 5000; // one chat, all chats of one account, and how many
 const COOKIE = '__Secure-neon-auth.session_token', CHALLENGE = '__Secure-neon-auth.session_challenge';
-const PATH = /^decks\/(list\.js|(?!\.)[^/\\:\0]+\.html|img\/(?!\.)[^/\\:\0]+\.(png|jpe?g|gif|webp|svg))$/i;
+const PATH = /^decks\/(list\.js|looks\.json|(?!\.)[^/\\:\0]+\.html|img\/(?!\.)[^/\\:\0]+\.(png|jpe?g|gif|webp|svg))$/i;
 
 const ID = 'abcdefghijkmnpqrstuvwxyz23456789'; // 32 letters and digits nobody mixes up; ten of them cannot be guessed
 const newId = () => [...crypto.getRandomValues(new Uint8Array(10))].map(n => ID[n % 32]).join('');
@@ -226,7 +226,8 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     const owner = await jwtVerify(bearer, keys, { algorithms: ['EdDSA'], issuer, audience: issuer, requiredClaims: ['sub', 'exp'] })
       .then(t => t.payload.role === 'authenticated' && t.payload.sub, why => { if (why.code === 'ERR_JWKS_TIMEOUT') throw why; });
     if (!owner) return no(401, 'Please sign in again.');
-    if (route === 'GET /files') return json((await sql`select path, rev, mark from public.files where owner = ${owner} order by path`).map(f => ({ path: f.path, rev: Number(f.rev), mark: f.mark })));
+    // Bardi 1.1.11 and older cannot write the list of looks, and would stop at it. A newer one asks for it
+    if (route === 'GET /files') return json((await sql`select path, rev, mark from public.files where owner = ${owner} and (path <> 'decks/looks.json' or ${searchParams.has('looks')}::boolean) order by path`).map(f => ({ path: f.path, rev: Number(f.rev), mark: f.mark })));
     if (route === 'GET /chats') return json((await sql`select id, rev, body = '' as gone from public.chats where owner = ${owner} order by id`).map(c => ({ id: c.id, rev: Number(c.rev), gone: c.gone })));
     if (pathname === '/chat') {
       const id = searchParams.get('id') || '';

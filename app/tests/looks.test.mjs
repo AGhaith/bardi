@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BUILT_IN, NAMES, WORD, contrast, decode, derive, encode, fromChat, hard, mended, parse, redress, same, toChat } from '../ui/looks.js';
+import { BUILT_IN, NAMES, WORD, contrast, decode, derive, encode, fromChat, hard, mended, parse, redress, same, toChat, together } from '../ui/looks.js';
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
 // whatever three colours somebody picks, the theme Bardi works out for them can be read
@@ -41,6 +41,13 @@ const next = encode({ ...look, weight: 400 }), page = l => `<!doctype html>\n<ht
 assert.equal(redress(page(word), next), page(next));
 assert.equal(redress(page(word + '-colours'), next), page(next + '-colours'));
 for (const other of ['fig', encode({ ...look, id: 'zzz999' })]) assert.equal(redress(page(other), next), page(other));
+
+// two computers: nothing is lost, one's own version wins, and no two looks share a name
+{
+  const at = (id, look = BUILT_IN[1].look) => look.replace('bardi0', id), a = { name: 'Rain', look: at('aaaaaa') }, b = { name: 'rain', look: at('bbbbbb', BUILT_IN[2].look) };
+  assert.deepEqual(together([a], [{ name: 'Rain', look: at('aaaaaa', BUILT_IN[3].look) }, { name: 'Copy', look: at('cccccc') }, b]), [a, { ...b, name: 'rain 2' }]);
+  assert.deepEqual(together([], [a]), [a]);
+}
 
 // the looks that come with Bardi are those of the theme, and theme.js knows the same names in the same order
 const [theme, script] = await Promise.all([read('../../engine/theme.css'), read('../../engine/theme.js')]);
