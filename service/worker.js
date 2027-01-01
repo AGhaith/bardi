@@ -2,7 +2,7 @@
 // The app only ever holds a person's own session, never a database or storage key.
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { cut, store } from './store.js';
+import { LOOK, cut, store } from './store.js';
 
 const APP = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'];
 const BIGGEST = 20 * 1024 * 1024, ROOM = 100 * 1024 * 1024; // one file, one account
@@ -217,10 +217,11 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     if (route === 'POST /google/finish') return googleFinish(request);
     if (route === 'POST /token') return token(request);
     if (route === 'POST /sign-out') return leave(request);
-    if (route === 'GET /store') return shop.list();
+    if (route === 'GET /store') return shop.list(false);
+    if (route === 'GET /store/looks') return shop.list(true);
     if (route === 'POST /report') return shop.report(request);
     if (route === 'GET /store/source') return shop.source(request, searchParams.get('id') || '');
-    if (!['/me', '/me/username', '/me/picture', '/files', '/file', '/chats', '/chat', '/delete', '/shares', '/share', '/unshare', '/store', '/store/mine', '/store/decide', '/store/settle', '/store/read', '/store/withdraw'].includes(pathname)) return no(404, 'Nothing here.');
+    if (!['/me', '/me/username', '/me/picture', '/files', '/file', '/chats', '/chat', '/delete', '/shares', '/share', '/unshare', '/store', '/store/look', '/store/mine', '/store/decide', '/store/settle', '/store/read', '/store/withdraw'].includes(pathname)) return no(404, 'Nothing here.');
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') || '')?.[1] || '';
     const owner = await jwtVerify(bearer, keys, { algorithms: ['EdDSA'], issuer, audience: issuer, requiredClaims: ['sub', 'exp'] })
       .then(t => t.payload.role === 'authenticated' && t.payload.sub, why => { if (why.code === 'ERR_JWKS_TIMEOUT') throw why; });
@@ -242,7 +243,9 @@ export function backup({ sql, keys, auth, bucket, shared, shareUrl, keeper, atte
     if (route === 'POST /store/read') return shop.open(request, owner);
     if (route === 'POST /store/decide') return shop.decide(request, owner);
     if (route === 'POST /store/settle') return shop.settle(request, owner);
+    if (route === 'PUT /store/look') return shop.submitLook(request, owner);
     const path = searchParams.get('path') || '';
+    if (route === 'POST /store/withdraw' && LOOK.test(path)) return shop.withdraw(owner, path);
     if (!PATH.test(path)) return no(400, 'That is not a mirage file.');
     if (route === 'POST /store/withdraw') return shop.withdraw(owner, path);
     if (route === 'PUT /store') return path.endsWith('.html') ? shop.submit(request, owner, path) : no(400, 'That is not a mirage.');

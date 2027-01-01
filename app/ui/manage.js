@@ -3,11 +3,11 @@
 import { freeName } from './bundle.js';
 import { duneIn, find, listAll, putBack, putFirst, putIn, retitle, takeOut, titleIn, titled } from './list.js';
 import { starter, STARTER_SLIDES } from './starter.js';
-import { BUILT_IN, FILE as LOOKS, WORD, decode, fromChat, parse, redress, same } from './looks.js';
+import { BUILT_IN, FILE as LOOKS, WORD, decode, encode, freshId, fromChat, parse, redress, same } from './looks.js';
 
 const LIST = 'decks/list.js', EMPTY = '// Every deck in this folder. The menu (../index.html) reads this list; add an entry per new deck.\nwindow.DECKS = [\n];\n', DECK = /^decks\/[^/\\]+\.html$/;
 
-export function startManage({ edited, renamed, make, invoke, play, openDeck, refresh, askChat, newPage, lookPage, tell, looksChanged, offerDune, pickFile, openFile, frame, online, working, halt }) {
+export function startManage({ edited, renamed, make, invoke, play, openDeck, refresh, askChat, newPage, lookPage, tell, looksChanged, offerDune, offerLook, pickFile, openFile, frame, online, working, halt }) {
   const text = new TextDecoder(), bytes = s => new TextEncoder().encode(s);
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, body) => invoke('write_file', body, { headers: { path: encodeURIComponent(path) } });
@@ -65,7 +65,16 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
       const now = await looks.all(), old = now.find(l => l.name.toLowerCase() === `${said?.name}`.trim().toLowerCase()), made = fromChat(said, old && decode(old.look));
       if (made && (!old || !same(made.look, old.look) && earlier.some(e => { const was = fromChat(e); return was && same(was.look, old.look); }))) await looks.save(made);
     },
-    remove: async (one, gone) => ask({ title: `Delete the look “${one.name}”?`, words: 'Mirages that wear it keep it.', yes: 'Delete look', danger: true, act: async () => {
+    /** Adds a look from the store as one's own: with a new id, so that it never takes the place of another look. */
+    add: async ({ name, look }) => {
+      const now = await looks.all(), from = decode(look), used = new Set(now.map(l => l.name.toLowerCase()));
+      if (!from) throw new Error('This look needs a newer Bardi.');
+      if (now.some(l => same(l.look, look))) return;
+      let called = name.slice(0, 40);
+      for (let n = 2; used.has(called.toLowerCase()); n++) called = `${name.slice(0, 36)} ${n}`;
+      await looks.save({ name: called, look: encode({ ...from, id: freshId() }) });
+    },
+    remove: async (one, gone) => ask({ title: `Delete the look “${one.name}”?`, words: 'Mirages that wear it keep it. If it is in the store, it stays there until you take it out.', yes: 'Delete look', danger: true, act: async () => {
       await write(LOOKS, bytes(JSON.stringify((await looks.all()).filter(l => l.look !== one.look), null, 2) + '\n'));
       looksChanged(await looks.all());
       await gone?.();
@@ -91,7 +100,7 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
     change: l => design({ start: l.look, was: l.look, name: l.name }),
     copy: l => design({ start: l.look, name: l.value === undefined ? `${l.name} copy`.slice(0, 40) : '' }),
     wear: l => create(undefined, l.value ?? l.look),
-    menu: (l, x, y) => open(l.name, [['New mirage with it', () => lookDoes.wear(l)], ...(l.value === undefined ? [['Change', () => lookDoes.change(l)]] : []), [l.value === undefined ? 'Copy' : 'Make your own from it', () => lookDoes.copy(l)], ...(l.value === undefined ? [['Delete', () => looks.remove(l), 'warn']] : [])], x, y),
+    menu: (l, x, y) => open(l.name, [['New mirage with it', () => lookDoes.wear(l)], ...(l.value === undefined ? [['Change', () => lookDoes.change(l)]] : []), [l.value === undefined ? 'Copy' : 'Make your own from it', () => lookDoes.copy(l)], ...(l.value === undefined ? [['Put it in the store', () => offerLook(l)], ['Delete', () => looks.remove(l), 'warn']] : [])], x, y),
   };
   // the Look row of the editor. A mirage's own code could send this too: it can only open the page or a question
   const look = async ({ looks: what, look: word }) => {

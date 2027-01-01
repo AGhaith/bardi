@@ -24,6 +24,29 @@ export const swatch = ({ make, look, title = 'A day in the desert' }) => {
   return leaf;
 };
 
+/** Real slides that wear a look, with a choice of slide and of dark or light. `word` gives the look; `turned` hears that somebody chose the other side. */
+export function tryOn({ make, play, home, title, word, turned = () => {} }) {
+  let at = 0, side = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', due = 0;
+  const frame = make('iframe', { src: `${home}engine/sample.html`, title, tabIndex: -1 }), sides = make('div', { className: 'seg' }), dots = make('div', { className: 'seg' });
+  const root = make('div', { className: 'try-on' }, make('div', { className: 'screen' }, frame), make('div', { className: 'under' }, dots, sides));
+  const dress = () => { due ||= requestAnimationFrame(() => { due = 0; frame.contentWindow?.postMessage({ dress: word(), theme: side, at }, new URL(home).origin); }); };
+  frame.onload = () => { dress(); root.classList.add('ready'); };
+  const drawSides = () => segment({ make, play }, sides, 'Light or dark', [['dark', 'Dark'], ['light', 'Light']], side, v => { turn(v); turned(); });
+  const drawDots = () => segment({ make, play }, dots, 'Slide', SLIDES.map((s, k) => [k, s]), at, v => { at = v; drawDots(); dress(); });
+  const turn = v => { side = v; drawSides(); dress(); };
+  drawSides();
+  drawDots();
+  return { root, dress, turn, get side() { return side; } };
+}
+/** A row of buttons of which one is on. */
+export const segment = ({ make, play }, box, label, all, now, choose) => {
+  const on = [...box.children].indexOf(document.activeElement);
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', label);
+  box.replaceChildren(...all.map(([value, words]) => { const b = make('button', { type: 'button', textContent: words, onclick: () => { play('tap'); choose(value); } }); b.setAttribute('aria-pressed', value === now); return b; }));
+  box.children[on]?.focus({ preventScroll: true });
+};
+
 // hue, strength and light, as people think of a colour
 const parts = hex => {
   const [r, g, b] = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16) / 255), top = Math.max(r, g, b), span = top - Math.min(r, g, b);
@@ -61,7 +84,7 @@ function picker({ make, changed }) {
 /** `start` is a look as a word, `was` the look that is being changed. `keep` saves { name, look }; `back` leaves without saving.
     `talk` lends this page the chat: it puts it in a box and gives what takes it back. */
 export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].look, was, name = '', others = [], keep, back, talk, stays = false }) {
-  let pick, seed, own, fixed, type, side, tab = was ? 'colours' : 'chat', called = false, chosen = 0, at = 0, busy = false, title = name, from = start;
+  let pick, seed, own, fixed, type, tab = was ? 'colours' : 'chat', called = false, chosen = 0, busy = false, title = name, from = start;
   const begin = word => {
     const look = decode(word);
     from = word;
@@ -75,22 +98,12 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
   };
   begin(start);
   const away = () => { lend(); if (!stays) view.replaceWith(art); }; // on its own page the slides leave with the page
-  side = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
   const id = was ? decode(was).id : freshId();
   const all = theme => (seed || derive(pick))[theme].map((c, k) => own[theme][k] || fixed[theme][k] || c);
   const word = () => encode({ id, dark: all('dark'), light: all('light'), ...type });
 
   // ---------- the slides ----------
-  const frame = make('iframe', { src: `${home}engine/sample.html`, title: 'Your look on real slides', tabIndex: -1 }), sides = make('div', { className: 'seg' }), dots = make('div', { className: 'seg' });
-  const view = make('div', { className: 'try-on' }, make('div', { className: 'screen' }, frame), make('div', { className: 'under' }, dots, sides));
-  let due = 0;
-  const dress = () => { due ||= requestAnimationFrame(() => { due = 0; frame.contentWindow?.postMessage({ dress: word(), theme: side, at }, new URL(home).origin); }); };
-  frame.onload = () => { dress(); view.classList.add('ready'); };
-  const segment = (box, label, all, now, choose) => {
-    box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', label);
-    box.replaceChildren(...all.map(([value, words]) => { const b = make('button', { type: 'button', textContent: words, onclick: () => { play('tap'); choose(value); } }); b.setAttribute('aria-pressed', value === now); return b; }));
-  };
+  const slides = tryOn({ make, play, home, title: 'Your look on real slides', word, turned: () => paint() }), view = slides.root;
 
   // ---------- the choices ----------
   const field = make('input', { value: title, maxLength: 40, autocomplete: 'off', placeholder: 'My look', dir: 'auto', oninput: () => { title = field.value.trim(); called = false; wrong.textContent = ''; } });
@@ -104,11 +117,11 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
       seed = null;
       fixed = { dark: {}, light: {} };
       const home = isDark(pick.bg) ? 'dark' : 'light'; // where the picked colours are seen as they are
-      if (side !== home) { side = home; drawSides(); }
-    } else { own[side][chosen] = hex; delete fixed[side][chosen]; }
+      if (slides.side !== home) slides.turn(home);
+    } else { own[slides.side][chosen] = hex; delete fixed[slides.side][chosen]; }
     paint(false);
   } });
-  const shown = () => tab === 'colours' ? MAIN.map(([key, label]) => [pick[key], label]) : all(side).map((c, k) => [c, WORDS[k]]);
+  const shown = () => tab === 'colours' ? MAIN.map(([key, label]) => [pick[key], label]) : all(slides.side).map((c, k) => [c, WORDS[k]]);
   const paint = (move = true) => {
     const list = shown();
     if (swatches.childElementCount !== list.length || move) swatches.replaceChildren(...list.map(([, label], k) => {
@@ -118,12 +131,12 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
       return b;
     }));
     swatches.classList.toggle('all', tab === 'every');
-    if (tab === 'every') which.textContent = `${WORDS[chosen]}, on ${side} slides`;
+    if (tab === 'every') which.textContent = `${WORDS[chosen]}, on ${slides.side} slides`;
     list.forEach(([c], k) => swatches.children[k].style.setProperty('--c', c));
     if (move && tab !== 'letters') wheel.set(list[chosen][0]);
     const bad = ['dark', 'light'].map(theme => [theme, hard(all(theme))]).filter(([, what]) => what.length);
     warn.replaceChildren(...(bad.length ? [make('span', { textContent: `Hard to read${bad.length === 1 ? ` in ${bad[0][0]}` : ''}: ${[...new Set(bad.flatMap(([, what]) => what))].map((w, k) => k ? w.toLowerCase() : w).join(', ')}.` }), make('button', { type: 'button', textContent: 'Fix it', onclick: mend })] : []));
-    dress();
+    slides.dress();
   };
   const mend = () => {
     for (const theme of ['dark', 'light']) { const now = all(theme); mended(now).forEach((c, k) => { if (c !== now[k]) { fixed[theme][k] = c; delete own[theme][k]; } }); }
@@ -131,10 +144,8 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
     paint();
     save.focus();
   };
-  const drawSides = () => segment(sides, 'Light or dark', [['dark', 'Dark'], ['light', 'Light']], side, v => { side = v; drawSides(); paint(); });
-  const drawDots = () => segment(dots, 'Slide', SLIDES.map((s, k) => [k, s]), at, v => { at = v; drawDots(); dress(); });
   const slider = (label, key, min, max, words) => {
-    const out = make('output', { textContent: words(type[key]) }), input = make('input', { type: 'range', min, max, step: key === 'weight' ? 50 : 1, value: type[key], oninput: () => { type[key] = +input.value; out.textContent = words(type[key]); drawFonts(); dress(); } });
+    const out = make('output', { textContent: words(type[key]) }), input = make('input', { type: 'range', min, max, step: key === 'weight' ? 50 : 1, value: type[key], oninput: () => { type[key] = +input.value; out.textContent = words(type[key]); drawFonts(); slides.dress(); } });
     input.disabled = min === max;
     return make('label', {}, make('span', { textContent: label }), input, out);
   };
@@ -143,7 +154,7 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
   const drawTab = () => {
     host.hidden = tab !== 'chat';
     body.hidden = starts.hidden = tab === 'chat';
-    segment(tabs, 'What to change', [['chat', 'Chat'], ['colours', 'Colours'], ['letters', 'Titles'], ['every', 'Every colour']], tab, v => { tab = v; chosen = 0; drawTab(); });
+    segment({ make, play }, tabs, 'What to change', [['chat', 'Chat'], ['colours', 'Colours'], ['letters', 'Titles'], ['every', 'Every colour']], tab, v => { tab = v; chosen = 0; drawTab(); });
     if (tab === 'chat') return paint();
     if (tab !== 'letters') { body.replaceChildren(swatches, ...(tab === 'every' ? [which] : []), wheel.root); return paint(); }
     fonts.setAttribute('role', 'radiogroup');
@@ -186,8 +197,6 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
   art.replaceWith(view);
   desk.paint('look-maker', true, desk.h(was ? 'Change your look' : 'Make your own look'), form);
   drawStarts();
-  drawSides();
-  drawDots();
   const lend = talk(host, {
     was: was && name,
     now: () => ({ name: title, look: word() }),
@@ -197,10 +206,9 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
       if (!made) return;
       begin(made.look);
       if (!title || called) { title = field.value = made.name; called = true; wrong.textContent = ''; }
-      side = isDark(pick.bg) ? 'dark' : 'light';
+      slides.turn(isDark(pick.bg) ? 'dark' : 'light');
       chosen = 0;
       drawStarts();
-      drawSides();
       drawTab();
     },
   });
