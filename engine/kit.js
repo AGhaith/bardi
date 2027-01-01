@@ -246,6 +246,8 @@
     <button class="kit-row" data-act="export" title="One file to share · works offline">${icon(I.export)}<span>Export web page</span></button>
     <h4>Look</h4>
     <div class="kit-looks" role="group" aria-label="Look">${LOOKS.map(l => `<button data-look-name="${l}" aria-pressed="false" title="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}" aria-label="${l ? l[0].toUpperCase() + l.slice(1) : 'Papyrus'}"></button>`).join('')}</div>
+    <button class="kit-row kit-own" data-own="make">${icon(I.add)}<span>Make a look</span></button>
+    <div class="kit-pair kit-own" hidden><button class="kit-row" data-own="change">${icon(I.edit)}<span>Change</span></button><button class="kit-row" data-own="remove">${icon(I.trash)}<span>Delete</span></button></div>
     <button class="kit-row kit-switch" role="switch" data-act="counter" title="The number in the corner of every slide">${icon(I.count)}<span>Slide counter</span></button>
     <h4>History</h4>
     <div class="kit-pair">
@@ -270,6 +272,7 @@
   steps();
   const drawLooks = () => {
     side.querySelectorAll('[data-look-name]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lookName === (document.documentElement.dataset.look || '')));
+    side.querySelector('.kit-pair.kit-own').hidden = !side.querySelector('[data-mine][aria-pressed="true"]');
     side.querySelector('[data-act="counter"]').setAttribute('aria-checked', !('uncounted' in document.documentElement.dataset));
   };
   drawLooks();
@@ -284,6 +287,32 @@
     dot.style.cssText = `--a: ${colour('--bg')}; --b: ${colour('--accent-fill') || colour('--accent')}`;
     drawLooks();
   }
+  // looks somebody made (app/ui/looks.js): the app keeps them and tells this page which there are. A mirage from someone else can wear one that is not among them
+  const drawOwn = all => {
+    const box = side.querySelector('.kit-looks'), end = ownRule ? '-colours' : '', worn = document.documentElement.dataset.look || '';
+    box.querySelectorAll('[data-look-name^="mine-"]').forEach(b => b.remove());
+    if (worn.startsWith('mine-') && !all.some(l => l.look + end === worn)) all = [...all, { name: 'The look of this mirage', look: worn.replace(/-colours$/, ''), guest: true }];
+    for (const { name, look, guest } of all) {
+      const [, dark] = /^mine-[a-z0-9]{6}-([0-9a-f]{42})-/.exec(look) || [];
+      if (!dark) continue;
+      const b = Object.assign(document.createElement('button'), { title: name, ariaLabel: name });
+      b.dataset.lookName = look + end;
+      if (!guest) b.dataset.mine = '';
+      b.setAttribute('aria-label', name);
+      b.style.cssText = `--a: #${dark.slice(0, 6)}; --b: #${dark.slice(18, 24)}`;
+      box.append(b);
+    }
+    drawLooks();
+  };
+  drawOwn([]);
+  addEventListener('message', e => {
+    if (e.source !== window.parent || !APP.includes(e.origin) || !Array.isArray(e.data?.looks)) return;
+    const { looks, dress } = e.data, now = looks.some(l => l.look === dress);
+    if (now) { stopTyping(); wear(dress + (ownRule ? '-colours' : '')); }
+    drawOwn(looks);
+    if (now) commit();
+  });
+  if (parent !== window && !frameElement) parent.postMessage({ looks: 'list' }, '*');
   const needsSel = [...side.querySelectorAll('[data-act="dup"], [data-act="delete"]')];
   const selInfo = side.querySelector('.kit-sel-info'), said = side.querySelector('.kit-said');
   // screen pixels map to stage pixels through the deck's single scale
@@ -1255,6 +1284,7 @@
     if (e.detail) b.blur(); // after a mouse click Space and Enter turn the slides again
     const a = b.dataset.act, look = b.dataset.lookName;
     if (look !== undefined) { stopTyping(); wear(look); drawLooks(); commit(); }
+    else if (b.dataset.own) parent.postMessage({ looks: b.dataset.own, look: (document.documentElement.dataset.look || '').replace(/-colours$/, '') }, '*');
     else if (b.dataset.mode === 'present') present();
     else if (b.dataset.mode === 'edit') editDeck();
     else if (a === 'slides') ov.hidden ? openOverview() : closeOverview();
@@ -1288,6 +1318,7 @@
     b.classList.remove('kit-edit', 'kit-idle', 'kit-dragging', 'kit-ov-open', 'kit-play');
     if (!b.classList.length) b.removeAttribute('class');
     doc.removeAttribute('style');
+    doc.querySelector('#own-look')?.remove(); // theme.js makes it from the word on <html>
     const stage = doc.querySelector('.stage');
     for (const n of 'kxy') stage.style.removeProperty(`--stage-${n}`); // set by fitStage()
     if (!stage.getAttribute('style')) stage.removeAttribute('style');
@@ -1510,6 +1541,8 @@
     doc.querySelectorAll('.stage > .slide[aria-label]').forEach((s, k) => s.setAttribute('aria-label', s.getAttribute('aria-label').replace(/^Slide \d+/, `Slide ${k + 1}`)));
     await inlineStyles(doc, assets);
     await inlineScripts(doc);
+    const own = document.querySelector('#own-look'); // the copy has no theme.js to make it. First, so the mirage's own styles win as they do here
+    if (own) doc.head.prepend(own.cloneNode(true));
     for (const [tag, name] of [['img, video, audio, source', 'src'], ['video', 'poster'], ['image', 'href']]) {
       for (const el of doc.querySelectorAll(tag)) if (el.hasAttribute(name)) el.setAttribute(name, await embeddedURL(el.getAttribute(name), document.baseURI, assets));
     }

@@ -122,12 +122,12 @@ pub fn mend(to: &Path, own: &[(PathBuf, Vec<u8>)]) -> Vec<String> {
     }).map(|(name, _)| name.to_string_lossy().replace('\\', "/")).collect()
 }
 
-/// What belongs to a deck: decks, the list, pictures, videos and sounds. Everything else comes with the app. The backup takes fewer kinds (TAKES in backup.js).
+/// What belongs to a deck: decks, the list, the looks somebody made, pictures, videos and sounds. Everything else comes with the app. The backup takes fewer kinds (TAKES in backup.js).
 fn deck_file(path: &str) -> bool {
     let parts: Vec<_> = path.split('/').collect();
     let plain = |n: &str| !n.is_empty() && !n.starts_with('.') && !n.contains(['\\', ':', '\0']);
     match parts[..] {
-        ["decks", "list.js"] => true,
+        ["decks", "list.js" | "looks.json"] => true,
         ["decks", name] => plain(name) && name.ends_with(".html"),
         ["decks", "img", name] => plain(name) && [".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".mp4", ".m4v", ".mov", ".webm", ".mp3", ".m4a", ".wav", ".ogg"].iter().any(|e| name.to_lowercase().ends_with(e)),
         _ => false,
@@ -459,7 +459,7 @@ mod tests {
 
     #[test]
     fn the_app_stays_inside_the_decks_folder() {
-        for ok in ["decks/list.js", "decks/coffee.html", "decks/img/a.PNG", "decks/img/a.mp4"] { assert!(deck_file(ok), "{ok}") }
+        for ok in ["decks/list.js", "decks/looks.json", "decks/coffee.html", "decks/img/a.PNG", "decks/img/a.mp4"] { assert!(deck_file(ok), "{ok}") }
         for no in ["engine/kit.js", "index.html", "../x.html", "decks/../x.html", "decks/..\\x.html", "decks/img/../../a.png", "decks/C:x.html", "/decks/a.html", "decks/.a.html", "decks/a.mp4", "decks/img/a.exe"] {
             assert!(!deck_file(no), "{no}");
         }

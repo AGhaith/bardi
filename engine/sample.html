@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sample</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="theme.css">
+<style>
+  /* four slides to try a look on, in the desktop app */
+  .sun { position: absolute; border-radius: 50%; background: var(--accent-fill); }
+  .land { position: absolute; left: -60px; bottom: 0; width: 2040px; height: 480px; }
+  .far { fill: color-mix(in oklab, var(--accent-fill) 22%, var(--bg)); }
+  .mid { fill: color-mix(in oklab, var(--accent-fill) 38%, var(--bg)); }
+  .near { fill: color-mix(in oklab, var(--accent-fill) 58%, var(--bg)); }
+  .open .wrap { position: absolute; left: 170px; top: 130px; width: 1400px; }
+  .open h1 { font-size: 190px; }
+  .open .lead { margin-top: 36px; }
+  .say h2 { font-size: 150px; max-width: 1400px; }
+  .say p { margin-top: 40px; color: var(--muted); }
+  .two .cup { padding: 44px 48px; border-radius: 28px; background: var(--panel); border: 1px solid var(--panel-line); }
+  .two .cups { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 32px; margin-top: 56px; }
+  .two .cup:first-child { background: var(--accent-fill); border-color: transparent; color: var(--on-accent); }
+  .two .cup:first-child p { color: inherit; }
+  .two h3 { font: 700 48px/1.1 var(--display); margin-bottom: 14px; }
+  .two .cup:not(:first-child) p { color: var(--muted); }
+  .two .cup:nth-child(2) h3 { color: var(--accent); } .two .cup:nth-child(3) h3 { color: var(--accent-2); }
+  .two .care { margin-top: 44px; color: var(--warn); }
+  .slide, .slide * { animation: none !important; }
+</style>
+</head>
+<body>
+<div class="aurora" id="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="stage">
+
+<section class="slide open" aria-label="Slide 1: Title">
+  <i class="sun" style="right: 210px; bottom: 230px; width: 380px; height: 380px"></i>
+  <svg class="land" viewBox="0 0 2040 620" preserveAspectRatio="none" aria-hidden="true"><path class="far" d="M0 260C300 120 560 90 860 210S1500 330 2040 130V620H0Z"/><path class="mid" d="M0 420C360 420 620 220 1010 300S1640 470 2040 330V620H0Z"/><path class="near" d="M0 520C420 380 760 560 1180 480S1760 440 2040 540V620H0Z"/></svg>
+  <div class="wrap"><h1>A day in the desert</h1><p class="lead">What you see between two sunrises.</p></div>
+</section>
+
+<section class="slide two" aria-label="Slide 2: Cards">
+  <div class="wrap">
+    <h2>Three things to pack</h2>
+    <div class="cups">
+      <div class="cup"><h3>Water</h3><p>Four litres a day, and one more than you think.</p></div>
+      <div class="cup"><h3>Shade</h3><p>A light cloth weighs nothing and covers two people.</p></div>
+      <div class="cup"><h3>A map</h3><p>On paper, because a phone does not like the heat.</p></div>
+    </div>
+    <p class="care">Never walk between noon and three.</p>
+  </div>
+</section>
+
+<section class="slide say" aria-label="Slide 3: Sentence">
+  <div class="wrap"><h2>The night is <span class="hl">colder</span> than you expect</h2><p class="lead">In December it can drop to 4 °C.</p></div>
+</section>
+
+<section class="slide" aria-label="Slide 4: Numbers">
+  <div class="wrap">
+    <h2>Degrees through the day</h2>
+    <ul class="bars" style="--max: 34">
+      <li style="--v: 9"><span>Sunrise</span><i></i><b>9 °C</b></li>
+      <li style="--v: 21"><span>Morning</span><i></i><b>21 °C</b></li>
+      <li class="hit" style="--v: 34"><span>Noon</span><i></i><b>34 °C</b></li>
+      <li style="--v: 18"><span>Evening</span><i></i><b>18 °C</b></li>
+    </ul>
+  </div>
+</section>
+
+  <div class="counter"><b id="cur">01</b> / <span id="tot">04</span></div>
+  <div class="progress" id="bar"></div>
+</div>
+<script src="deck.js"></script>
+<script>
+  // only the app dresses these slides
+  addEventListener('message', e => {
+    if (e.source !== window.parent || !['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'].includes(e.origin) || typeof e.data?.dress !== 'string') return;
+    document.documentElement.dataset.look = e.data.dress;
+    document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
+    if (document.querySelectorAll('.stage > .slide')[e.data.at]?.matches(':not(.is-active)')) window.show(e.data.at);
+  });
+</script>
+</body>
+</html>

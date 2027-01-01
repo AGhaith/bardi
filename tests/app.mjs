@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..'), copy = mkdtemp
 for (const name of ['engine', 'decks', 'index.html', 'serve.py']) cpSync(join(root, name), join(copy, name), { recursive: true });
 mkdirSync(join(copy, 'deleted'));
 // the decks trust the app's own address; here the app has another one
-for (const name of ['theme.js', 'kit.js', 'look.js', 'look.html']) {
+for (const name of ['theme.js', 'kit.js', 'look.js', 'look.html', 'sample.html']) {
   const path = join(copy, 'engine', name);
   writeFileSync(path, readFileSync(path, 'utf8').replaceAll("'tauri://localhost',", `'${APP}', 'tauri://localhost',`));
 }
@@ -85,6 +85,7 @@ async function open() {
       line({ type: 'system', subtype: 'init' });
       prompts.push(prompt);
       if (prompt.endsWith('Fail once') && !window.failed) { window.failed = true; throw 'No connection'; }
+      if (/A look [^\n]*$/.test(prompt)) return say('Wet streets.\n```look\n{"name":"Rain","bg":"#0c1220","fg":"#e8f0ff","accent":"' + (prompt.endsWith('warmer accent') ? '#ff8a3d' : '#3dc8ff') + '","font":"archivo","weight":700,"width":80,"spacing":-20}\n```');
       if (!prompt.endsWith('Change the line')) return say('Done.');
       line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'Edit', input: { file_path: path, old_string: 'Give it something to do', new_string: 'By the chat' } }] } });
       const html = new TextDecoder().decode(await invoke('read_file', { path }));
@@ -97,7 +98,7 @@ async function open() {
     const invoke = async (name, args, options) => {
       if (name === 'chat') return chat(args);
       if (name === 'chat_stop') return window.halt?.();
-      if (name === 'save_deck') { window.saved = [...args.slice(0, 25)]; return 'It is only a dot.bardi'; }
+      if (name === 'save_deck') { window.saved = [...args.slice(0, 25)]; window.page = new TextDecoder().decode(args); return 'It is only a dot.bardi'; }
       const given = await native(name, ['write_file', 'preview_deck'].includes(name) ? [...new Uint8Array(args.buffer || args)] : ['attach_file', 'place_attached', 'keep_attached'].includes(name) ? null : args, options?.headers?.path);
       return ['read_file', 'opened_file'].includes(name) ? new Uint8Array(given).buffer : given;
     };
@@ -379,6 +380,133 @@ try {
     await opened.getByRole('button', { name: 'Your mirages' }).click();
     await drop('Second.pptx', talk('Second talk'));
     await opened.getByRole('heading', { name: 'Second talk' }).waitFor();
+    await page.context().close();
+  }
+  { // a look of one's own: made in the editor, worn by a new mirage, changed in both only when asked, and deleted without touching them
+    const { page, menu: library, go } = await open(), saved = () => JSON.parse(readFileSync(join(copy, 'decks/looks.json'), 'utf8')), worn = name => /<html[^>]*\sdata-look="([^"]*)"/.exec(text(name))?.[1];
+    const code = page.getByLabel('Colour code'), swatch = name => page.locator('.swatches').getByRole('button', { name, exact: true });
+    writeFileSync(join(copy, 'decks/dot.html'), text('dot').replace('</head>', '<style>:root { --bg: #101010; --accent-fill: #ffffff; }</style>\n</head>')); // colours of its own
+    await go('index.html'); // the same address would not load again
+    await go('decks/dot.html#1');
+    const before = worn('dot');
+    await library.getByRole('button', { name: 'Make a look' }).click();
+    await page.getByRole('button', { name: 'Colours', exact: true }).click();
+    await page.getByRole('button', { name: 'Save look' }).click();
+    await page.getByRole('alert').getByText('Give your look a name first.').waitFor();
+    await page.getByLabel('Name').fill('Night market');
+    await code.fill('#1d0f33');
+    await swatch('Accent').click();
+    await code.fill('#ff5fa2');
+    await page.getByRole('button', { name: 'Every colour' }).click();
+    await swatch('Text').click();
+    await code.fill('#33254a');
+    await page.getByText('Hard to read in dark: Text, quiet text.').waitFor();
+    await page.getByRole('button', { name: 'Fix it' }).click();
+    assert.equal(await page.locator('.warns').innerText(), '');
+    await page.getByRole('button', { name: 'Save look' }).click();
+    await until('the mirage wears it', () => /^mine-/.test(worn('dot') ?? ''));
+    const [{ name, look }] = saved();
+    assert.equal(name, 'Night market');
+    assert.equal(worn('dot'), look + '-colours', 'a mirage with colours of its own keeps its letters');
+    assert.ok(!text('dot').includes('own-look'), 'the file carries the word only');
+    await library.locator('.kit-side [data-act="export"]').click();
+    await library.locator('.kit-toast', { hasText: 'HTML exported' }).waitFor();
+    assert.ok((await page.evaluate(() => window.page)).includes(`:root[data-look="${worn('dot')}"]`), 'a copy has no theme.js, so it brings the colours along');
+    assert.equal(await library.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--accent-fill')), '#ff5fa2');
+    await library.getByRole('button', { name: 'Undo', exact: true }).click();
+    await until('undo takes it off', () => worn('dot') === before);
+    await library.getByRole('button', { name: 'Redo', exact: true }).click();
+    await until('redo puts it back', () => worn('dot') === look + '-colours');
+    const pick = async () => {
+      await go('index.html');
+      await library.getByRole('button', { name: 'New mirage' }).click();
+      await page.getByLabel('Title').fill('Stalls');
+      await page.getByRole('button', { name: 'Next' }).click();
+      await page.locator('.looks label', { hasText: 'Night market' }).click();
+    };
+    await pick();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Create mirage' }).click();
+    await until('a new mirage wears it', () => deck('stalls') && worn('stalls') === look);
+    await library.locator('.kit-strip .kit-tile').first().waitFor();
+    await pick();
+    await page.getByRole('button', { name: 'Change' }).click();
+    await swatch('Accent').click();
+    await code.fill('#7fe07f');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page.getByRole('heading', { name: 'Update 2 mirages?' }).waitFor();
+    assert.equal(worn('stalls'), look, 'nothing changes before the answer');
+    await page.getByRole('button', { name: 'Update', exact: true }).click();
+    const next = saved()[0].look;
+    assert.notEqual(next, look);
+    assert.equal(next.slice(12, 24), look.slice(12, 24), 'the text that was tuned by hand stays');
+    await until('both wear the new version', () => worn('stalls') === next && worn('dot') === next + '-colours');
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('button', { name: 'Delete look' }).click();
+    await until('the look is gone', () => !saved().length);
+    assert.equal(worn('stalls'), next, 'the mirages keep it');
+    await page.context().close();
+  }
+  { // a look from the chat: it lands on the page with the looks, a later version replaces it, and one made by hand is never replaced without a click
+    const { page, menu: library, go } = await open(), saved = () => { try { return JSON.parse(readFileSync(join(copy, 'decks/looks.json'), 'utf8')); } catch { return []; } }, looks = page.locator('#looks'), log = page.locator('#log');
+    await page.locator('#looks-tab').click();
+    await looks.getByRole('heading', { name: 'Your looks' }).waitFor();
+    assert.equal(await looks.getByRole('list', { name: 'Looks that come with Bardi' }).locator('li').count(), 5);
+    { // made with the chat inside the page: it goes onto the slides, and is saved only with the button
+      await looks.getByRole('button', { name: 'Make a look' }).click();
+      const box = page.locator('.look-maker #text');
+      await box.fill('A look like a rainy night');
+      await box.press('Enter');
+      await until('the chat names the look', async () => await page.getByLabel('Name', { exact: true }).inputValue() === 'Rain');
+      assert.match(await page.evaluate(() => prompts.at(-1)), /They are making one right now[^]*It is now: \{"name":""/);
+      await page.getByRole('button', { name: 'Colours', exact: true }).click();
+      assert.equal(await page.getByLabel('Colour code').inputValue(), '#0c1220');
+      assert.deepEqual(saved(), []);
+      await page.getByLabel('Name', { exact: true }).fill('Drizzle');
+      await page.getByRole('button', { name: 'Save look' }).click();
+      await until('it is saved', () => saved()[0]?.name === 'Drizzle');
+      await page.locator('#welcome').waitFor({ state: 'detached' });
+      assert.ok(await page.locator('#panel > #chat').count(), 'the chat is back in its panel');
+      writeFileSync(join(copy, 'decks/looks.json'), '[]\n');
+    }
+    if (await page.locator('#chat-tab').getAttribute('aria-expanded') !== 'true') await page.locator('#chat-tab').click();
+    await page.locator('#fresh').evaluate(b => b.click());
+    const say = async words => { await page.locator('#text').fill(words); await page.locator('#text').press('Enter'); await page.locator('body:not(.busy)').waitFor(); };
+    await say('A look like a rainy night');
+    await until('the look is saved', () => saved().length === 1);
+    assert.match(await page.evaluate(() => prompts.at(-1)), /^\[They have the page with their looks open[^]*Their looks now:\nnone\]/);
+    await looks.getByRole('button', { name: 'Change “Rain”' }).waitFor();
+    await log.getByText('In your looks').waitFor();
+    assert.ok(!(await log.innerText()).includes('"bg"'), 'nobody sees the block');
+    const first = saved()[0].look;
+    await say('A look with a warmer accent');
+    await until('the new version took its place', () => saved().length === 1 && saved()[0].look !== first);
+    assert.match(await page.evaluate(() => prompts.at(-1)), /\{"name":"Rain","bg":"#0c1220"/);
+    assert.equal(saved()[0].look.slice(0, 11), first.slice(0, 11), 'it is the same look');
+    await log.getByRole('button', { name: 'Use this version' }).click();
+    await until('the first version is back', () => saved()[0].look === first);
+    // changed by hand, so the chat asks first
+    await looks.getByRole('button', { name: 'Change “Rain”' }).click();
+    await page.getByLabel('Colour code').fill('#331100');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await until('changed by hand', () => saved()[0].look !== first);
+    const hand = saved()[0].look;
+    await page.locator('#welcome').waitFor({ state: 'detached' });
+    await say('A look like a rainy night');
+    await log.getByRole('button', { name: 'Use this version' }).last().waitFor();
+    assert.equal(saved()[0].look, hand);
+    // worn by a new mirage from its menu
+    await looks.getByRole('button', { name: 'More for “Rain”' }).click();
+    await page.getByRole('menuitem', { name: 'New mirage with it' }).click();
+    await page.getByLabel('Title').fill('Umbrellas');
+    await page.getByRole('button', { name: 'Next' }).click();
+    assert.ok(await page.locator('.looks label', { hasText: 'Rain' }).locator('input').isChecked());
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Create mirage' }).click();
+    await until('the mirage wears it', () => deck('umbrellas') && text('umbrellas').includes(`data-look="${hand}"`));
+    await looks.waitFor({ state: 'hidden' });
+    await library.locator('.kit-strip .kit-tile').first().waitFor();
+    writeFileSync(join(copy, 'decks/looks.json'), '[]\n');
     await page.context().close();
   }
   assert.deepEqual(errors, []);

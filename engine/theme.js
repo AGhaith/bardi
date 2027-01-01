@@ -17,6 +17,20 @@
     if (fade && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(change).ready.catch(() => {}); // resizing the window ends it early
     else change();
   };
+  // A look somebody made is one word that holds its colours and letters (app/ui/looks.js), so it can never hold code. Its rules exist
+  // in this page only: a save, a copy and an export carry the word
+  const FONTS = { bricolage: '"Bricolage Grotesque", system-ui, sans-serif', archivo: '"Archivo", system-ui, sans-serif', newsreader: '"Newsreader", Georgia, serif', mono: '"JetBrains Mono", ui-monospace, monospace' };
+  const ownLook = () => {
+    const [look, dark, light, font, weight, width, spacing, only] = /^mine-[a-z0-9]{6}-([0-9a-f]{42})-([0-9a-f]{42})-(bricolage|archivo|newsreader|mono)-(\d{3})-(\d{2,3})-(\d{1,2})(-colours)?$/.exec(root.dataset.look) || [];
+    let sheet = document.getElementById('own-look');
+    if (!look) return void sheet?.remove();
+    if (!sheet) document.head.append(sheet = Object.assign(document.createElement('style'), { id: 'own-look' }));
+    const me = `[data-look="${look}"]`, colours = all => ['bg', 'fg', 'accent', 'accent-fill', 'on-accent', 'accent-2', 'warn'].map((name, k) => `--${name}: #${all.slice(k * 6, k * 6 + 6)};`).join(' ');
+    sheet.textContent = `:root${me} { ${colours(dark)} }\n:root${me}[data-theme="light"] { ${colours(light)} }`
+      + (only ? '' : `\n:root${me} { --display: ${FONTS[font]}; }\n${me} :is(h1, h2) { font-weight: ${weight}; font-stretch: ${width}%; letter-spacing: ${(spacing - 60) / 1000}em; }`);
+  };
+  ownLook();
+  new MutationObserver(ownLook).observe(root, { attributeFilter: ['data-look'] });
   apply();
   // inside the desktop app: say what is on screen, and reload when Claude has changed it
   if (window.parent !== window && !window.frameElement) {

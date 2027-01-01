@@ -137,8 +137,12 @@ export const models = (agent, raw) => {
   return [{ ...own, now: read.find(m => m.id === 'default')?.name }, ...read.filter(m => m.id !== 'default')];
 };
 
-/** An answer without the questions in it, and the questions: { text, asks: [{ ask, options, best }] }. They come as a code block called ask; one that is still being written is left out. */
-export const questions = raw => {
+/** An answer without the questions in it, and the questions: { text, asks: [{ ask, options, best }] }. They come as a code block called ask; one that is still being written is left out. Looks come the same way, in code blocks called look: `looks` has them as they were written. */
+export const questions = all => {
+  const looks = [], raw = all.replace(/```look\b([\s\S]*?)(```|$)/g, (_, block) => { try { looks.push(...[JSON.parse(block)].flat()); } catch { /* still being written */ } return ''; }).replace(/\n{3,}/g, '\n\n');
+  return { ...asksIn(raw === all ? all : raw.trim()), looks: looks.slice(0, 6) };
+};
+const asksIn = raw => {
   const m = /```ask\b([\s\S]*?)(```|$)/.exec(raw);
   if (!m) return { text: raw, asks: [] };
   let list = [];
@@ -148,6 +152,14 @@ export const questions = raw => {
   if (!asks.length && m[2]) return { text: raw, asks }; // then at least it can be read
   return { text: (raw.slice(0, m.index) + raw.slice(m.index + m[0].length)).trim(), asks };
 };
+
+/** Said in front of a message about looks. `mine`: the person's looks, as in a look block; `now`: the one they are making, with its slides beside the chat. */
+export const LOOKS = (mine, now) => `[They have the page with their looks open. A look is the colours and title letters any mirage can wear. When they ask for a look, or a change to one, change no file and make no deck: put it in your answer in a block like this, and Bardi saves it, shows it and makes the rest of the colours and the other theme.
+\`\`\`look
+{"name": "Night market", "bg": "#1d0f33", "fg": "#fdfcf9", "accent": "#ff5fa2", "font": "archivo", "weight": 750, "width": 85, "spacing": -20}
+\`\`\`
+One block per look, one look unless they ask for more, three at most. name: one to three words in their language. bg, fg, accent: six-digit colours; bg may be dark or light. font: bricolage (warm, a bit odd, 200-800), archivo (100-900, width 62-125 from poster to engineering), newsreader (print, serif, 200-800) or mono (technical, 400-500). spacing: -60 to 30. Take the colours from the real place or thing they name, at a certain hour, not the first ones that come to mind. To change a look keep its name and give the whole block. Ask only if you have no idea what they want. Around the block say one short line about why these colours; no codes, no mention of the block.
+Their looks now:\n${mine.join('\n') || 'none'}${now ? `\nThey are making one right now, and your answer goes onto its slides at once: give one block, for this look, and say nothing about saving. It is now: ${now}` : ''}]\n\n`;
 
 /** Said in front of a /grill-me message. */
 export const GRILL = `[The person typed /grill-me: before anything is made, interview them until you both see the same plan. Change no file yet.

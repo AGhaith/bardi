@@ -3,10 +3,11 @@
 import { freeName } from './bundle.js';
 import { duneIn, find, listAll, putBack, putFirst, putIn, retitle, takeOut, titleIn, titled } from './list.js';
 import { starter, STARTER_SLIDES } from './starter.js';
+import { BUILT_IN, FILE as LOOKS, WORD, decode, fromChat, parse, redress, same } from './looks.js';
 
 const LIST = 'decks/list.js', EMPTY = '// Every deck in this folder. The menu (../index.html) reads this list; add an entry per new deck.\nwindow.DECKS = [\n];\n', DECK = /^decks\/[^/\\]+\.html$/;
 
-export function startManage({ edited, renamed, make, invoke, play, openDeck, refresh, askChat, newPage, offerDune, pickFile, openFile, frame, online, working, halt }) {
+export function startManage({ edited, renamed, make, invoke, play, openDeck, refresh, askChat, newPage, lookPage, tell, looksChanged, offerDune, pickFile, openFile, frame, online, working, halt }) {
   const text = new TextDecoder(), bytes = s => new TextEncoder().encode(s);
   const read = async path => new Uint8Array(await invoke('read_file', { path }));
   const write = (path, body) => invoke('write_file', body, { headers: { path: encodeURIComponent(path) } });
@@ -48,9 +49,64 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
     if (choices?.length) box.querySelector('.choices button').focus(); else if (input) input.select(); else (danger ? no : ok).focus();
   }
 
+  // ---------- looks of one's own ----------
+  const looks = {
+    all: async () => (await invoke('list_files')).some(f => f.path === LOOKS) ? parse(text.decode(await read(LOOKS))) : [],
+    save: async (made, open = '') => { // open: the mirage it was changed from, which gets it anyway
+      const now = await looks.all(), { id } = decode(made.look), k = now.findIndex(l => decode(l.look).id === id), before = now[k];
+      if (now.some((l, i) => i !== k && l.name.toLowerCase() === made.name.toLowerCase())) throw new Error('You already have a look with this name.');
+      if (k < 0) now.push(made); else now[k] = made;
+      await write(LOOKS, bytes(JSON.stringify(now, null, 2) + '\n'));
+      looksChanged(now);
+      if (before && before.look !== made.look) await offerNew(made, open).catch(() => {});
+    },
+    /** Keeps a look from the chat. `earlier`: what the chat wrote before. One it did not write itself is never replaced here: the card in the chat has a button for that. */
+    take: async (said, earlier) => {
+      const now = await looks.all(), old = now.find(l => l.name.toLowerCase() === `${said?.name}`.trim().toLowerCase()), made = fromChat(said, old && decode(old.look));
+      if (made && (!old || !same(made.look, old.look) && earlier.some(e => { const was = fromChat(e); return was && same(was.look, old.look); }))) await looks.save(made);
+    },
+    remove: async (one, gone) => ask({ title: `Delete the look “${one.name}”?`, words: 'Mirages that wear it keep it.', yes: 'Delete look', danger: true, act: async () => {
+      await write(LOOKS, bytes(JSON.stringify((await looks.all()).filter(l => l.look !== one.look), null, 2) + '\n'));
+      looksChanged(await looks.all());
+      await gone?.();
+    } }),
+  };
+  // a mirage carries its own copy of a look, so nothing changes in it unless the person says so
+  const offerNew = async (made, open) => {
+    const old = [];
+    for (const { path } of (await invoke('list_files')).filter(f => DECK.test(f.path) && f.path !== open)) { const html = text.decode(await read(path)); if (redress(html, made.look) !== html) old.push(path); }
+    if (!old.length) return;
+    const many = old.length > 1;
+    ask({ title: `Update ${many ? `${old.length} mirages` : 'one mirage'}?`, words: `${many ? 'They wear' : 'It wears'} “${made.name}” as it was before. ${many ? 'They stay' : 'It stays'} like that unless you update ${many ? 'them' : 'it'}.`, yes: 'Update', act: async () => {
+      if (old.some(working)) throw new Error('The chat is changing one of them. Wait for it, then try again.');
+      for (const path of old) await write(path, bytes(redress(text.decode(await read(path)), made.look)));
+      refresh();
+    } });
+  };
+
+  // the page with the looks (lookspage.js)
+  const design = how => looks.all().then(others => lookPage({ others, ...how, keep: made => looks.save(made) }));
+  const lookDoes = {
+    make: () => design({}),
+    change: l => design({ start: l.look, was: l.look, name: l.name }),
+    copy: l => design({ start: l.look, name: l.value === undefined ? `${l.name} copy`.slice(0, 40) : '' }),
+    wear: l => create(undefined, l.value ?? l.look),
+    menu: (l, x, y) => open(l.name, [['New mirage with it', () => lookDoes.wear(l)], ...(l.value === undefined ? [['Change', () => lookDoes.change(l)]] : []), [l.value === undefined ? 'Copy' : 'Make your own from it', () => lookDoes.copy(l)], ...(l.value === undefined ? [['Delete', () => looks.remove(l), 'warn']] : [])], x, y),
+  };
+  // the Look row of the editor. A mirage's own code could send this too: it can only open the page or a question
+  const look = async ({ looks: what, look: word }) => {
+    const now = await looks.all(), mine = now.find(l => l.look === word), send = async dress => tell({ looks: await looks.all(), dress });
+    if (what === 'remove') return mine && looks.remove(mine, send);
+    if (document.querySelector('#welcome, dialog[open]') || !['make', 'change'].includes(what)) return;
+    const path = decodeURIComponent(new URL(frame().src).pathname).slice(1), change = what === 'change' && mine;
+    lookPage({ others: now, start: WORD.test(word) ? word : BUILT_IN.find(b => b.value === word)?.look, ...(change && { was: mine.look, name: mine.name }), keep: async made => { await looks.save(made, path); await send(made.look); } });
+  };
+
   // ---------- what can be done ----------
   let made = ''; // the last new deck
-  const create = dune => newPage({
+  const create = (dune, look) => newPage({
+    looks,
+    look,
     create: async (title, look, alone) => {
       const path = freeName(title, await taken());
       await write(path, bytes(starter(title, look, alone)));
@@ -232,6 +288,9 @@ export function startManage({ edited, renamed, make, invoke, play, openDeck, ref
   addEventListener('blur', () => { if (menu && document.activeElement === frame()) shut(); }); // a click in the decks
 
   return {
+    look,
+    looks,
+    lookDoes,
     /** A message from the page with the decks. It can open a window or have a broken list repaired; what it says is checked against the list. */
     async heard({ manage, file, onto, dune, out, given, x, y }) {
       if (manage === 'good') return good();

@@ -141,7 +141,8 @@ html:active-view-transition-type(page)::view-transition-old(root), html:active-v
 .kit-side .kit-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; background: var(--kit-raise); border-radius: 10px; margin-bottom: 6px; }
 .kit-side .kit-seg button { justify-content: center; gap: 6px; color: var(--kit-muted); }
 .kit-side .kit-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-.kit-looks { display: flex; justify-content: space-between; padding: 4px 10px; }
+.kit-looks { display: grid; grid-template-columns: repeat(5, 30px); justify-content: space-between; gap: 10px 0; padding: 4px 10px 8px; }
+.kit-side:not(.kit-in-app) .kit-own, .kit-side .kit-own[hidden] { display: none; }
 .kit-side .kit-looks button { flex: none; width: 30px; min-height: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid var(--kit-line); background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
 .kit-side .kit-looks [aria-pressed="true"] { box-shadow: 0 0 0 2px var(--kit-solid), 0 0 0 4px var(--kit-accent); }
 .kit-switch::after { content: ""; flex: none; width: 28px; height: 16px; margin-left: auto; border-radius: 8px; background: radial-gradient(circle at 50%, var(--kit-solid) 5.5px, transparent 6px) -6px 0 / 28px 16px no-repeat, var(--kit-muted); transition: background-position .18s var(--kit-ease), background-color .18s; }

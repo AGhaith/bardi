@@ -212,7 +212,7 @@ Slides 1 and 4 of `welcome.html` show how far this goes: a desert, and an eclips
 - `.hl` marks the key words in a heading. Use it at most once per slide, and not on every slide.
 - **Pick a look that fits the subject.** `<html lang="en" data-look="blueprint">` changes colours and headings together. `broadsheet` is a newspaper with serif headings, `blueprint` is technical, `glacier` is cold and clean, `fig` is warm and loud. Without the attribute a deck uses Papyrus, the sand look. All of them have a light and a dark version.
 - To give one deck its own colours, override the variables in that deck's `<style>`, for both the default (dark) and `[data-theme="light"]`, and leave out `data-look`.
-- A `data-look` that is already on `<html>` was picked by the person. Keep it as it is, use its variables and set no colours over them.
+- A `data-look` that is already on `<html>` was picked by the person. A long one that starts with `mine-` is a look they made themselves. Keep it as it is, use its variables and set no colours over them.
 - People can pick another look at any time, so mix the extra colours of a drawing from the variables: `--floor: color-mix(in oklab, var(--bg), var(--fg) 12%)`. A fixed colour stays behind when the look changes. Keep fixed colours for things that have one, such as a tomato.
 - Give everything inside `<defs>` or `<symbol>` its own class and style it by that class alone. A rule with a parent in it, such as `.hall .name`, does not reach the copies that `<use>` makes in every browser, and their text turns black.
 - Text contrast must meet WCAG AA in both themes.
