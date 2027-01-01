@@ -402,7 +402,17 @@ try {
     await code.fill('#33254a');
     await page.getByText('Hard to read in dark: Text, quiet text.').waitFor();
     await page.getByRole('button', { name: 'Fix it' }).click();
-    assert.equal(await page.locator('.warns').innerText(), '');
+    await page.getByText('Easy to read in dark and light.').waitFor();
+    // a click in the field is a colour too, and can be taken back
+    const field = page.locator('.field'), kept = await code.inputValue();
+    await field.click({ position: { x: 60, y: 60 } });
+    assert.notEqual(await code.inputValue(), kept);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await swatch('Text').click();
+    assert.equal(await code.inputValue(), kept);
+    await page.getByLabel('Strength').press('ArrowUp');
+    assert.notEqual(await code.inputValue(), kept, 'the arrow keys work in the field');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await page.getByRole('button', { name: 'Save look' }).click();
     await until('the mirage wears it', () => /^mine-/.test(worn('dot') ?? ''));
     const [{ name, look }] = saved();
