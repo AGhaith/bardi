@@ -27,6 +27,7 @@
   .two .cup:nth-child(2) h3 { color: var(--accent); } .two .cup:nth-child(3) h3 { color: var(--accent-2); }
   .two .care { margin-top: 44px; color: var(--warn); }
   .slide, .slide * { animation: none !important; }
+  @media (prefers-reduced-motion: no-preference) { .soft, .soft * { transition: background-color .4s ease, color .4s ease, fill .4s ease, border-color .4s ease !important; } }
 </style>
 </head>
 <body>
@@ -75,6 +76,7 @@
   // only the app dresses these slides
   addEventListener('message', e => {
     if (e.source !== window.parent || !['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'].includes(e.origin) || typeof e.data?.dress !== 'string') return;
+    if (e.data.soft) { clearTimeout(window.softly); document.documentElement.classList.add('soft'); window.softly = setTimeout(() => document.documentElement.classList.remove('soft'), 450); }
     document.documentElement.dataset.look = e.data.dress;
     document.documentElement.dataset.theme = e.data.theme === 'light' ? 'light' : 'dark';
     if (document.querySelectorAll('.stage > .slide')[e.data.at]?.matches(':not(.is-active)')) window.show(e.data.at);

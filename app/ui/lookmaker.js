@@ -8,8 +8,8 @@ const MAIN = [['bg', 'Background'], ['fg', 'Text'], ['accent', 'Accent']], WORDS
 const SLIDES = ['Title', 'Cards', 'Sentence', 'Numbers'];
 
 /** Puts a look on a drawn slide: the word of one somebody made, or the name of one that comes with Bardi. */
-export const wear = (el, word) => {
-  const mine = decode(word), c = mine?.[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
+export const wear = (el, word, side = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') => {
+  const mine = decode(word), c = mine?.[side];
   el.dataset.wear = mine ? 'mine' : word;
   [['--b', 0], ['--f', 1], ['--s', 3]].forEach(([part, k]) => c ? el.style.setProperty(part, c[k]) : el.style.removeProperty(part));
   const title = el.querySelector('b');
@@ -29,11 +29,12 @@ export function tryOn({ make, play, home, title, word, turned = () => {} }) {
   let at = 0, side = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', due = 0;
   const frame = make('iframe', { src: `${home}engine/sample.html`, title, tabIndex: -1 }), sides = make('div', { className: 'seg' }), dots = make('div', { className: 'seg' });
   const root = make('div', { className: 'try-on' }, make('div', { className: 'screen' }, frame), make('div', { className: 'under' }, dots, sides));
-  const dress = () => { due ||= requestAnimationFrame(() => { due = 0; frame.contentWindow?.postMessage({ dress: word(), theme: side, at }, new URL(home).origin); }); };
+  let soft = false; // the colours glide, but not while somebody drags
+  const dress = (glide = false) => { soft ||= glide; due ||= requestAnimationFrame(() => { due = 0; frame.contentWindow?.postMessage({ dress: word(), theme: side, at, soft }, new URL(home).origin); soft = false; }); };
   frame.onload = () => { dress(); root.classList.add('ready'); };
   const drawSides = () => segment({ make, play }, sides, 'Light or dark', [['dark', 'Dark'], ['light', 'Light']], side, v => { turn(v); turned(); });
   const drawDots = () => segment({ make, play }, dots, 'Slide', SLIDES.map((s, k) => [k, s]), at, v => { at = v; drawDots(); dress(); });
-  const turn = v => { side = v; drawSides(); dress(); };
+  const turn = v => { side = v; drawSides(); dress(true); };
   drawSides();
   drawDots();
   return { root, dress, turn, get side() { return side; } };
@@ -54,20 +55,27 @@ const parts = hex => {
 };
 const whole = ([h, s, v]) => '#' + [5, 3, 1].map(n => { const k = (n + h / 60) % 6, c = v / 100 * (1 - s / 100 * Math.max(0, Math.min(k, 4 - k, 1))); return Math.round(c * 255).toString(16).padStart(2, '0'); }).join('');
 
-/** Three sliders and a code for one colour. */
+/** One colour: a field for its strength (sideways) and light (up), a strip for its tone, and its code. */
 function picker({ make, changed }) {
   let at = [0, 0, 0];
   const code = make('input', { maxLength: 7, spellcheck: false, autocomplete: 'off', ariaLabel: 'Colour code' });
-  const track = ['Colour', 'Strength', 'Light'].map((name, k) => make('input', { type: 'range', min: 0, max: k ? 100 : 359, step: 1, ariaLabel: name, oninput: e => { at[k] = +e.target.value; draw(); changed(whole(at)); } }));
+  const set = (k, v) => { at[k] = Math.min(k ? 100 : 359, Math.max(0, v)); draw(); changed(whole(at)); };
+  const [tone, strength, light] = ['Colour', 'Strength', 'Light'].map((name, k) => make('input', { type: 'range', min: 0, max: k ? 100 : 359, step: 1, ariaLabel: name, oninput: e => set(k, +e.target.value) }));
+  // the field is for a pointer; the two sliders in it are for the keyboard and a screen reader, and up and down work in both
+  const field = make('div', { className: 'field' }, make('i'), strength, light);
+  strength.onkeydown = e => { const step = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (step) { e.preventDefault(); set(2, at[2] + step * (e.shiftKey ? 10 : 1)); } };
+  const drag = e => {
+    const { left, top, width, height } = field.getBoundingClientRect(), part = v => Math.round(Math.min(1, Math.max(0, v)) * 100);
+    at = [at[0], part((e.clientX - left) / width), 100 - part((e.clientY - top) / height)];
+    draw();
+    changed(whole(at));
+  };
+  field.onpointerdown = e => { if (e.button) return; e.preventDefault(); field.setPointerCapture(e.pointerId); strength.focus({ preventScroll: true }); field.onpointermove = drag; drag(e); };
+  field.onpointerup = field.onpointercancel = () => { field.onpointermove = null; };
   const draw = (keep = false) => {
-    const [h, s, v] = at;
-    track.forEach((t, k) => { t.value = at[k]; });
-    track[0].style.setProperty('--track', 'linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)');
-    track[1].style.setProperty('--track', `linear-gradient(90deg, ${whole([h, 0, v])}, ${whole([h, 100, v])})`);
-    track[2].style.setProperty('--track', `linear-gradient(90deg, #000, ${whole([h, s, 100])})`);
-    track[0].style.setProperty('--thumb', whole([h, 100, 100]));
-    track[1].style.setProperty('--thumb', whole(at));
-    track[2].style.setProperty('--thumb', whole(at));
+    const [h, s, v] = at, full = whole([h, 100, 100]);
+    [tone, strength, light].forEach((t, k) => { t.value = at[k]; });
+    for (const [name, value] of [['--tone', full], ['--now', whole(at)], ['--x', `${s}%`], ['--y', `${100 - v}%`]]) root.style.setProperty(name, value);
     if (!keep) code.value = whole(at);
   };
   code.oninput = () => {
@@ -75,16 +83,14 @@ function picker({ make, changed }) {
     if (hex) { at = parts('#' + hex.toLowerCase()); draw(true); changed('#' + hex.toLowerCase()); }
   };
   code.onblur = () => draw();
-  return {
-    root: make('div', { className: 'picker' }, ...track.map((t, k) => make('label', {}, make('span', { textContent: ['Colour', 'Strength', 'Light'][k] }), t)), make('label', {}, make('span', { textContent: 'Code' }), code)),
-    set: hex => { const now = parts(hex); if (whole(at) !== hex) at = [now[1] ? now[0] : at[0], now[1], now[2]]; draw(); }, // a grey keeps the tone it had
-  };
+  const root = make('div', { className: 'paint' }, field, make('div', { className: 'tone' }, tone, code));
+  return { root, set: hex => { const now = parts(hex); if (whole(at) !== hex) at = [now[1] ? now[0] : at[0], now[1], now[2]]; draw(); } }; // a grey keeps the tone it had
 }
 
 /** `start` is a look as a word, `was` the look that is being changed. `keep` saves { name, look }; `back` leaves without saving.
     `talk` lends this page the chat: it puts it in a box and gives what takes it back. */
 export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].look, was, name = '', others = [], keep, back, talk, stays = false }) {
-  let pick, seed, own, fixed, type, tab = was ? 'colours' : 'chat', called = false, chosen = 0, busy = false, title = name, from = start;
+  let pick, seed, own, fixed, type, tab = was ? 'colours' : 'chat', every = false, called = false, chosen = 0, busy = false, title = name, from = start;
   const begin = word => {
     const look = decode(word);
     from = word;
@@ -100,52 +106,68 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
   const away = () => { lend(); if (!stays) view.replaceWith(art); }; // on its own page the slides leave with the page
   const id = was ? decode(was).id : freshId();
   const all = theme => (seed || derive(pick))[theme].map((c, k) => own[theme][k] || fixed[theme][k] || c);
+  // every step can be taken back. What changes in one go, such as a drag, is one step
+  const past = [], snap = () => structuredClone({ pick, seed, own, fixed, type, from });
+  let last = snap(), going = 0;
+  const step = (whole = true) => {
+    if (whole || !going) past.push(last);
+    clearTimeout(going);
+    going = whole ? 0 : setTimeout(() => { going = 0; }, 600);
+    last = snap();
+    undo.disabled = false;
+  };
   const word = () => encode({ id, dark: all('dark'), light: all('light'), ...type });
 
   // ---------- the slides ----------
-  const slides = tryOn({ make, play, home, title: 'Your look on real slides', word, turned: () => paint() }), view = slides.root;
+  const slides = tryOn({ make, play, home, title: 'Your look on real slides', word, turned: () => { chosen = Math.min(chosen, shown().length - 1); paint(); } }), view = slides.root;
 
   // ---------- the choices ----------
   const field = make('input', { value: title, maxLength: 40, autocomplete: 'off', placeholder: 'My look', dir: 'auto', oninput: () => { title = field.value.trim(); called = false; wrong.textContent = ''; } });
   const wrong = make('p', { className: 'error' }), warn = make('p', { className: 'warns' }), tabs = make('div', { className: 'seg tabs' }), body = make('div', { className: 'knobs' }), starts = make('div', { className: 'starts' });
   wrong.setAttribute('role', 'alert');
   warn.setAttribute('role', 'status');
-  const swatches = make('div', { className: 'swatches' }), which = make('p', { className: 'which' });
+  const swatches = make('div', { className: 'swatches' }), which = make('span', { ariaLive: 'polite' });
+  const more = make('button', { type: 'button', onclick: () => { play('tap'); every = !every; chosen = 0; drawTab(); } }), about = make('div', { className: 'which' }, which, more);
+  const ground = () => isDark(pick.bg) ? 'dark' : 'light'; // the slides where the three picked colours are seen as they are
   const wheel = picker({ make, changed: hex => {
-    if (tab === 'colours') {
+    if (!every) {
       pick[MAIN[chosen][0]] = hex;
       seed = null;
       fixed = { dark: {}, light: {} };
-      const home = isDark(pick.bg) ? 'dark' : 'light'; // where the picked colours are seen as they are
-      if (slides.side !== home) slides.turn(home);
+      if (slides.side !== ground()) slides.turn(ground());
     } else { own[slides.side][chosen] = hex; delete fixed[slides.side][chosen]; }
+    step(false);
     paint(false);
   } });
-  const shown = () => tab === 'colours' ? MAIN.map(([key, label]) => [pick[key], label]) : all(slides.side).map((c, k) => [c, WORDS[k]]);
+  const shown = () => !every ? MAIN.map(([key, label]) => [pick[key], label]) : all(slides.side).map((c, k) => [c, WORDS[k]]);
   const paint = (move = true) => {
     const list = shown();
     if (swatches.childElementCount !== list.length || move) swatches.replaceChildren(...list.map(([, label], k) => {
-      const b = make('button', { type: 'button', onclick: () => { chosen = k; play('tap'); paint(); swatches.children[k].focus(); } }, make('i'), make('span', { textContent: label }));
+      const b = make('button', { type: 'button', onclick: () => { chosen = k; play('tap'); paint(); swatches.children[k].focus(); } }, make('span', { textContent: label }));
       b.title = label;
       b.setAttribute('aria-pressed', k === chosen);
       return b;
     }));
-    swatches.classList.toggle('all', tab === 'every');
-    if (tab === 'every') which.textContent = `${WORDS[chosen]}, on ${slides.side} slides`;
-    list.forEach(([c], k) => swatches.children[k].style.setProperty('--c', c));
+    swatches.classList.toggle('all', every);
+    const other = { dark: 'light', light: 'dark' }[ground()], says = every ? `${WORDS[chosen]}, on ${slides.side} slides` : slides.side === ground() ? `Bardi makes the ${other} slides to match.` : `Bardi made these ${other} slides.`;
+    if (which.textContent !== says) which.textContent = says;
+    list.forEach(([c], k) => { swatches.children[k].style.cssText = `--c: ${c}; --i: ${isDark(c) ? '#ffffff' : '#141210'}`; });
+    for (const b of starts.children) wear(b.firstChild, b.value, slides.side);
     if (move && tab !== 'letters') wheel.set(list[chosen][0]);
     const bad = ['dark', 'light'].map(theme => [theme, hard(all(theme))]).filter(([, what]) => what.length);
-    warn.replaceChildren(...(bad.length ? [make('span', { textContent: `Hard to read${bad.length === 1 ? ` in ${bad[0][0]}` : ''}: ${[...new Set(bad.flatMap(([, what]) => what))].map((w, k) => k ? w.toLowerCase() : w).join(', ')}.` }), make('button', { type: 'button', textContent: 'Fix it', onclick: mend })] : []));
-    slides.dress();
+    warn.classList.toggle('bad', !!bad.length);
+    warn.replaceChildren(...(bad.length ? [make('span', { textContent: `Hard to read${bad.length === 1 ? ` in ${bad[0][0]}` : ''}: ${[...new Set(bad.flatMap(([, what]) => what))].map((w, k) => k ? w.toLowerCase() : w).join(', ')}.` }), make('button', { type: 'button', textContent: 'Fix it', onclick: mend })] : [make('span', { textContent: 'Easy to read in dark and light.' })]));
+    slides.dress(move);
   };
   const mend = () => {
     for (const theme of ['dark', 'light']) { const now = all(theme); mended(now).forEach((c, k) => { if (c !== now[k]) { fixed[theme][k] = c; delete own[theme][k]; } }); }
+    step();
     play('change', 2);
     paint();
     save.focus();
   };
   const slider = (label, key, min, max, words) => {
-    const out = make('output', { textContent: words(type[key]) }), input = make('input', { type: 'range', min, max, step: key === 'weight' ? 50 : 1, value: type[key], oninput: () => { type[key] = +input.value; out.textContent = words(type[key]); drawFonts(); slides.dress(); } });
+    const out = make('output', { textContent: words(type[key]) }), input = make('input', { type: 'range', min, max, step: key === 'weight' ? 50 : 1, value: type[key], oninput: () => { type[key] = +input.value; out.textContent = words(type[key]); step(false); drawFonts(); slides.dress(); } });
     input.disabled = min === max;
     return make('label', {}, make('span', { textContent: label }), input, out);
   };
@@ -153,18 +175,25 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
   const drawFonts = () => [...fonts.children].forEach(l => { const font = l.querySelector('input').value, [low, high] = FONTS[font][2]; Object.assign(l.querySelector('b').style, letters({ ...type, font, weight: Math.min(high, Math.max(low, type.weight)), width: font === 'archivo' ? type.width : 100 })); });
   const drawTab = () => {
     host.hidden = tab !== 'chat';
-    body.hidden = starts.hidden = tab === 'chat';
-    segment({ make, play }, tabs, 'What to change', [['chat', 'Chat'], ['colours', 'Colours'], ['letters', 'Titles'], ['every', 'Every colour']], tab, v => { tab = v; chosen = 0; drawTab(); });
+    body.hidden = tab === 'chat';
+    segment({ make, play }, tabs, 'What to change', [['chat', 'Chat'], ['colours', 'Colours'], ['letters', 'Titles']], tab, v => { tab = v; chosen = 0; drawTab(); });
     if (tab === 'chat') return paint();
-    if (tab !== 'letters') { body.replaceChildren(swatches, ...(tab === 'every' ? [which] : []), wheel.root); return paint(); }
+    if (tab === 'colours') {
+      if (!every && slides.side !== ground()) slides.turn(ground());
+      more.textContent = every ? 'Back to three colours' : 'Fine-tune every colour';
+      if (body.firstChild !== starts && body.firstChild !== swatches) body.replaceChildren(...(was ? [] : [starts]), swatches, about, wheel.root); // the field stays, so nothing flickers
+      return paint();
+    }
     fonts.setAttribute('role', 'radiogroup');
     fonts.setAttribute('aria-label', 'Font');
     fonts.replaceChildren(...Object.entries(FONTS).map(([font, [label, , [low, high]]]) => make('label', {}, make('input', { type: 'radio', name: 'font', value: font, checked: font === type.font, onclick: e => e.target.focus(), onchange: () => {
       type = { ...type, font, weight: Math.min(high, Math.max(low, type.weight)), width: font === 'archivo' ? type.width : 100 };
+      step();
       play('change');
       drawTab();
+      slides.dress(true);
       fonts.querySelector(':checked').focus();
-    } }), make('b', { textContent: 'Aa' }), make('span', { textContent: label }))));
+    } }), make('b', { textContent: 'A day' }), make('span', { textContent: label }))));
     const [low, high] = FONTS[type.font][2];
     body.replaceChildren(fonts, make('div', { className: 'picker' }, slider('Weight', 'weight', low, high, v => v), ...(type.font === 'archivo' ? [slider('Width', 'width', 62, 125, v => `${v}%`)] : []), slider('Spacing', 'spacing', -60, 30, v => v > 0 ? `+${v}` : v)));
     drawFonts();
@@ -173,9 +202,8 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
   const drawStarts = () => {
     starts.setAttribute('role', 'group');
     starts.setAttribute('aria-label', 'Start from');
-    starts.replaceChildren(make('span', { textContent: 'Start from' }), ...[...BUILT_IN, ...others].map(l => {
-      const c = decode(l.look), b = make('button', { type: 'button', title: l.name, ariaLabel: l.name, onclick: () => { begin(l.look); play('change'); chosen = 0; drawStarts(); drawTab(); starts.querySelector('[aria-pressed="true"]')?.focus(); } });
-      b.style.cssText = `--b: ${c.dark[0]}; --s: ${c.dark[3]}`;
+    starts.replaceChildren(...[...BUILT_IN, ...others].map(l => {
+      const b = make('button', { type: 'button', title: `Start from ${l.name}`, value: l.look, onclick: () => { begin(l.look); step(); play('change'); chosen = 0; drawStarts(); slides.turn(ground()); drawTab(); starts.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true }); } }, swatch({ make, look: l.look, title: 'Aa' }), make('span', { textContent: l.name, dir: 'auto' }));
       b.setAttribute('aria-pressed', l.look === from);
       return b;
     }));
@@ -183,6 +211,19 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
 
   const save = make('button', { className: 'main', textContent: was ? 'Save changes' : 'Save look' });
   const cancel = make('button', { type: 'button', textContent: 'Cancel', onclick: () => { if (busy) return; play('tap'); away(); back(); } });
+  const undo = make('button', { type: 'button', className: 'undo-look', textContent: 'Undo', disabled: true, onclick: () => {
+    if (busy || !past.length) return;
+    last = past.pop();
+    ({ pick, seed, own, fixed, type, from } = structuredClone(last));
+    clearTimeout(going);
+    going = 0;
+    chosen = 0;
+    play('tap');
+    drawStarts();
+    slides.turn(every ? slides.side : ground());
+    drawTab();
+    if (!past.length) { undo.disabled = true; save.focus(); }
+  } });
   const host = make('div', { className: 'talk' });
   const form = make('form', { className: 'look-maker', onsubmit: async e => {
     if (e.target !== form) return; // a message in the chat
@@ -193,7 +234,7 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
     try { await keep({ name: title, look: word() }); play('done'); away(); }
     catch (why) { wrong.textContent = why?.message || String(why); play('fail'); }
     busy = save.disabled = false;
-  } }, make('label', { className: 'title' }, 'Name', field), tabs, host, ...(was ? [] : [starts]), body, warn, wrong, make('div', { className: 'row' }, save, cancel));
+  } }, tabs, host, body, warn, wrong, make('label', { className: 'title' }, 'Name', field), make('div', { className: 'row' }, save, cancel, undo));
   art.replaceWith(view);
   desk.paint('look-maker', true, desk.h(was ? 'Change your look' : 'Make your own look'), form);
   drawStarts();
@@ -205,8 +246,9 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
       const made = fromChat(said, decode(word()));
       if (!made) return;
       begin(made.look);
+      step();
       if (!title || called) { title = field.value = made.name; called = true; wrong.textContent = ''; }
-      slides.turn(isDark(pick.bg) ? 'dark' : 'light');
+      slides.turn(ground());
       chosen = 0;
       drawStarts();
       drawTab();
