@@ -495,6 +495,15 @@ try {
     await say('A look like a rainy night');
     await log.getByRole('button', { name: 'Use this version' }).last().waitFor();
     assert.equal(saved()[0].look, hand);
+    // Bardi is opened again with this chat on screen: everything in the top bar still works
+    await page.reload();
+    await page.locator('#looks-tab').click();
+    await looks.getByRole('button', { name: 'Change “Rain”' }).waitFor();
+    await page.locator('#store-tab').click();
+    await page.locator('#store').waitFor();
+    await page.locator('#looks-tab').click();
+    await page.locator('#chat-tab').click();
+    await log.getByRole('button', { name: 'Use this version' }).last().waitFor();
     // worn by a new mirage from its menu
     await looks.getByRole('button', { name: 'More for “Rain”' }).click();
     await page.getByRole('menuitem', { name: 'New mirage with it' }).click();
