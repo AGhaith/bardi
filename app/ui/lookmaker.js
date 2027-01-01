@@ -2,7 +2,7 @@
 // It is drawn into a page of desert.js: on its own from the editor (lookPage), or as a step of a new mirage.
 import { desert } from './desert.js';
 import { LAND } from './starter.js';
-import { BUILT_IN, FONTS, NAMES, decode, derive, encode, freshId, hard, isDark, letters, mended, origin } from './looks.js';
+import { fromChat, BUILT_IN, FONTS, NAMES, decode, derive, encode, freshId, hard, isDark, letters, mended, origin } from './looks.js';
 
 const MAIN = [['bg', 'Background'], ['fg', 'Text'], ['accent', 'Accent']], WORDS = ['Background', 'Text', 'Accent text', 'Accent area', 'Text on accent', 'Second colour', 'Warning'];
 const SLIDES = ['Title', 'Cards', 'Sentence', 'Numbers'];
@@ -58,9 +58,10 @@ function picker({ make, changed }) {
   };
 }
 
-/** `start` is a look as a word, `was` the look that is being changed. `keep` saves { name, look }; `back` leaves without saving. */
-export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].look, was, name = '', others = [], keep, back, stays = false }) {
-  let pick, seed, own, fixed, type, side, tab = 'colours', chosen = 0, at = 0, busy = false, title = name, from = start;
+/** `start` is a look as a word, `was` the look that is being changed. `keep` saves { name, look }; `back` leaves without saving.
+    `talk` lends this page the chat: it puts it in a box and gives what takes it back. */
+export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].look, was, name = '', others = [], keep, back, talk, stays = false }) {
+  let pick, seed, own, fixed, type, side, tab = was ? 'colours' : 'chat', called = false, chosen = 0, at = 0, busy = false, title = name, from = start;
   const begin = word => {
     const look = decode(word);
     from = word;
@@ -73,7 +74,7 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
     type = { font: look.font, weight: look.weight, width: look.width, spacing: look.spacing };
   };
   begin(start);
-  const away = () => { if (!stays) view.replaceWith(art); }; // on its own page the slides leave with the page
+  const away = () => { lend(); if (!stays) view.replaceWith(art); }; // on its own page the slides leave with the page
   side = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
   const id = was ? decode(was).id : freshId();
   const all = theme => (seed || derive(pick))[theme].map((c, k) => own[theme][k] || fixed[theme][k] || c);
@@ -92,7 +93,7 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
   };
 
   // ---------- the choices ----------
-  const field = make('input', { value: title, maxLength: 40, autocomplete: 'off', placeholder: 'My look', dir: 'auto', oninput: () => { title = field.value.trim(); wrong.textContent = ''; } });
+  const field = make('input', { value: title, maxLength: 40, autocomplete: 'off', placeholder: 'My look', dir: 'auto', oninput: () => { title = field.value.trim(); called = false; wrong.textContent = ''; } });
   const wrong = make('p', { className: 'error' }), warn = make('p', { className: 'warns' }), tabs = make('div', { className: 'seg tabs' }), body = make('div', { className: 'knobs' }), starts = make('div', { className: 'starts' });
   wrong.setAttribute('role', 'alert');
   warn.setAttribute('role', 'status');
@@ -140,7 +141,10 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
   const fonts = make('div', { className: 'fonts' });
   const drawFonts = () => [...fonts.children].forEach(l => { const font = l.querySelector('input').value, [low, high] = FONTS[font][2]; Object.assign(l.querySelector('b').style, letters({ ...type, font, weight: Math.min(high, Math.max(low, type.weight)), width: font === 'archivo' ? type.width : 100 })); });
   const drawTab = () => {
-    segment(tabs, 'What to change', [['colours', 'Colours'], ['letters', 'Titles'], ['every', 'Every colour']], tab, v => { tab = v; chosen = 0; drawTab(); });
+    host.hidden = tab !== 'chat';
+    body.hidden = starts.hidden = tab === 'chat';
+    segment(tabs, 'What to change', [['chat', 'Chat'], ['colours', 'Colours'], ['letters', 'Titles'], ['every', 'Every colour']], tab, v => { tab = v; chosen = 0; drawTab(); });
+    if (tab === 'chat') return paint();
     if (tab !== 'letters') { body.replaceChildren(swatches, ...(tab === 'every' ? [which] : []), wheel.root); return paint(); }
     fonts.setAttribute('role', 'radiogroup');
     fonts.setAttribute('aria-label', 'Font');
@@ -168,7 +172,9 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
 
   const save = make('button', { className: 'main', textContent: was ? 'Save changes' : 'Save look' });
   const cancel = make('button', { type: 'button', textContent: 'Cancel', onclick: () => { if (busy) return; play('tap'); away(); back(); } });
+  const host = make('div', { className: 'talk' });
   const form = make('form', { className: 'look-maker', onsubmit: async e => {
+    if (e.target !== form) return; // a message in the chat
     e.preventDefault();
     if (busy) return;
     if (!title) { wrong.textContent = 'Give your look a name first.'; play('fail'); return field.focus(); }
@@ -176,21 +182,39 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
     try { await keep({ name: title, look: word() }); play('done'); away(); }
     catch (why) { wrong.textContent = why?.message || String(why); play('fail'); }
     busy = save.disabled = false;
-  } }, make('label', { className: 'title' }, 'Name', field), ...(was ? [] : [starts]), tabs, body, warn, wrong, make('div', { className: 'row' }, save, cancel));
+  } }, make('label', { className: 'title' }, 'Name', field), tabs, host, ...(was ? [] : [starts]), body, warn, wrong, make('div', { className: 'row' }, save, cancel));
   art.replaceWith(view);
   desk.paint('look-maker', true, desk.h(was ? 'Change your look' : 'Make your own look'), form);
   drawStarts();
   drawSides();
   drawDots();
+  const lend = talk(host, {
+    was: was && name,
+    now: () => ({ name: title, look: word() }),
+    /** Puts on what the chat wrote. A name somebody typed stays. */
+    wear: said => {
+      const made = fromChat(said, decode(word()));
+      if (!made) return;
+      begin(made.look);
+      if (!title || called) { title = field.value = made.name; called = true; wrong.textContent = ''; }
+      side = isDark(pick.bg) ? 'dark' : 'light';
+      chosen = 0;
+      drawStarts();
+      drawSides();
+      drawTab();
+    },
+  });
   drawTab();
-  field.focus({ preventScroll: true });
+  if (tab === 'chat') host.querySelector('textarea').focus({ preventScroll: true }); else field.focus({ preventScroll: true });
+  return away;
 }
 
 /** The same as a page of its own, opened from the editor. */
-export function lookPage({ make, play, shown, done, home, start, was, name, others, keep }) {
-  const art = make('div'), desk = desert({ make, art, done: () => { removeEventListener('keydown', keys, true); done(); } });
-  const keys = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); desk.close(); } };
+export function lookPage({ make, play, shown, done, home, start, was, name, others, keep, talk }) {
+  let away;
+  const art = make('div'), desk = desert({ make, art, done: () => { removeEventListener('keydown', keys, true); away?.(); done(); } });
+  const keys = e => { if (e.key === 'Escape' && !e.target.closest?.('#chat')) { e.preventDefault(); e.stopPropagation(); desk.close(); } };
   addEventListener('keydown', keys, true);
   desk.root.classList.add('new-deck', 'calm');
-  desk.show(shown).finally(() => lookMaker({ desk, art, make, play, home, start, was, name, others, stays: true, back: desk.close, keep: async look => { await keep(look); desk.close(); } }));
+  desk.show(shown).finally(() => { away = lookMaker({ desk, art, make, play, home, start, was, name, others, talk, stays: true, back: desk.close, keep: async look => { await keep(look); desk.close(); } }); });
 }

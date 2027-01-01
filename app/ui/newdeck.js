@@ -7,7 +7,7 @@ const LOOKS = [['', 'Papyrus'], ['broadsheet', 'Broadsheet'], ['blueprint', 'Blu
 const WAYS = [['hand', 'Fill it in yourself', 'You get five slides that already move. Replace the words.'], ['chat', 'Let the chat write it', 'You get the first slide, with the chat open next to it.']];
 
 /** `create` makes the deck and opens it behind this page; `chat` opens the chat with a message to send. */
-export function newDeck({ make, play, shown, done, create, chat, looks, home, look = '' }) {
+export function newDeck({ make, play, shown, done, create, chat, looks, home, talk, look = '' }) {
   const art = make('div', { className: 'pile', ariaHidden: 'true' }), name = make('b'), words = make('p', { className: 'bubble' });
   for (let k = 4; k >= 0; k--) {
     const leaf = make('div', { className: k ? 'leaf' : 'leaf front', style: `--k:${k}` });
@@ -27,14 +27,14 @@ export function newDeck({ make, play, shown, done, create, chat, looks, home, lo
     const mine = own.find(l => l.look === look);
     const does = (words, act) => make('button', { type: 'button', textContent: words, onclick: () => { play('tap'); act(); } });
     const fresh = does('Make your own', () => design({}));
-    if (!mine) return void tools.replaceChildren(fresh, p('You can change it later, or ask the chat for a look of your own.', 'note'));
+    if (!mine) return void tools.replaceChildren(fresh, p('You can change it later.', 'note'));
     tools.replaceChildren(fresh, does('Change', () => design({ start: mine.look, was: mine.look, name: mine.name })), does('Copy', () => design({ start: mine.look, name: `${mine.name} copy`.slice(0, 40) })),
       does('Delete', () => looks.remove(mine, async () => { own = await looks.all(); look = ''; page(1); })));
   };
   const design = how => {
     const step = at;
     at = 'look';
-    lookMaker({ desk, art, make, play, home, others: own, ...how, back: () => page(step), keep: async made => { await looks.save(made); own = await looks.all(); look = made.look; page(step); } });
+    lookMaker({ desk, art, make, play, home, talk, others: own, ...how, back: () => page(step), keep: async made => { await looks.save(made); own = await looks.all(); look = made.look; page(step); } });
   };
   const picture = () => {
     name.textContent = title || 'Your title';
@@ -47,7 +47,7 @@ export function newDeck({ make, play, shown, done, create, chat, looks, home, lo
     root.dataset.way = way;
   };
   const leave = () => { removeEventListener('keydown', keys, true); close(); };
-  const keys = e => { if (e.key !== 'Escape' || busy || document.querySelector('dialog[open]')) return; e.preventDefault(); e.stopPropagation(); if (at !== 'look') return leave(); root.querySelector('.look-maker .row button:not(.main)').click(); };
+  const keys = e => { if (e.key !== 'Escape' || e.target.closest?.('#chat') || busy || document.querySelector('dialog[open]')) return; e.preventDefault(); e.stopPropagation(); if (at !== 'look') return leave(); root.querySelector('.look-maker > .row button:not(.main)').click(); };
   const go = step => { play('tap'); page(step); };
   const options = (all, now, pick, draw, className) => {
     const box = make('div', { className });

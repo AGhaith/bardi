@@ -390,6 +390,7 @@ try {
     await go('decks/dot.html#1');
     const before = worn('dot');
     await library.getByRole('button', { name: 'Make a look' }).click();
+    await page.getByRole('button', { name: 'Colours', exact: true }).click();
     await page.getByRole('button', { name: 'Save look' }).click();
     await page.getByRole('alert').getByText('Give your look a name first.').waitFor();
     await page.getByLabel('Name').fill('Night market');
@@ -451,7 +452,25 @@ try {
     await page.locator('#looks-tab').click();
     await looks.getByRole('heading', { name: 'Your looks' }).waitFor();
     assert.equal(await looks.getByRole('list', { name: 'Looks that come with Bardi' }).locator('li').count(), 5);
-    await looks.getByRole('button', { name: 'Ask the chat' }).click();
+    { // made with the chat inside the page: it goes onto the slides, and is saved only with the button
+      await looks.getByRole('button', { name: 'Make a look' }).click();
+      const box = page.locator('.look-maker #text');
+      await box.fill('A look like a rainy night');
+      await box.press('Enter');
+      await until('the chat names the look', async () => await page.getByLabel('Name', { exact: true }).inputValue() === 'Rain');
+      assert.match(await page.evaluate(() => prompts.at(-1)), /They are making one right now[^]*It is now: \{"name":""/);
+      await page.getByRole('button', { name: 'Colours', exact: true }).click();
+      assert.equal(await page.getByLabel('Colour code').inputValue(), '#0c1220');
+      assert.deepEqual(saved(), []);
+      await page.getByLabel('Name', { exact: true }).fill('Drizzle');
+      await page.getByRole('button', { name: 'Save look' }).click();
+      await until('it is saved', () => saved()[0]?.name === 'Drizzle');
+      await page.locator('#welcome').waitFor({ state: 'detached' });
+      assert.ok(await page.locator('#panel > #chat').count(), 'the chat is back in its panel');
+      writeFileSync(join(copy, 'decks/looks.json'), '[]\n');
+    }
+    if (await page.locator('#chat-tab').getAttribute('aria-expanded') !== 'true') await page.locator('#chat-tab').click();
+    await page.locator('#fresh').evaluate(b => b.click());
     const say = async words => { await page.locator('#text').fill(words); await page.locator('#text').press('Enter'); await page.locator('body:not(.busy)').waitFor(); };
     await say('A look like a rainy night');
     await until('the look is saved', () => saved().length === 1);

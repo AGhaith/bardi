@@ -355,12 +355,42 @@ const card = asks => {
 };
 // a look the chat made: how it looks, and what can be done with it now
 const ofLooks = own => !own.deck && !!(own.looks || own.turns.some(t => t.who !== 'you' && questions(t.text).looks.length));
+let maker = null; // the page where a look is made, while it has the chat in it
+const talk = (host, its) => {
+  const box = $('chat'), was = { chat, words: text.value, adding, typed, hidden: box.hidden };
+  maker = its;
+  text.value = '';
+  adding = [];
+  typed = null;
+  chat = its.was && newest(kept).find(c => ofLooks(c) && c.turns.some(t => t.who !== 'you' && questions(t.text).looks.some(l => l?.name === its.was))) || blank(); // a changed look goes on in the chat that made it
+  chat.unread = false;
+  notice('');
+  box.hidden = false;
+  host.append(box);
+  flip(false, false);
+  drawAdding();
+  draw();
+  ready().then(yes => yes && loadModels());
+  return () => {
+    if (maker !== its) return;
+    maker = null;
+    panel.prepend(box);
+    box.hidden = was.hidden;
+    chat = was.chat.gone ? blank() : was.chat;
+    ({ adding, typed } = was);
+    text.value = was.words;
+    notice('');
+    drawAdding();
+    draw();
+  };
+};
 const lookCard = (said, made) => {
   const row = make('div', { className: 'row' }), el = make('div', { className: 'made-look', role: 'group', ariaLabel: `The look “${made.name}”` }, make('div', { className: 'cover' }, swatch({ make, look: made.look })), make('b', { textContent: made.name, dir: 'auto' }), row);
   const does = (words, act) => make('button', { type: 'button', textContent: words, onclick: async () => { play('tap'); row.querySelector('.error')?.remove(); try { await act(); } catch (why) { row.append(make('span', { className: 'error', textContent: why?.message || String(why) })); } } });
   el.fill = all => {
     const old = all.find(l => l.name.toLowerCase() === made.name.toLowerCase()), now = old && fromChat(said, decode(old.look)), saved = all.find(l => same(l.look, now?.look || made.look));
     el.querySelector('.leaf').replaceWith(swatch({ make, look: (now || made).look }));
+    if (maker) return row.replaceChildren(does('Use this one', () => maker?.wear(said)));
     row.replaceChildren(...(saved ? [make('span', { className: 'quiet', textContent: 'In your looks' }), ...(at.path.startsWith('/decks/') && !deck.hidden ? [does('Put it on this mirage', () => say({ looks: all, dress: saved.look }))] : []), ...(looksPage.open ? [] : [does('Your looks', () => lay(true))])]
       : [does(old ? 'Use this version' : 'Save look', () => manage.looks.save(now || made))]));
   };
@@ -392,7 +422,7 @@ const mark = () => {
   $('chats-dot').hidden = !kept.some(c => c.unread);
   document.body.classList.toggle('busy', mine);
   Object.assign(send, { title: mine ? 'Stop' : 'Send' }).setAttribute('aria-label', send.title);
-  text.placeholder = mine ? 'Add a message for after this one' : looksPage?.open ? 'Describe a look' : 'Ask for a mirage or a change';
+  text.placeholder = mine ? 'Add a message for after this one' : maker || looksPage?.open ? 'Describe a look' : 'Ask for a mirage or a change';
   drawQueue();
   offer();
 };
@@ -489,8 +519,8 @@ async function openChat(own) {
 }
 // an empty chat asks about what is open: all decks, or one
 function hello() {
-  const [ask, how, ...ideas] = looksPage?.open
-    ? ['What should your look feel like?', 'Name a place, a mood, a brand or a picture. It lands on this page, ready for any mirage.', 'A look like a rainy night in Tokyo, with neon on wet streets', 'A calm look like an old library in the morning']
+  const [ask, how, ...ideas] = maker || looksPage?.open
+    ? ['What should your look feel like?', `Name a place, a mood, a brand or a picture. ${maker ? 'You see it on the slides.' : 'It lands on this page, ready for any mirage.'}`, 'A look like a rainy night in Tokyo, with neon on wet streets', 'A calm look like an old library in the morning']
     : at.path.startsWith('/decks/')
     ? ['What should this mirage say?', 'Ask for slides, other words or another look. You see every edit as it happens.', 'Add a slide that compares two things side by side', 'Make the opening slide fill the whole screen']
     : ['What should your next mirage be about?', 'Describe it, or open a mirage and ask for a change. You see every edit as it happens.', 'Make a 10-slide mirage about how coffee is made, for people who have only had instant', 'Make a 5-slide mirage that explains gravity to children'];
@@ -712,7 +742,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
     }
   };
   let place = '';
-  if (spot.looks) { own.looks = true; place = LOOKS((await manage.looks.all().catch(() => [])).map(toChat)); }
+  if (spot.looks) { own.looks = true; place = LOOKS((await manage.looks.all().catch(() => [])).map(toChat), spot.maker && toChat(spot.maker.now())); }
   if (open) {
     place = where(open, spot.slide, spot.picked);
     if (slidesOf(await olds.get(open) || '').length === 1) place += STARTED;
@@ -786,7 +816,8 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   if (cut) { turn.stopped = true; delete turn.failed; }
   else if (!turn.text && !turn.failed) turn.failed = `${name} stopped without an answer.`;
   const wrote = own.turns.filter(t => t.who !== 'you').flatMap(t => questions(t.text).looks);
-  if (!turn.stopped) for (const made of questions(turn.text).looks) { await manage.looks.take(made, wrote).catch(() => {}); wrote.push(made); }
+  if (spot.maker) { const [made] = questions(turn.text).looks; if (made && !turn.stopped && spot.maker === maker) maker.wear(made); } // a page that is gone saves nothing: the card in the chat still can
+  else if (!turn.stopped) for (const made of questions(turn.text).looks) { await manage.looks.take(made, wrote).catch(() => {}); wrote.push(made); }
   play(turn.stopped ? 'stop' : turn.failed ? 'fail' : 'done');
   const stay = here() && pinned();
   finish(el, turn);
@@ -975,7 +1006,7 @@ const hint = () => {
 };
 
 const look = async () => { // what is on screen
-  if (looksPage.open) return { deck: '', looks: true };
+  if (maker || looksPage.open) return { deck: '', looks: true, maker };
   if (!at.path.startsWith('/decks/')) return { deck: '' };
   say('where');
   await new Promise(r => setTimeout(r, 60));
@@ -1089,8 +1120,8 @@ const halt = async file => {
   for (let k = 0; busy === own && k < 80; k++) await new Promise(done => setTimeout(done, 100));
   if (busy === own) throw new Error('The chat is still changing this mirage. Wait for it, then delete the mirage.');
 };
-const manage = startManage({ edited, renamed, make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, pickFile: () => $('powerpoint').click(), openFile: given => file.take(given), lookPage: props => cover({ ...props, home }, undefined, lookPage), tell: say, newPage: props => cover({ ...props, home }, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), looksChanged: all => { looksPage.draw(all); if (at.path.startsWith('/decks/')) say({ looks: all }); log.querySelectorAll('.made-look').forEach(c => c.fill(all)); }, askChat: (words, path) => { suggest(words, words.length, words.length); typed = { path: '/' + path, chat }; } });
-looksPage = startLooks({ root: $('looks'), make, play, all: manage.looks.all, does: manage.lookDoes, chat: () => { if (showing !== 'chat') show('chat'); else text.focus(); } });
+const manage = startManage({ edited, renamed, make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, pickFile: () => $('powerpoint').click(), openFile: given => file.take(given), lookPage: props => cover({ ...props, home, talk }, undefined, lookPage), tell: say, newPage: props => cover({ ...props, home, talk }, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), looksChanged: all => { looksPage.draw(all); if (at.path.startsWith('/decks/')) say({ looks: all }); log.querySelectorAll('.made-look').forEach(c => c.fill(all)); }, askChat: (words, path) => { suggest(words, words.length, words.length); typed = { path: '/' + path, chat }; } });
+looksPage = startLooks({ root: $('looks'), make, play, all: manage.looks.all, does: manage.lookDoes });
 store = startStore({ edited, account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, home: copyUnseen, signIn: () => { if (showing !== 'backup') show('backup'); },
   own: dune => { shop(false); visit(home + (dune ? `#dune=${encodeURIComponent(dune)}` : '')); deck.focus(); },
   reference: path => {

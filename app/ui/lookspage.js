@@ -4,8 +4,8 @@ import { swatch } from './lookmaker.js';
 
 const DOTS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>';
 
-/** `does` has what can be done with a look (manage.js); `chat` opens the chat. */
-export function startLooks({ root, make, play, all, does, chat }) {
+/** `does` has what can be done with a look (manage.js). */
+export function startLooks({ root, make, play, all, does }) {
   let seen = null; // the looks that were on the page: a new one comes in with a move
   const named = title => ({ title, ariaLabel: title });
   const card = (l, k) => {
@@ -19,8 +19,8 @@ export function startLooks({ root, make, play, all, does, chat }) {
     const on = root.contains(document.activeElement) && document.activeElement.title, at = root.scrollTop;
     root.replaceChildren(
       make('div', { className: 'top' }, make('div', {}, make('h1', { textContent: 'Your looks' }), make('p', { textContent: 'Colours and titles that any mirage can wear.' })),
-        make('div', { className: 'row' }, make('button', { type: 'button', textContent: 'Ask the chat', onclick: () => { play('tap'); chat(); } }), make('button', { type: 'button', className: 'main', textContent: 'Make a look', onclick: () => { play('tap'); does.make(); } }))),
-      mine.length ? grid([...mine].reverse(), 'Your looks') : make('p', { className: 'none', textContent: 'None of your own yet. Describe one to the chat, such as “a rainy night in Tokyo”, or make one by hand.' }),
+        make('button', { type: 'button', className: 'main', textContent: 'Make a look', onclick: () => { play('tap'); does.make(); } })),
+      mine.length ? grid([...mine].reverse(), 'Your looks') : make('p', { className: 'none', textContent: 'None of your own yet. Describe one, such as “a rainy night in Tokyo”, or pick the colours yourself.' }),
       make('h3', { textContent: 'Come with Bardi' }), grid(BUILT_IN, 'Looks that come with Bardi'));
     root.scrollTop = at;
     if (on) [...root.querySelectorAll('button')].find(b => b.title === on)?.focus({ preventScroll: true });
