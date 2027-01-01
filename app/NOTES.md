@@ -1,3 +1,12 @@
+### New in 1.1.12
+
+- **Make your own look.** Press **Looks** at the top, then **Make a look**. Describe it in the chat, such as "a rainy night in Tokyo", or pick three colours and Bardi works out the rest for dark and light. Choose the titles too. It warns you when something is hard to read, and can fix it.
+- **Your looks on one page.** Start a mirage with one, change it, copy it or delete it. When you change a look, Bardi offers to update the mirages that wear it. Nothing changes without your yes.
+- **Looks in the store.** Put yours there, or find one with the new filter, see it on real slides in dark and light, and add it to your own. Looks appear after approval, like mirages.
+- **Looks in the backup.** They come along to your other computers.
+- **Scrolling your mirages is smooth.** Every card keeps a small picture on your computer, so nothing has to load while you scroll.
+- **A quieter mark on the last slide.** Only the word "Bardi", dark on a light slide and light on a dark one. Mirages you shared or exported before keep the old mark until you do it again.
+
 ### New in 1.1.11
 
 - **Open PowerPoint files.** Press **Open PowerPoint** in the menu, or right-click a `.pptx` file and choose Open with, then Bardi. Texts, shapes, pictures, tables and backgrounds stay where they were, and you can edit them. Bardi lists what could not come along, such as charts, videos and animations. Your file stays as it is. Started by @ahmeddshaban.
