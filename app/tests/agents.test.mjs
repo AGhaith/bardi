@@ -81,8 +81,9 @@ console.log('agents ok');
 
 { // questions
   const { questions } = await import('../ui/agents.js'), q = '[{"ask":"Who?","options":["A class","Experts"],"best":"B"}]';
-  for (const raw of ['Hi.\n```ask\n' + q + '\n```', 'Hi. ```ask ' + q + ' ```']) assert.deepEqual(questions(raw), { text: 'Hi.', asks: [{ ask: 'Who?', options: ['A class', 'Experts'], best: 1 }] });
-  assert.deepEqual(questions('Hi.\n```ask\n[{"ask":"Wh'), { text: 'Hi.', asks: [] }); // still being written
+  for (const raw of ['Hi.\n```ask\n' + q + '\n```', 'Hi. ```ask ' + q + ' ```']) assert.deepEqual(questions(raw), { text: 'Hi.', asks: [{ ask: 'Who?', options: ['A class', 'Experts'], best: 1 }], looks: [] });
+  assert.deepEqual(questions('Hi.\n```ask\n[{"ask":"Wh'), { text: 'Hi.', asks: [], looks: [] }); // still being written
+  assert.deepEqual(questions('Wet neon.\n```look\n{"name":"Tokyo"}\n```\n```look\n{"na'), { text: 'Wet neon.', asks: [], looks: [{ name: 'Tokyo' }] }); // a look, and a second one that is still being written
   assert.equal(questions('```ask\nnot json\n```').text, '```ask\nnot json\n```');
   assert.deepEqual(questions('```ask\n[{"ask":"Why?","options":[1,"x"]},{"options":["y"]},null]\n```').asks, [{ ask: 'Why?', options: ['x'], best: -1 }]);
 }

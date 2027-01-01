@@ -19,7 +19,7 @@ html, body { height: 100%; overflow: hidden; }
 body { background: var(--bg); color: var(--fg); font: 400 14px/1.5 "Bricolage Grotesque", system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; cursor: default; }
 button, textarea, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } input[type="range"] { border-radius: 99px; }
-:is(#share, #backup, #update, #store, #opened):focus { outline: 0; }
+:is(#share, #backup, #update, #store, #opened, #looks):focus { outline: 0; }
 
 header { background: var(--bg); view-transition-name: bar; height: var(--bar); display: flex; align-items: center; gap: 4px; padding: 0 10px; border-bottom: 1px solid var(--line); }
 #theme :is(.sun, .moon) { transform-origin: 50% 50%; transition: transform .45s var(--ease), opacity .25s; } [data-theme="dark"] #theme .sun, [data-theme="light"] #theme .moon { opacity: 0; transform: rotate(-70deg) scale(.4); }
@@ -58,7 +58,7 @@ main { position: relative; height: calc(100% - var(--bar)); overflow: hidden; }
 .deck, #sand, #store { transition: display .26s allow-discrete, opacity .26s ease, width .32s var(--ease), right .32s var(--ease); }
 :is(#sand, #store)[hidden] { opacity: 0; pointer-events: none; }
 #opened { transition: opacity .22s ease; }
-@starting-style { :is(#sand, #store, #opened):not([hidden]) { opacity: 0; } }
+@starting-style { :is(#sand, #store, #opened, #looks):not([hidden]) { opacity: 0; } }
 /* a store deck's picture grows into its page (store.js) */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .24s; }
@@ -220,21 +220,21 @@ progress { appearance: none; -webkit-appearance: none; width: 100%; height: 8px;
 progress::-webkit-progress-bar { background: var(--line); } progress::-webkit-progress-value { background: var(--accent); border-radius: 4px; transition: width .2s linear; }
 progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 
-:is(#store, #opened) { position: absolute; inset: 0; overflow-y: auto; padding: 36px clamp(24px, 4vw, 56px) 64px; background: var(--bg); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.open :is(#store, #opened) { right: var(--panel); }
+:is(#store, #opened, #looks) { position: absolute; inset: 0; overflow-y: auto; padding: 36px clamp(24px, 4vw, 56px) 64px; background: var(--bg); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.open :is(#store, #opened, #looks) { right: var(--panel); }
 #sand { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--bg); } .open #sand { width: calc(100% - var(--panel)); }
 #store { background: none; }
 #store .fresh > li { animation: card-in .5s var(--ease) backwards; animation-delay: calc(var(--k, 0) * 55ms); } @keyframes card-in { from { opacity: 0; transform: translateY(8px); } }
 #store .wait { margin-top: 22px; animation: appear .3s .5s backwards; } @keyframes appear { from { opacity: 0; } } /* a quick answer never flashes it */
 :is(#store, #opened) .card .cover { transition: border-color .2s, transform .45s var(--ease), box-shadow .45s var(--ease); } :is(#store, #opened) .card:is(:hover, :focus-visible) .cover { transform: translateY(-5px); box-shadow: 0 18px 38px rgb(0 0 0 / .32); } :is(#store, #opened) .card:active { transform: none; } :is(#store, #opened) .card:active .cover { transform: translateY(-2px) scale(.985); transition-duration: .15s; } [data-theme="light"] :is(#store, #opened) .card:is(:hover, :focus-visible) .cover { box-shadow: 0 16px 34px rgb(96 66 20 / .2); }
-:is(#store, #opened) > * { max-width: 1240px; margin-inline: auto; }
-:is(#store, #opened) p { color: var(--muted); }
+:is(#store, #opened, #looks) > * { max-width: 1240px; margin-inline: auto; }
+:is(#store, #opened, #looks) p { color: var(--muted); }
 :is(#store, #opened) :is(h2, .about, .card span) { max-width: 100%; overflow-wrap: anywhere; }
-:is(#store, #opened) h1 { font-size: 30px; line-height: 1.1; letter-spacing: -.025em; } :is(#store, #opened) h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.02em; }
-:is(#store, #opened) h3 { font-size: 15px; margin-top: 32px; } :is(#store, #opened) h3 + .grid { margin-top: 14px; }
-:is(#store, #opened) .top { display: flex; align-items: end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; } :is(#store, #opened) .top p { margin-top: 6px; } #store .top > :first-child { max-width: 52%; } /* the words end before the moon */
+:is(#store, #opened, #looks) h1 { font-size: 30px; line-height: 1.1; letter-spacing: -.025em; } :is(#store, #opened, #looks) h2 { font-size: 26px; line-height: 1.15; letter-spacing: -.02em; }
+:is(#store, #opened, #looks) h3 { font-size: 15px; margin-top: 32px; } :is(#store, #opened, #looks) h3 + .grid { margin-top: 14px; }
+:is(#store, #opened, #looks) .top { display: flex; align-items: end; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; } :is(#store, #opened, #looks) .top p { margin-top: 6px; } #store .top > :first-child { max-width: 52%; } /* the words end before the moon */
 :is(#store, #opened) input { height: 38px; width: 260px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); user-select: text; -webkit-user-select: text; }
-:is(#store, #opened) .grid { list-style: none; padding: 0; margin-top: 28px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 30px 24px; }
+:is(#store, #opened, #looks) .grid { list-style: none; padding: 0; margin-top: 28px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 30px 24px; }
 :is(#store, #opened) .none { grid-column: 1 / -1; }
 #store .first { display: grid; justify-items: center; gap: 12px; padding-top: 11vh; text-align: center; animation: appear .5s ease !important; } #store .first h2 { font-size: clamp(38px, 5vw, 60px); line-height: 1; letter-spacing: -.035em; } #store .first p { max-width: 36ch; font-size: 16px; line-height: 1.5; text-wrap: balance; } #store .first button { height: 42px; margin-top: 10px; padding: 0 22px; border-radius: 21px; }
 :is(#store, #opened) .card { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: start; gap: 2px; width: 100%; height: auto; padding: 0; border-radius: 12px; text-align: left; white-space: normal; }
@@ -470,6 +470,12 @@ progress:indeterminate { animation: pulse 1s ease-in-out infinite alternate; }
 [data-step="way"][data-way="chat"] .bubble { opacity: 1; transform: none; }
 /* created: the slides close up, the sun rises, and the circle of the first launch closes on the finished deck */
 .made .pile { transform: scale(1.05); transition: transform 1.4s cubic-bezier(.3, 0, .1, 1); } .made .sun i { animation: rise 1.7s cubic-bezier(.2, .7, .2, 1); } .made .leaf .disc { animation: up 1.5s cubic-bezier(.2, .7, .2, 1) .1s backwards; } @keyframes up { from { transform: translateY(60cqh); } }
+/* the page with the looks (lookspage.js), and a look in the chat */
+#looks { transition: opacity .22s ease, right .32s var(--ease); } #looks .top .row { display: flex; gap: 8px; } #looks .top button { height: 38px; padding: 0 16px; } #looks .top button:not(.main) { border: 1px solid var(--line); color: var(--fg); } #looks .none { margin-top: 28px; padding-right: max(0px, 100% - 62ch); }
+#looks .grid { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 26px 20px; } #looks li { position: relative; } #looks li.new { animation: card-in .6s var(--ease); } #looks .wears { text-align: start; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 10px; width: 100%; height: auto; padding: 0; border-radius: 14px; white-space: normal; } #looks .wears:hover { background: none; } #looks .wears span { padding-right: 40px; min-height: 30px; display: flex; align-items: center; font-size: 16px; font-weight: 600; color: var(--fg); text-align: start; overflow-wrap: anywhere; }
+:is(#looks .wears, .made-look) .cover { position: relative; width: 100%; aspect-ratio: 16 / 9; } #looks .leaf { border-radius: 12px; } :is(#looks, .made-look) .leaf { box-shadow: 0 0 0 1px var(--line); transition: transform .45s var(--ease), box-shadow .45s var(--ease); } :is(#looks, .made-look) .leaf b { font-size: 10cqw; }
+#looks .wears:is(:hover, :focus-visible) .leaf { transform: translateY(-5px); box-shadow: 0 0 0 1px var(--accent), 0 18px 38px rgb(0 0 0 / .32); } #looks .more { position: absolute; right: 0; bottom: 0; width: 34px; height: 30px; padding: 0; } #looks .more svg { stroke-width: 3; stroke-linecap: round; }
+.made-look { display: grid; gap: 10px; margin-top: 4px; padding: 10px 10px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); } .made-look .leaf { border-radius: 8px; } .made-look > b { padding: 0 4px; font-size: 15px; } .made-look .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 2px 4px; font-size: 13px; } .made-look .row button { height: 30px; border: 1px solid var(--line); font-size: 13px; color: var(--fg); } .made-look .row .quiet { margin-right: auto; }
 /* a look of one's own (lookmaker.js) */
 .looks label span { min-width: 0; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .new-deck .looks { max-height: 38vh; overflow: auto; scrollbar-width: none; padding: 5px; margin: -5px; } .new-deck .looks::-webkit-scrollbar { display: none; }

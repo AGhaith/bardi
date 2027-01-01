@@ -1,4 +1,4 @@
-import { AGENTS, GRILL, STILL, blocks, models, picked, plain, questions, reader, where, STARTED } from './agents.js';
+import { AGENTS, GRILL, LOOKS, STILL, blocks, models, picked, plain, questions, reader, where, STARTED } from './agents.js';
 import { startBackup } from './backup.js';
 import { LARGEST, MOST, prepare, tell, used, fromPaths } from './attach.js';
 import { PEN, dropChat, keepChat, nameFor, newest, readChats, startList } from './chats.js';
@@ -10,7 +10,9 @@ import { mute, muted, play } from './sound.js';
 import { startStore } from './store.js';
 import { startUpdate } from './update.js';
 import { newDeck } from './newdeck.js';
-import { lookPage } from './lookmaker.js';
+import { lookPage, swatch } from './lookmaker.js';
+import { decode, fromChat, same, toChat } from './looks.js';
+import { startLooks } from './lookspage.js';
 import { fine, looking, pictures, sees, show as seen, touched } from './look.js';
 import { slidesOf, waiting } from './waiting.js';
 import { welcome } from './welcome.js';
@@ -25,13 +27,13 @@ let deck = $('deck'), coming = null, going = false; // `coming`: the same page, 
 const home = await invoke('server_url'), origin = new URL(home).origin;
 const say = word => deck.contentWindow.postMessage(word, origin);
 let at = { path: '/', slide: 1, picked: [] }, title = 'Bardi', showing = null; // the open panel
-let store = null, file = null; // two pages that can lie over the deck
+let store = null, file = null, looksPage = null; // three pages that can lie over the deck
 const bardi = invoke('plugin:app|version');
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), EASE = 'cubic-bezier(.32, .72, 0, 1)';
 const head = () => {
-  const name = store?.open ? 'Mirage store' : file?.open ? 'Mirage file' : title;
+  const name = looksPage?.open ? 'Your looks' : store?.open ? 'Mirage store' : file?.open ? 'Mirage file' : title;
   if (name !== $('title').textContent) { $('title').textContent = name; $('title').animate([{ opacity: 0 }, {}], { duration: 220, easing: 'ease' }); }
-  $('share-tab').hidden = !!store?.open || !!file?.open || !at.path.startsWith('/decks/');
+  $('share-tab').hidden = !!looksPage?.open || !!store?.open || !!file?.open || !at.path.startsWith('/decks/');
 };
 // what "this" means in a message
 const about = () => {
@@ -148,7 +150,25 @@ $('sound').onclick = () => { mute(!muted()); drawSound(); play('change', 2); };
 drawSound();
 let along = ''; // a deck that is opened by the chat on screen, which then stays
 const openDeck = (path, mine = false) => { shop(false); if (at.path !== '/' + path) along = mine ? '/' + path : ''; visit(home + path); };
+const lay = open => { // the page with the looks. The mirages are under it, never one of them: a message from here is about looks
+  if (open === looksPage.open) return;
+  if (open) {
+    shop(false);
+    if (file.open) file.close();
+    if (at.path !== '/') visit(home);
+    if (showing === 'share') show('share');
+    looksPage.show();
+    if (chat.turns.length && !ofLooks(chat)) { chat = newest(kept).find(ofLooks) || blank(); chat.unread = false; notice(''); remember(); }
+  } else looksPage.hide();
+  deck.hidden = open;
+  tint();
+  $('looks-tab').setAttribute('aria-expanded', open);
+  head();
+  if (!$('chats').hidden) flip(false, false);
+  draw();
+};
 const shop = open => {
+  if (looksPage?.open) lay(false);
   if (open === !!store?.open && !file?.open) return;
   if (file?.open) file.close();
   if (open) { if (showing === 'share') show('share'); store.show(); } else store?.hide();
@@ -157,6 +177,7 @@ const shop = open => {
   $('store-tab').setAttribute('aria-expanded', open);
   head();
 };
+$('looks-tab').onclick = () => { play('tap'); lay(!looksPage.open); };
 $('store-tab').onclick = () => { play('tap'); shop(!store.open); };
 
 // ---------- the panel ----------
@@ -178,7 +199,8 @@ $('update-tab').onclick = () => { play('tap'); show('update'); };
 addEventListener('keydown', e => {
   const on = e.target, inPanel = panel.contains(on);
   if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]') || on.closest?.('form:not(#ask)') || on.type === 'search' && on.value) return;
-  if (showing && !panel.inert && (inPanel || !store.open && !file.open)) { const tab = $(`${showing}-tab`); show(showing); tab.focus(); }
+  if (showing && !panel.inert && (inPanel || !store.open && !file.open && !looksPage.open)) { const tab = $(`${showing}-tab`); show(showing); tab.focus(); }
+  else if (looksPage.open) { lay(false); $('looks-tab').focus(); }
   else if (store.open && !store.back()) { shop(false); $('store-tab').focus(); }
 });
 
@@ -331,9 +353,24 @@ const card = asks => {
   fill(false);
   return el;
 };
+// a look the chat made: how it looks, and what can be done with it now
+const ofLooks = own => !own.deck && !!(own.looks || own.turns.some(t => t.who !== 'you' && questions(t.text).looks.length));
+const lookCard = (said, made) => {
+  const row = make('div', { className: 'row' }), el = make('div', { className: 'made-look', role: 'group', ariaLabel: `The look “${made.name}”` }, make('div', { className: 'cover' }, swatch({ make, look: made.look })), make('b', { textContent: made.name, dir: 'auto' }), row);
+  const does = (words, act) => make('button', { type: 'button', textContent: words, onclick: async () => { play('tap'); row.querySelector('.error')?.remove(); try { await act(); } catch (why) { row.append(make('span', { className: 'error', textContent: why?.message || String(why) })); } } });
+  el.fill = all => {
+    const old = all.find(l => l.name.toLowerCase() === made.name.toLowerCase()), now = old && fromChat(said, decode(old.look)), saved = all.find(l => same(l.look, now?.look || made.look));
+    el.querySelector('.leaf').replaceWith(swatch({ make, look: (now || made).look }));
+    row.replaceChildren(...(saved ? [make('span', { className: 'quiet', textContent: 'In your looks' }), ...(at.path.startsWith('/decks/') && !deck.hidden ? [does('Put it on this mirage', () => say({ looks: all, dress: saved.look }))] : []), ...(looksPage.open ? [] : [does('Your looks', () => lay(true))])]
+      : [does(old ? 'Use this version' : 'Save look', () => manage.looks.save(now || made))]));
+  };
+  manage.looks.all().then(el.fill, () => {});
+  return el;
+};
 const asked = asks => make('ul', { className: 'asked' }, ...asks.map(q => make('li', { textContent: q.ask })));
 const finish = (el, turn, last = true, next = '') => { // `next`: what was said after it
-  const { asks } = questions(turn.text), open = last && !turn.failed && !turn.stopped;
+  const { asks, looks } = questions(turn.text), open = last && !turn.failed && !turn.stopped;
+  for (const said of looks) { const made = fromChat(said); if (made) el.append(lookCard(said, made)); }
   if (asks.length && (open || !next.startsWith(asks[0].ask))) el.append(open ? card(asks) : asked(asks));
   if (turn.files?.length) el.append(make('div', { className: 'files' }, ...turn.files.map(fileRow)), ...(turn.version ? [undoRow(turn)] : []));
   if (turn.mended) el.append(make('p', { className: 'quiet', textContent: 'A change to Bardi itself was undone. Chat can only change your mirages.' }));
@@ -355,7 +392,7 @@ const mark = () => {
   $('chats-dot').hidden = !kept.some(c => c.unread);
   document.body.classList.toggle('busy', mine);
   Object.assign(send, { title: mine ? 'Stop' : 'Send' }).setAttribute('aria-label', send.title);
-  text.placeholder = mine ? 'Add a message for after this one' : 'Ask for a mirage or a change';
+  text.placeholder = mine ? 'Add a message for after this one' : looksPage?.open ? 'Describe a look' : 'Ask for a mirage or a change';
   drawQueue();
   offer();
 };
@@ -445,13 +482,16 @@ async function openChat(own) {
   draw();
   flip(false);
   ready().then(yes => yes && loadModels());
+  if (ofLooks(own)) return lay(true);
   if (!own.deck || at.path === '/' + own.deck && !store?.open && !file?.open) return;
   if ((await stamps()).has(own.deck)) { if (own === chat) openDeck(own.deck, true); }
   else if (own === chat) add(make('p', { className: 'quiet', textContent: 'The mirage of this chat is no longer in your mirages.' }));
 }
 // an empty chat asks about what is open: all decks, or one
 function hello() {
-  const [ask, how, ...ideas] = at.path.startsWith('/decks/')
+  const [ask, how, ...ideas] = looksPage?.open
+    ? ['What should your look feel like?', 'Name a place, a mood, a brand or a picture. It lands on this page, ready for any mirage.', 'A look like a rainy night in Tokyo, with neon on wet streets', 'A calm look like an old library in the morning']
+    : at.path.startsWith('/decks/')
     ? ['What should this mirage say?', 'Ask for slides, other words or another look. You see every edit as it happens.', 'Add a slide that compares two things side by side', 'Make the opening slide fill the whole screen']
     : ['What should your next mirage be about?', 'Describe it, or open a mirage and ask for a change. You see every edit as it happens.', 'Make a 10-slide mirage about how coffee is made, for people who have only had instant', 'Make a 5-slide mirage that explains gravity to children'];
   log.replaceChildren(make('div', { className: 'hello' }, make('h2', { textContent: ask }), make('p', { textContent: how }),
@@ -580,7 +620,7 @@ const works = ({ file, slide = 0, born = false, slides = slide && !born ? [slide
 localStorage.removeItem('took'); // earlier versions guessed the time left from it
 
 // ---------- one message ----------
-const idle = () => at.path === '/' && !store?.open && !file?.open; // the page with all decks
+const idle = () => at.path === '/' && !looksPage?.open && !store?.open && !file?.open; // the page with all decks
 const stamps = async () => new Map((await invoke('list_files')).map(f => [f.path, f.stamp]));
 /** The slide on screen as { sight, slide }, taken by the deck itself. null if it has none in two seconds: the message does not wait longer. */
 const sight = path => new Promise(done => {
@@ -672,6 +712,7 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
     }
   };
   let place = '';
+  if (spot.looks) { own.looks = true; place = LOOKS((await manage.looks.all().catch(() => [])).map(toChat)); }
   if (open) {
     place = where(open, spot.slide, spot.picked);
     if (slidesOf(await olds.get(open) || '').length === 1) place += STARTED;
@@ -744,6 +785,8 @@ async function ask({ own, message, given, aside, spot }) { // `spot`: what was o
   if (glances) { glances = ''; if (!lost) tidy(); } // the pictures were only for the assistant
   if (cut) { turn.stopped = true; delete turn.failed; }
   else if (!turn.text && !turn.failed) turn.failed = `${name} stopped without an answer.`;
+  const wrote = own.turns.filter(t => t.who !== 'you').flatMap(t => questions(t.text).looks);
+  if (!turn.stopped) for (const made of questions(turn.text).looks) { await manage.looks.take(made, wrote).catch(() => {}); wrote.push(made); }
   play(turn.stopped ? 'stop' : turn.failed ? 'fail' : 'done');
   const stay = here() && pinned();
   finish(el, turn);
@@ -932,6 +975,7 @@ const hint = () => {
 };
 
 const look = async () => { // what is on screen
+  if (looksPage.open) return { deck: '', looks: true };
   if (!at.path.startsWith('/decks/')) return { deck: '' };
   say('where');
   await new Promise(r => setTimeout(r, 60));
@@ -1045,7 +1089,8 @@ const halt = async file => {
   for (let k = 0; busy === own && k < 80; k++) await new Promise(done => setTimeout(done, 100));
   if (busy === own) throw new Error('The chat is still changing this mirage. Wait for it, then delete the mirage.');
 };
-const manage = startManage({ edited, renamed, make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, pickFile: () => $('powerpoint').click(), openFile: given => file.take(given), lookPage: props => cover({ ...props, home }, undefined, lookPage), tell: say, newPage: props => cover({ ...props, home }, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), askChat: (words, path) => { suggest(words, words.length, words.length); typed = { path: '/' + path, chat }; } });
+const manage = startManage({ edited, renamed, make, invoke, play, openDeck, frame: () => deck, online, working: file => busy?.deck === file, halt, refresh: () => say('reload'), offerDune: dune => { shop(true); store.give(dune); }, pickFile: () => $('powerpoint').click(), openFile: given => file.take(given), lookPage: props => cover({ ...props, home }, undefined, lookPage), tell: say, newPage: props => cover({ ...props, home }, () => { if (showing === 'chat' && text.value) text.focus(); }, newDeck), looksChanged: all => { looksPage.draw(all); if (at.path.startsWith('/decks/')) say({ looks: all }); log.querySelectorAll('.made-look').forEach(c => c.fill(all)); }, askChat: (words, path) => { suggest(words, words.length, words.length); typed = { path: '/' + path, chat }; } });
+looksPage = startLooks({ root: $('looks'), make, play, all: manage.looks.all, does: manage.lookDoes, chat: () => { if (showing !== 'chat') show('chat'); else text.focus(); } });
 store = startStore({ edited, account, make, root: $('store'), dot: $('store-dot'), copy, invoke, play, opened: openDeck, home: copyUnseen, signIn: () => { if (showing !== 'backup') show('backup'); },
   own: dune => { shop(false); visit(home + (dune ? `#dune=${encodeURIComponent(dune)}` : '')); deck.focus(); },
   reference: path => {

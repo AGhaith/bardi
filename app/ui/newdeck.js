@@ -1,14 +1,13 @@
 // A new deck, in three steps: its title, its look, and who writes it. The slide next to the questions fills in while you answer.
 import { desert } from './desert.js';
 import { LAND, size, RTL } from './starter.js';
-import { decode, letters } from './looks.js';
-import { lookMaker } from './lookmaker.js';
+import { lookMaker, wear } from './lookmaker.js';
 
 const LOOKS = [['', 'Papyrus'], ['broadsheet', 'Broadsheet'], ['blueprint', 'Blueprint'], ['glacier', 'Glacier'], ['fig', 'Fig']]; // as in engine/kit.js
 const WAYS = [['hand', 'Fill it in yourself', 'You get five slides that already move. Replace the words.'], ['chat', 'Let the chat write it', 'You get the first slide, with the chat open next to it.']];
 
 /** `create` makes the deck and opens it behind this page; `chat` opens the chat with a message to send. */
-export function newDeck({ make, play, shown, done, create, chat, looks, home }) {
+export function newDeck({ make, play, shown, done, create, chat, looks, home, look = '' }) {
   const art = make('div', { className: 'pile', ariaHidden: 'true' }), name = make('b'), words = make('p', { className: 'bubble' });
   for (let k = 4; k >= 0; k--) {
     const leaf = make('div', { className: k ? 'leaf' : 'leaf front', style: `--k:${k}` });
@@ -19,14 +18,9 @@ export function newDeck({ make, play, shown, done, create, chat, looks, home }) 
   art.append(words);
   const desk = desert({ make, art, done }), { root, still, show, paint, close, button, h, p } = desk;
   root.classList.add('new-deck');
-  let title = '', look = '', way = 'hand', at = 0, busy = false, own = []; // own: the looks somebody made here
+  let title = '', way = 'hand', at = 0, busy = false, own = []; // own: the looks somebody made here
 
   const message = () => `Write the rest of this mirage about ${title}`;
-  const wear = (el, word) => {
-    const mine = decode(word), c = mine?.[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
-    el.dataset.wear = mine ? 'mine' : word;
-    [['--b', 0], ['--f', 1], ['--s', 3]].forEach(([part, k]) => c ? el.style.setProperty(part, c[k]) : el.style.removeProperty(part));
-  };
   // what can be done with a look of one's own
   const tools = make('div', { className: 'look-tools' });
   const drawTools = () => {
@@ -48,7 +42,6 @@ export function newDeck({ make, play, shown, done, create, chat, looks, home }) 
     name.style.fontSize = `${size(title) / 19.2}cqw`;
     art.dir = RTL.test(title) ? 'rtl' : 'ltr';
     wear(art, look);
-    Object.assign(name.style, decode(look) ? letters(decode(look)) : { fontFamily: '', fontWeight: '', fontStretch: '', letterSpacing: '' });
     drawTools();
     words.textContent = message();
     root.dataset.way = way;

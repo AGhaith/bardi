@@ -1,10 +1,28 @@
 // The page where somebody makes a look of their own: choices on the left, real slides wearing them on the right.
 // It is drawn into a page of desert.js: on its own from the editor (lookPage), or as a step of a new mirage.
 import { desert } from './desert.js';
-import { BUILT_IN, FONTS, NAMES, decode, derive, encode, freshId, hard, isDark, letters, mended } from './looks.js';
+import { LAND } from './starter.js';
+import { BUILT_IN, FONTS, NAMES, decode, derive, encode, freshId, hard, isDark, letters, mended, origin } from './looks.js';
 
 const MAIN = [['bg', 'Background'], ['fg', 'Text'], ['accent', 'Accent']], WORDS = ['Background', 'Text', 'Accent text', 'Accent area', 'Text on accent', 'Second colour', 'Warning'];
 const SLIDES = ['Title', 'Cards', 'Sentence', 'Numbers'];
+
+/** Puts a look on a drawn slide: the word of one somebody made, or the name of one that comes with Bardi. */
+export const wear = (el, word) => {
+  const mine = decode(word), c = mine?.[document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'];
+  el.dataset.wear = mine ? 'mine' : word;
+  [['--b', 0], ['--f', 1], ['--s', 3]].forEach(([part, k]) => c ? el.style.setProperty(part, c[k]) : el.style.removeProperty(part));
+  const title = el.querySelector('b');
+  if (title) Object.assign(title.style, mine ? letters(mine) : { fontFamily: '', fontWeight: '', fontStretch: '', letterSpacing: '' });
+};
+/** A small drawn slide that wears a look. */
+export const swatch = ({ make, look, title = 'A day in the desert' }) => {
+  const leaf = make('div', { className: 'leaf front', ariaHidden: 'true' });
+  leaf.innerHTML = `<i class="disc"></i><svg class="hills" viewBox="0 0 2040 620" preserveAspectRatio="none">${LAND}</svg>`;
+  leaf.append(make('b', { textContent: title }));
+  wear(leaf, look);
+  return leaf;
+};
 
 // hue, strength and light, as people think of a colour
 const parts = hex => {
@@ -47,12 +65,7 @@ export function lookMaker({ desk, art, make, play, home, start = BUILT_IN[0].loo
     const look = decode(word);
     from = word;
     // the three colours it was made from are those of one theme. What differs from what they give was tuned by hand, and stays when one of them changes
-    const from3 = ['dark', 'light'].map(theme => {
-      const [bg, fg, , accent] = look[theme], made = derive({ bg, fg, accent }), tuned = { dark: {}, light: {} };
-      for (const t of ['dark', 'light']) look[t].forEach((c, k) => { if (c !== made[t][k]) tuned[t][k] = c; });
-      return { pick: { bg, fg, accent }, tuned, many: Object.keys(tuned.dark).length + Object.keys(tuned.light).length };
-    }).sort((a, b) => a.many - b.many)[0];
-    const made = look.id !== decode(BUILT_IN[0].look).id;
+    const made = look.id !== decode(BUILT_IN[0].look).id, from3 = made && origin(look);
     seed = made ? null : { dark: look.dark, light: look.light };
     pick = made ? from3.pick : { bg: look.dark[0], fg: look.dark[1], accent: look.dark[3] };
     own = made ? from3.tuned : { dark: {}, light: {} };

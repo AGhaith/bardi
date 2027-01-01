@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BUILT_IN, NAMES, WORD, contrast, decode, derive, encode, hard, mended, parse, redress } from '../ui/looks.js';
+import { BUILT_IN, NAMES, WORD, contrast, decode, derive, encode, fromChat, hard, mended, parse, redress, same, toChat } from '../ui/looks.js';
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
 // whatever three colours somebody picks, the theme Bardi works out for them can be read
@@ -22,6 +22,19 @@ assert.deepEqual(decode(word), look);
 for (const bad of ['', 'fig', word + '-x', word.toUpperCase(), word.replace('archivo', 'comic'), word + '"><script>']) assert.equal(decode(bad), null, bad);
 assert.deepEqual(parse(JSON.stringify([{ name: 'A', look: word, more: 1 }, { name: 'B', look: 'fig' }, null, 3])), [{ name: 'A', look: word }]);
 assert.deepEqual(parse('{'), []);
+
+// the chat writes three colours and letters; whatever it writes, what comes out can be read and is a look
+const said = { name: ' Tokyo rain ', bg: '#0c1220', fg: 'E8F0FF', accent: '#ff3d81', font: 'Archivo', weight: 742, width: 300, spacing: -25 }, tokyo = fromChat(said), held = decode(tokyo.look);
+assert.equal(tokyo.name, 'Tokyo rain');
+assert.deepEqual([held.dark[0], held.font, held.weight, held.width, held.spacing], ['#0c1220', 'archivo', 742, 125, -25]);
+for (let k = 0; k < 100; k++) { const l = decode(fromChat({ name: 'x', bg: hex(), fg: hex(), accent: hex() }).look); for (const theme of ['dark', 'light']) assert.deepEqual(hard(l[theme]).filter(w => w !== 'Quiet text'), []); }
+for (const bad of [null, {}, { ...said, name: '' }, { ...said, bg: 'red' }, { ...said, fg: '#fff" onload="' }, { ...said, accent: 3 }]) assert.equal(fromChat(bad), null, JSON.stringify(bad));
+assert.match(fromChat({ ...said, font: 'Comic Sans', weight: 'x', spacing: null }).look, WORD);
+const again = fromChat(JSON.parse(toChat(tokyo)), held);
+assert.equal(again.look, tokyo.look, 'there and back');
+assert.ok(same(fromChat(said).look, tokyo.look) && !same(fromChat({ ...said, weight: 400 }).look, tokyo.look));
+const tuned = { ...held, light: held.light.with(1, '#101010') }; // tuned by hand
+assert.equal(decode(fromChat({ ...said, weight: 300 }, tuned).look).light[1], '#101010', 'other letters leave the colours');
 
 // a changed look goes only into the mirages that wear it
 const next = encode({ ...look, weight: 400 }), page = l => `<!doctype html>\n<html lang="en" data-look="${l}" data-uncounted>\n<body>data-look="${word}"</body>`;

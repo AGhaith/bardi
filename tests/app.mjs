@@ -85,6 +85,7 @@ async function open() {
       line({ type: 'system', subtype: 'init' });
       prompts.push(prompt);
       if (prompt.endsWith('Fail once') && !window.failed) { window.failed = true; throw 'No connection'; }
+      if (/A look [^\n]*$/.test(prompt)) return say('Wet streets.\n```look\n{"name":"Rain","bg":"#0c1220","fg":"#e8f0ff","accent":"' + (prompt.endsWith('warmer accent') ? '#ff8a3d' : '#3dc8ff') + '","font":"archivo","weight":700,"width":80,"spacing":-20}\n```');
       if (!prompt.endsWith('Change the line')) return say('Done.');
       line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'Edit', input: { file_path: path, old_string: 'Give it something to do', new_string: 'By the chat' } }] } });
       const html = new TextDecoder().decode(await invoke('read_file', { path }));
@@ -443,6 +444,50 @@ try {
     await page.getByRole('button', { name: 'Delete look' }).click();
     await until('the look is gone', () => !saved().length);
     assert.equal(worn('stalls'), next, 'the mirages keep it');
+    await page.context().close();
+  }
+  { // a look from the chat: it lands on the page with the looks, a later version replaces it, and one made by hand is never replaced without a click
+    const { page, menu: library, go } = await open(), saved = () => { try { return JSON.parse(readFileSync(join(copy, 'decks/looks.json'), 'utf8')); } catch { return []; } }, looks = page.locator('#looks'), log = page.locator('#log');
+    await page.locator('#looks-tab').click();
+    await looks.getByRole('heading', { name: 'Your looks' }).waitFor();
+    assert.equal(await looks.getByRole('list', { name: 'Looks that come with Bardi' }).locator('li').count(), 5);
+    await looks.getByRole('button', { name: 'Ask the chat' }).click();
+    const say = async words => { await page.locator('#text').fill(words); await page.locator('#text').press('Enter'); await page.locator('body:not(.busy)').waitFor(); };
+    await say('A look like a rainy night');
+    await until('the look is saved', () => saved().length === 1);
+    assert.match(await page.evaluate(() => prompts.at(-1)), /^\[They have the page with their looks open[^]*Their looks now:\nnone\]/);
+    await looks.getByRole('button', { name: 'Change “Rain”' }).waitFor();
+    await log.getByText('In your looks').waitFor();
+    assert.ok(!(await log.innerText()).includes('"bg"'), 'nobody sees the block');
+    const first = saved()[0].look;
+    await say('A look with a warmer accent');
+    await until('the new version took its place', () => saved().length === 1 && saved()[0].look !== first);
+    assert.match(await page.evaluate(() => prompts.at(-1)), /\{"name":"Rain","bg":"#0c1220"/);
+    assert.equal(saved()[0].look.slice(0, 11), first.slice(0, 11), 'it is the same look');
+    await log.getByRole('button', { name: 'Use this version' }).click();
+    await until('the first version is back', () => saved()[0].look === first);
+    // changed by hand, so the chat asks first
+    await looks.getByRole('button', { name: 'Change “Rain”' }).click();
+    await page.getByLabel('Colour code').fill('#331100');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await until('changed by hand', () => saved()[0].look !== first);
+    const hand = saved()[0].look;
+    await page.locator('#welcome').waitFor({ state: 'detached' });
+    await say('A look like a rainy night');
+    await log.getByRole('button', { name: 'Use this version' }).last().waitFor();
+    assert.equal(saved()[0].look, hand);
+    // worn by a new mirage from its menu
+    await looks.getByRole('button', { name: 'More for “Rain”' }).click();
+    await page.getByRole('menuitem', { name: 'New mirage with it' }).click();
+    await page.getByLabel('Title').fill('Umbrellas');
+    await page.getByRole('button', { name: 'Next' }).click();
+    assert.ok(await page.locator('.looks label', { hasText: 'Rain' }).locator('input').isChecked());
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Create mirage' }).click();
+    await until('the mirage wears it', () => deck('umbrellas') && text('umbrellas').includes(`data-look="${hand}"`));
+    await looks.waitFor({ state: 'hidden' });
+    await library.locator('.kit-strip .kit-tile').first().waitFor();
+    writeFileSync(join(copy, 'decks/looks.json'), '[]\n');
     await page.context().close();
   }
   assert.deepEqual(errors, []);

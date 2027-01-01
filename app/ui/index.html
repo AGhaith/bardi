@@ -15,6 +15,7 @@
   <button id="theme" title="Light or dark" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
   <button id="sound" aria-pressed="true" title="Sounds" aria-label="Sounds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5M21 9.5l-5 5"/></svg></button>
   <button id="update-tab" aria-expanded="false" aria-controls="panel" hidden><i class="dot new"></i>Update</button>
+  <button id="looks-tab" aria-expanded="false" aria-controls="looks">Looks</button>
   <button id="store-tab" aria-expanded="false" aria-controls="store">Store<i class="dot new" id="store-dot" title="Something is waiting for you" hidden></i></button>
   <button id="folder">Show files</button>
   <button id="share-tab" aria-expanded="false" aria-controls="panel" hidden>Share</button>
@@ -25,6 +26,7 @@
   <iframe id="deck" class="deck" title="Your mirages" allow="fullscreen; clipboard-write"></iframe>
   <canvas id="sand" aria-hidden="true" hidden></canvas>
   <section id="store" aria-label="Mirage store" hidden></section>
+  <section id="looks" aria-label="Your looks" tabindex="-1" hidden></section>
   <section id="opened" class="one" aria-label="Mirage file" hidden></section>
   <input type="file" id="powerpoint" accept=".pptx" aria-label="PowerPoint file" hidden>
   <aside id="panel" inert>

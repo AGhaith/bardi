@@ -63,6 +63,28 @@ export const mended = c => {
   return [c[0], words, readable(c[2], c[0]), c[3], readable(c[4], c[3]), readable(c[5], c[0]), readable(c[6], c[0])];
 };
 
+/** The three colours a look was made from: those of one theme. What differs from what they give was tuned by hand. */
+export const origin = look => ['dark', 'light'].map(theme => {
+  const [bg, fg, , accent] = look[theme], made = derive({ bg, fg, accent }), tuned = { dark: {}, light: {} };
+  for (const t of ['dark', 'light']) look[t].forEach((c, k) => { if (c !== made[t][k]) tuned[t][k] = c; });
+  return { pick: { bg, fg, accent }, tuned, many: Object.keys(tuned.dark).length + Object.keys(tuned.light).length };
+}).sort((a, b) => a.many - b.many)[0];
+
+// ---------- a look in the chat: a small object, which the assistant writes and never as a word ----------
+/** What the assistant wrote, made readable and checked: { name, look }, or null. `old` is the look it changes, whose tuned colours stay if the three are the same. */
+export const fromChat = (said, old) => {
+  const hex = v => /^#?([0-9a-f]{6})$/i.exec(typeof v === 'string' ? v.trim() : '')?.[1].toLowerCase(), [bg, fg, accent] = [said?.bg, said?.fg, said?.accent].map(v => hex(v) && '#' + hex(v));
+  const name = typeof said?.name === 'string' ? said.name.trim().slice(0, 40) : '';
+  if (!name || !bg || !fg || !accent) return null;
+  const font = Object.keys(FONTS).find(f => `${said.font}`.toLowerCase().includes(f) || `${said.font}`.startsWith(FONTS[f][0])) || 'bricolage', [low, high] = FONTS[font][2];
+  const number = (v, least, most, usual) => Number.isFinite(+v) && v !== null && v !== '' ? Math.round(Math.min(most, Math.max(least, +v))) : usual;
+  const was = old && origin(old).pick, same = was && was.bg === bg && was.fg === fg && was.accent === accent, made = same ? old : derive({ bg, fg, accent });
+  return { name, look: encode({ id: old?.id || freshId(), dark: same ? old.dark : mended(made.dark), light: same ? old.light : mended(made.light), font, weight: number(said.weight, low, high, Math.min(high, 800)), width: font === 'archivo' ? number(said.width, 62, 125, 100) : 100, spacing: number(said.spacing, -60, 30, -20) }) };
+};
+export const toChat = ({ name, look }) => { const l = decode(look); return JSON.stringify({ name, ...origin(l).pick, font: l.font, weight: l.weight, width: l.width, spacing: l.spacing }); };
+/** The same look, whoever saved it. */
+export const same = (a, b) => a.slice(11) === b.slice(11);
+
 // ---------- the word ----------
 export const freshId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), n => (n % 36).toString(36)).join('');
 export const encode = ({ id, dark, light: day, font, weight, width, spacing }) => ['mine', id, ...[dark, day].map(c => c.map(v => v.slice(1)).join('')), font, weight, width, spacing + TIGHT].join('-');
