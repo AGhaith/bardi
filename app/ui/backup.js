@@ -5,11 +5,12 @@ import { mark, pack, unpack } from './pack.js';
 import { listAll } from './list.js';
 import { same as oneFile } from './bundle.js';
 import { copyName, plan } from './sync.js';
+import { FILE as LOOKS, parse, together } from './looks.js';
 import { syncChats } from './chatsync.js';
 
 // The service everyone's app uses. Your own (service/README.md) goes here; without one, the panel asks for an address.
 const SERVICE = 'https://bardi-backup.bardi-backup.workers.dev';
-const LIST = 'decks/list.js', TAKES = /\.(html|js|png|jpe?g|gif|webp|svg)$/i; // PATH in service/worker.js: one other file would stop the whole backup
+const LIST = 'decks/list.js', TAKES = /\.(html|js|png|jpe?g|gif|webp|svg)$|^decks\/looks\.json$/i; // PATH in service/worker.js: one other file would stop the whole backup
 
 const load = name => { try { return JSON.parse(localStorage.getItem(name)); } catch { return null; } };
 const keep = (name, value) => value ? localStorage.setItem(name, JSON.stringify(value)) : localStorage.removeItem(name);
@@ -87,7 +88,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
   const at = path => '/file?path=' + encodeURIComponent(path);
   const run = async () => {
     const memory = `known:${user.id}`, known = load(memory) || {}, first = !Object.keys(known).length;
-    const here = await invoke('list_files'), local = here.filter(f => TAKES.test(f.path)), remote = await (await api('/files')).json(), marks = new Map(remote.map(f => [f.path, f.mark]));
+    const here = await invoke('list_files'), local = here.filter(f => TAKES.test(f.path)), remote = await (await api('/files?looks=1')).json(), marks = new Map(remote.map(f => [f.path, f.mark]));
     const taken = new Set([...local, ...remote].map(f => f.path)), stamps = new Map(local.map(f => [f.path, f.stamp]));
     let pulled = false;
     left = here.length - local.length;
@@ -98,7 +99,7 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
     const push = async (path, rev = 0) => {
       // the service refuses a write over a version this computer has not seen; the next run sorts that out
       const bytes = await read(path);
-      const done = await api(at(path), { method: 'PUT', body: await pack(path, bytes), headers: { 'If-Match': String(rev), 'X-Mark': mark(bytes) } }).catch(why => { if (why.status !== 412) throw why; });
+      const done = await api(at(path), { method: 'PUT', body: await pack(path, bytes), headers: { 'If-Match': String(rev), 'X-Mark': mark(bytes) } }).catch(why => { if (why.status !== 412 && !(why.status === 400 && path === LOOKS)) throw why; }); // 400: a service from before looks
       if (done) known[path] = { stamp: stamps.get(path), rev: (await done.json()).rev };
     };
     for (const step of plan(local, remote, known, oneFile)) {
@@ -113,7 +114,13 @@ export function startBackup({ show, play, updates, invoke, listen, port, make, p
         const same = theirs.length === mine.length && theirs.every((b, k) => b === mine[k]);
         if (same) known[path] = { stamp: stamps.get(path), rev };
         else if (path === LIST && first) await pull(path, theirs, rev); // missing entries are added below
-        else {
+        else if (path === LOOKS) {
+          const words = new TextDecoder();
+          await write(path, new TextEncoder().encode(JSON.stringify(together(parse(words.decode(mine)), parse(words.decode(theirs))), null, 2) + '\n'));
+          pulled = true;
+          stamps.delete(path);
+          await push(path, rev);
+        } else {
           if (path !== LIST) { const name = copyName(path, taken); taken.add(name); await write(name, theirs); pulled = true; }
           await push(path, rev);
         }

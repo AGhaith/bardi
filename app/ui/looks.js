@@ -99,6 +99,17 @@ export const letters = l => ({ fontFamily: FONTS[l.font][1], fontWeight: l.weigh
 // ---------- the file ----------
 export const FILE = 'decks/looks.json';
 export const parse = text => { try { const all = JSON.parse(text); return Array.isArray(all) ? all.filter(l => WORD.test(l?.look) && typeof l.name === 'string').map(({ name, look }) => ({ name: name.slice(0, 40), look })) : []; } catch { return []; } };
+/** The looks of two computers in one list: all of `mine`, and those of `theirs` that are not among them. */
+export const together = (mine, theirs) => {
+  const all = [...mine];
+  for (const l of theirs) {
+    if (all.some(m => decode(m.look).id === decode(l.look).id || same(m.look, l.look))) continue;
+    let name = l.name;
+    for (let n = 2; all.some(m => m.name.toLowerCase() === name.toLowerCase()); n++) name = `${l.name.slice(0, 36)} ${n}`;
+    all.push({ name, look: l.look });
+  }
+  return all;
+};
 /** Puts a new version of a look into a mirage that wears it. Gives the text back as it is if it does not. */
 export const redress = (html, look) => html.replace(/<html\b[^>]*>/, tag => tag.replace(new RegExp(`(\\sdata-look=")mine-${decode(look).id}-[\\w-]*?(-colours)?"`), (_, a, end = '') => `${a}${look}${end}"`));
 

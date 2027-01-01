@@ -1076,7 +1076,7 @@ const cover = (props, done = () => {}, page = welcome) => {
   behind.forEach(el => { el.inert = true; });
   return page({ make, privacy, play, shown, ...props, done: () => { behind.forEach(el => { el.inert = false; }); if (was?.isConnected) was.focus(); rest(); done(); } });
 };
-const account = startBackup({ show: (...ask) => cover({ ask }), play, updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => say('reload'), chats: synced });
+const account = startBackup({ show: (...ask) => cover({ ask }), play, updates, invoke, listen, port: Number(new URL(home).port), make, privacy, root: $('backup'), dot: $('backup-dot'), onPulled: () => { say('reload'); manage.looks.all().then(all => looksPage.draw(all), () => {}); }, chats: synced });
 
 // ---------- sharing ----------
 // the deck makes its own single-file copy (portableHTML in kit.js), because only its page knows what it uses

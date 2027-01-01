@@ -68,6 +68,13 @@ assert.equal((await call('POST', '/google/start', { body: '{"port":8767}' }))[0]
 for (const path of ['/sign-in', '/sign-up']) assert.equal((await call('POST', path, { body: '{"email":"ann@example.com","password":"x"}' }))[0], 404, 'Google is the only way in');
 tries = left + 99;
 
+// the list of looks is kept too, but an older app, which could not write it, is not told about it
+assert.equal((await put(ann, 0, '[]', '/file?path=decks/looks.json'))[0], 200);
+assert.deepEqual([(await call('GET', '/files', { token: ann }))[1].length, (await call('GET', '/files?looks=1', { token: ann }))[1].map(f => f.path)], [0, ['decks/looks.json']]);
+assert.equal((await put(ann, 0, '[]', '/file?path=decks/other.json'))[0], 400);
+await db.query('delete from public.files');
+store.clear();
+
 // only a genuine, current token gets in
 for (const bad of ['', 'junk', await sign(ANN, { key: other.privateKey }), await sign(ANN, { iss: 'https://evil.example' }), await sign(ANN, { aud: 'x' }), await sign(ANN, { role: 'anonymous' }), await sign(ANN, { exp: '-1m' })])
   assert.equal((await call('GET', '/files', { token: bad }))[0], 401);
