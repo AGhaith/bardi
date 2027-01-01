@@ -1064,7 +1064,6 @@ $('ask').addEventListener('submit', e => {
 });
 if (!lost) tidy();
 $('fresh').onclick = () => { play('tap'); chat = blank(); notice(''); remember(); draw(); flip(false); };
-draw();
 label();
 
 const privacy = () => invoke('open_page', { url: 'https://github.com/AGhaith/bardi/blob/main/docs/PRIVACY.md' });
@@ -1137,6 +1136,7 @@ file = startOpened({ account, make, root: $('opened'), home, copy, invoke, liste
 } });
 $('powerpoint').onchange = () => { const [given] = $('powerpoint').files; $('powerpoint').value = ''; if (given) file.take(given); };
 const share = startShare({ called, account, make, root: $('share'), copy, invoke, play, offer: store.offer, fileBox: file.fileBox });
+draw(); // only now: a chat with a look in it needs `manage` and the page with the looks
 
 // ---------- the first launch ----------
 if (!localStorage.getItem('welcomed')) {
